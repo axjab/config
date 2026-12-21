@@ -64,7 +64,7 @@ The intended interface is local and composable:
 - From the repository root: `just install .` applies all eligible components.
 - From the repository root: `just sync` discovers child Justfiles that define `sync` and runs them concurrently.
 
-Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. See [docs/architecture.md](docs/architecture.md) for the discovery model, concurrency, lifecycle semantics, safety rules, and unresolved design decisions.
+Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. The architecture guide also records why the central CLI, executable-per-operation interface, and Just module/import approach were rejected, so future changes do not accidentally reintroduce them. See [docs/architecture.md](docs/architecture.md) for discovery, concurrency, Git lifecycle, safety rules, and unresolved decisions.
 
 ## Agent guidance
 

@@ -148,6 +148,8 @@ Examples include downloading or refreshing package metadata, bootstrap assets, a
 
 `pull` should make later installation possible offline when the required material has already been fetched. It is not synonymous with `install`.
 
+`just pull .` means pull the prerequisites for all components that implement `pull`. It does **not** mean update this repository's own Git checkout. Updating the manager repository is a separate, explicit operation; do not conflate dependency acquisition with fetching or rebasing the source checkout.
+
 ### `install`
 
 Apply a component to the current user's environment. It should not imply installing the repository as a system package or provisioning the entire machine.
@@ -191,7 +193,7 @@ Provide a deliberate component removal workflow. Depending on the component, thi
 
 Coordinate repository updates and, where explicitly requested, system updates. Keep these scopes distinguishable. Connecting, pulling Git changes, committing local changes, pushing changes, and running package-manager upgrades are different operations and should not be bundled invisibly.
 
-The precise policy for system upgrades and Git update direction remains to be decided.
+The precise policy for system upgrades and Git update direction remains to be decided. In particular, repository self-updates, component dependency pulls, local commits, remote pushes, and OS package upgrades are separate actions even if a future high-level workflow coordinates them.
 
 ### `sync`
 
@@ -207,18 +209,34 @@ Enroll and bootstrap a host. The intended bootstrap path is a script served from
 
 ## Git and background publishing
 
-The desired workflow discussed is that changes made through managed operations are committed and a background job is initiated to publish them.
+The desired workflow is that managed operations do not leave repository changes disconnected from version control: when an operation changes tracked, managed repository content, those changes should be validated, committed, and queued for background publication. The user should not need to remember a separate manual Git push after every edit.
 
-This requires explicit boundaries:
+A representative edit lifecycle is:
 
-- Commit only changes belonging to the managed repository or operation.
-- Never stage unrelated user changes merely because an operation ran.
-- Do not create empty commits for operations that changed nothing.
+1. Run the component's edit workflow.
+2. Validate the resulting configuration where validation is applicable (for example, run a shell syntax check after editing shell configuration).
+3. Identify the exact repository files changed by that operation.
+4. Commit those managed changes with a meaningful message.
+5. Initiate or enqueue background publication.
+6. Return control without waiting for the remote push to finish.
+
+The Git integration must work whether the component recipe was invoked directly from its directory or through root-level forwarding. That is why it cannot depend on a mandatory CLI.
+
+### Boundaries and safeguards
+
+- Stage only files owned by the operation or explicitly included in its change set.
+- Never absorb unrelated pre-existing working-tree changes into an automatic commit. If the operation cannot isolate its changes safely, stop and ask the user to resolve or explicitly select the changes; a clean working tree may be a reasonable initial requirement.
+- Do not create empty commits. An operation that only changes the host filesystem has no repository content to commit; record such state separately if an audit trail is needed.
 - Do not let parallel component jobs concurrently mutate the same Git index or push the same branch.
-- Use one serialized publisher/worker per repository, with retry behavior when offline.
-- Report whether a change was committed, queued for publishing, pushed, or left pending. Do not report a push as successful before it succeeds.
+- Use one serialized publisher/worker per repository so pushes do not race. It should retain pending work and retry when offline.
+- If the remote has diverged, report the conflict and preserve local work. Do not force-push or silently overwrite either side.
+- Distinguish clearly between committed, queued, pushed, and still-pending changes. Never report a push as successful before it succeeds.
 
-The exact trigger, queue, worker, conflict policy, and whether every operation should enqueue a push are not yet specified. Do not invent or silently implement them.
+### Candidate mechanism, not a decision
+
+One proposal was for the shared post-commit Git hook to notify a single background worker. This would allow direct component invocations and optional shortcuts to use the same publication path. The hook, queue, worker implementation, retry policy, conflict handling, and exact enqueue trigger are **not settled**. Treat the hook as a candidate, not an architectural requirement.
+
+The goal is to publish managed repository changes automatically; the implementation must remain small and must not turn every host-only operation into an empty Git commit.
 
 ## Safety and implementation constraints
 
@@ -232,6 +250,81 @@ The exact trigger, queue, worker, conflict policy, and whether every operation s
 - Keep component logic local; share only genuinely common primitives.
 - Prefer a small number of understandable shell commands over a custom framework.
 - Preserve the distinction between user configuration deployment and whole-host provisioning.
+
+## Decision history and rejected approaches
+
+This section records how the current direction was reached. Rejected proposals are historical context, not alternatives to revive by default.
+
+### 1. Central CLI and dispatcher: rejected
+
+The initial proposal put a user-facing CLI in front of a central dispatcher, component metadata, and a Git worker. The dispatcher would resolve commands, discover components, and own their lifecycle.
+
+The user rejected this because it made the central CLI a requirement for configuring a host. The governing correction is:
+
+**The directory is the product, interface, and unit of operation. The CLI is only an optional shortcut.**
+
+A user must be able to clone the repository, enter a component directory, and operate it there. Any optional command such as `environment edit env` may only forward to the existing component recipe; it must not contain business logic. Removing the shortcut must not remove functionality.
+
+### 2. Executable files as the component interface: superseded
+
+After rejecting the dispatcher, an intermediate design used conventional executable files inside each directory:
+
+```text
+environment/
+├── pull
+├── install
+├── uninstall
+├── aliases/
+│   ├── edit
+│   ├── install
+│   └── uninstall
+└── env/
+    ├── edit
+    ├── install
+    └── uninstall
+```
+
+The presence of an executable would indicate that the operation exists. The current directory would define scope, and root scripts would coordinate child directories.
+
+This preserved directory autonomy but was superseded when the user chose Just. Do not implement a parallel executable-per-operation interface in addition to Justfiles unless explicitly requested.
+
+### 3. Make: replaced by Just
+
+GNU Make was initially considered as the command runner. The user chose Just instead, particularly because its positional and variadic argument handling better fits commands such as `just install <component>`; Make interprets additional words as targets rather than ordinary positional arguments.
+
+Use Justfiles as the directory interface. This is not a request to build a Make-compatible abstraction.
+
+### 4. Just modules/imports: explicitly rejected
+
+A proposal suggested declaring every component in the root Justfile using `mod` or `import`. That would provide namespaced recipes, but it requires explicit declarations in the root. Adding a new component would therefore still require editing a central list.
+
+The user rejected this as unnecessarily complicated and inconsistent with dynamic component discovery.
+
+The preferred model is:
+- Each component owns its own `justfile` and can be run directly.
+- The root Justfile forwards named operations to a selected component.
+- Aggregate operations discover child Justfiles and check which ones define the requested recipe.
+- No module/import declaration or maintained component inventory is required.
+
+### 5. Root coordination and dynamic discovery
+
+The root Justfile is still useful, but only as a thin coordinator. A command such as `just install aliases` forwards to `aliases/justfile`; `just install .` aggregates across eligible components. A command such as `just sync` discovers child Justfiles that actually define `sync`.
+
+Just does not automatically discover arbitrary child Justfiles or execute them in parallel. Dynamic discovery must be implemented by the root recipe (for example, inspecting each child with `just --summary` and launching matching recipes). Just's static `[parallel]` dependencies are not the desired mechanism because they require a maintained dependency list.
+
+The exact implementation, process tool, concurrency limit, and output handling remain open. Do not confuse this discovery requirement with Just modules.
+
+### 6. Git lifecycle proposals
+
+The desired outcome is automatic versioning and background publication of managed repository changes. The edit workflow discussed was edit, validate, commit the operation's managed changes, then queue publication.
+
+A shared post-commit hook notifying one serialized worker was proposed as a way to make publication independent of how the recipe was invoked. It remains only a candidate. The queue, worker, trigger, retry behavior, and conflict policy are not finalized.
+
+The non-negotiable safety boundary is that unrelated working-tree changes must never be swept into an automatic commit, and host-only operations must not create empty commits.
+
+### 7. Dependency pull versus repository update
+
+`pull .` was defined as acquiring prerequisites for all components that implement `pull`. It is not a command to update the root repository's own checkout. Updating the source repository, pulling component dependencies, and upgrading system packages are distinct actions and must remain distinguishable.
 
 ## Open decisions
 
