@@ -1,42 +1,131 @@
 #!/usr/bin/env bash
 
-# Install APT repos from https://apt.alj.cx/install
-# Then sudo apt install core
-
 # === TODO ===
-# There are PENDING tasks in ./README.md
-# 1. MOVE TO ANSIBLE
-# 2. Sync /etc/hosts to remote (Hosts of Embers API?)
-# 3. Kindle with https://hosts.alj.cx/kindle.sh OR dedicated script
 
+# See README also
 
-# STEPS:
-# - Connect: manual (store script in hardware)
-# - Dependencies: curl apt.alj.cx/install CALLED VIA https://hosts.alj.cx/kindle
-# - Identity & enrollement: hosts.alj.cx/kindle
-# - Provisioning: ansible
-# - Inspection: hostdr
+# RENAME THIS REPO. Canonically refered to as 'etc' but has since grown
+# beyond a configuration directory. What should I name it?
 
-# DAILY:
+# NOTE: OFFLINE UNKINDLED MACHINES NEED TO USE axjab/bootstrap
+#   to establish a connection to the internet first.
+#   The commands below need internet to work properly.
+
+# make cli:
+#   Builds the CLI to this directory to avoid having to cd
+#   In short, <cli> edit env is shortcut to:
+#   ```
+#   cd ~/etc
+#   make edit env
+#   ```
+#   Prompts user to install to PATH
+
+# make connect:
+#   If online: tests connection to Internet and alj.cx special hosts
+#   If offline: Troubleshoot connectivity using axjab/host-doctor
+
+# Beyond this point: need internet
+
+# make pull:
+#   Internet required.
+#   download dependencies WITHOUT installing them according to simple instructions in each dir
+#   git fetch on self
+#   make pull apt (./apt --> https://apt.alj.cx/install)
+#   make pull bootstrap (./bootstrap --> https://github.com/axjab/bootstrap)
+#   make pull hostdr (./hostdr --> https://github.com/axjab/host-doctor, include daemon or no?)
+#   and so on...
+#
+#   make pull . pulls EVERYTHING
+
+# make install:
+#   Internet optional as long as make pull ran successfully at least once.
+#   When invoked without args, start in INTERACTIVE MODE. User selects what to install.
+#   make install cli (alias:? ; adds CLI to PATH)
+#   make install core (check if exists in apt repository)
+#   make install host-doctor (alias: hostdr)
+#   make install ?daemon? (name not chosen yet)
+#   make install . (dot, means install ALL configuration in the current directory)
+#   Must work on other operating systems at least partially, aliases at least.
+#   At minimum: support Debian and Arch
+
+# make uninstall:
+#   Reverse of install
+
+# make doctor:
+#   Internet optional if already pulled.
+#   Invokes hostdr from axjab/host-doctor. If not present, offers to
+#   install it. Always installs from a local repo AFTER it has been downloaded successfully.
+#   check environment, aliases, bashrc, sync state, metrics,
+#   host's health, connection status, system properties, disk space,
+#   battery health, disk space depletion rate (yes, it stores history of
+#   changes of this host, etc, etc. Do not reinvent the wheel, find a service which
+#   already does that, if not, build)
+
+# make daemon:
+#   Internet optional if already pulled.
+#   Check if daemon is downloaded, installed, running, and healthy.
+#   Prompt if any of the four checks failed.
+#   Source of daemon is unknown yet. host-doctor?
+#   Runs make sync in the background once running and connected
+
+# make add:
+#   Alias: new
+#   Creates a new directory and launches a wizard to guide user
+#   to define the pull, install, edit, and other custom behaviours
+
+# make edit:
+#   Executes the edit logic of a file
+#   make edit
+#   make edit alias
+#   make edit env
+
+# make rm:
+#   Restores default configuration on filesystem, and optionally archive
+#   the custom repository in the repo, with flag for permanent removal.
+
+# make update:
+#   Prereq: make connect
+#   initiates sync workflow:
+#     / --> this repo --> commit --> pull --> push
+#   sudo apt update + upgrade
+# 
+
+# make sync:
+#   LONG RUNNING COMMAND
+#   Prereq: make update
+#   Syncs registered repos, ex: gopass
+#   Pulls AND pushes scripts, configuration
+#   Local untracked changes --> local repo --> remote repo
+
+# make kindle:
+#   Prereq: make install
+#   Run https://hosts.alj.cx/kindle.sh
+#   Identify, configure, connect, and enroll this machine to the hosts of embers trusted network,
+#   establish Tailscale, SSH, and HTTPS connections.
+#   Does all the above
+
+# TODO: replace make sync, move to daemon
 sudo apt update
 sudo apt upgrade
-# - gopass sync
-# Sync /data/helix	with 'ssh://majula//data/helix'  # BAD: SLOW
+# gopass sync
+# sync /data/helix
 
-# TODO: MOVE TO /etc/hosts without revealing IP
+
+# TODO: move to make install (or kindle)
+#   Up to coding agent's discretion to use either copy/overwrite or symlinks
+#     for Link commands.
+#   Anything ending with a special template extension automatically invokes
+#     template rendering
+#   For decrypted untracked changes, it is up to make sync
+#     to encrypt changes back to repo and upload, or pull and
+#     rerender
 Host service charm			at firelink
 Host service thales-nats	at majula
 Host service wiki			at localhost
 Host service nats			at firelink
 Host service pocketbase		at majula
 Host service uptime-kuma	at majula
-
-
-# CONFIGURATION ***********************************
-# TODO: move to ansible or keep as is?
-
 Process env.tmpl to ~/.env
-Process aichat/config.yaml.tmpl 	to ~/.config/aichat/config.yaml    # if u can get secret for ~/.env, a symlink would suffice
 Link bash								to ~/.bash
 Link bash/rc  					to ~/.bashrc
 # Copy bat/config					to /etc/bat/config

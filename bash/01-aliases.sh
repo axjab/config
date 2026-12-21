@@ -9,6 +9,7 @@
 
 # uncategorized
 alias as='as-user'
+alias mk='make'
 
 # === Auth
 

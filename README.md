@@ -3,27 +3,26 @@
 
 ## TODO
 
-**Move these to the Hosts of Embers project.**
-
-- [ ] SERVE hosts.alj.cx which contains LIVE data of my host based on the Beszel model
-- [ ] (firekeeper) During initializion, create a "Host daemon" which monitors the health
-			of its host, using a host "doctor" and notifies of drifting based on hosts.alj.cx
-- [ ] REPLACE Hostfile with solutions from https://github.com/axjab/hosts-of-embers.
-			Make sure long tasks are run CONCURRENTLY.
+- [ ] Use `make` and run tasks concurrently (go?)
+- [ ] Use a daemon to notify of drift or auto-reconcile
+- [ ] See initialiaztion
 
 ## INITIALIZATION
 
 1. Initialize:
 
+- [ ] **Replace with `make kindle`**
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/axjab/etc/server/kindle.sh | bash
 ```
 
-Future version:
-
+~Future version~:
 ```bash
 	curl -fsSL https://hosts.alj.cx/kindle.sh | bash
 ```
+
+**Instead**: from hosts-of-embers: make kindle, install, dry-run 
 
 2. If step 1 worked: `git clone github:axjab/etc` (embed in kindle.sh?)
 3. Run `hostcfg` (sets up symlinks). Replace with `embers` command eventually.
