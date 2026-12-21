@@ -1,0 +1,64 @@
+# Agent instructions
+
+## Repository purpose
+
+This repository manages personal configuration and related host-environment tooling. Its intended outcome is to deploy configuration into the current user's environment; it is not simply a package installer or an automatic whole-host provisioning framework.
+
+Read [README.md](README.md) and [docs/architecture.md](docs/architecture.md) before making architectural changes.
+
+## Architecture direction
+
+- A component directory is the unit of operation and owns its own files and behavior.
+- Each component should be directly operable from inside its directory.
+- Each component's Justfile is its local interface.
+- The root Justfile is only a thin coordinator: forward a named recipe or discover child Justfiles that implement an operation.
+- Components opt into operations by defining recipes such as `pull`, `install`, `uninstall`, `doctor`, `edit`, and `sync`.
+- Aggregate operations should discover recipes dynamically. Do not maintain a central list of component names.
+- Just is the command runner. Do not introduce a custom DSL, mandatory central CLI, manifest/registry, framework, or Just module/import architecture without an explicit request.
+- An optional CLI may be a thin alias to existing component recipes; it must not own business logic.
+
+## Current tree versus target design
+
+The current repository still contains legacy Hostfile and `.dsl/` machinery. The Justfile-based architecture is a target design documented in `docs/architecture.md`, not necessarily implemented yet.
+
+Do not assume the legacy implementation must be preserved or wrapped. Do not delete or migrate it as a side effect of unrelated work. When asked to implement the new design, make the migration explicit and incremental.
+
+## Operational semantics
+
+- `pull` fetches prerequisites; it does not install or configure them.
+- `install` applies a component to the current user's environment.
+- `uninstall` reverses component installation carefully.
+- `doctor` diagnoses and reports; it does not silently repair.
+- `sync` discovers and synchronizes components that define `sync`.
+- `connect` checks connectivity and reports useful diagnostics.
+- `update` must keep repository updates and system package upgrades distinguishable.
+- `kindle` concerns host enrollment/bootstrap, not ordinary component installation.
+
+A component need not implement every operation. Aggregate execution should skip components that do not define the requested public recipe. Components selected for aggregate execution should support invocation without required arguments.
+
+## Safety requirements
+
+- Never silently install packages, change configuration, enable services, alter authentication, mount filesystems, or change network/container behavior.
+- Ask before making consequential changes unless the user explicitly authorized that exact change.
+- Explain what a command changes, whether it persists, and how to reverse it when relevant.
+- Keep diagnostics read-only; make repairs explicit.
+- Do not overwrite user data or stage unrelated working-tree changes.
+- Do not create empty Git commits.
+- Do not run concurrent Git mutations against the same working tree. A single serialized worker should own commit/push operations for a repository.
+- Do not claim a background push succeeded until it has actually succeeded.
+- Protect credentials and private host details. Never add secrets to tracked files.
+- Avoid granting agents access to unrelated human home directories or deployment credentials.
+
+## Engineering preferences
+
+- Keep the design small and understandable.
+- Prefer direct shell and Just recipes over custom abstractions.
+- Avoid overengineering, duplicated orchestration layers, and speculative infrastructure.
+- Explain non-obvious commands and test the exact behavior being changed.
+- Validate Just syntax against the installed Just version.
+- For concurrency, preserve child exit statuses and bound parallelism. Be explicit about interleaved output and shared-resource conflicts.
+- Do not claim the proposed architecture is implemented until the corresponding files and behavior exist and have been tested.
+
+## Documentation
+
+Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes.

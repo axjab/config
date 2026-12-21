@@ -1,44 +1,71 @@
+# Environment configuration
 
-# HOST KINDLING
+Personal configuration and host-environment tooling, organized around independently operable components.
 
-## TODO
+This repository is currently named **dotfiles**, but its scope has grown beyond traditional dotfiles: it contains user configuration, package definitions, host setup, scripts, and system-level integration. Alternative repository names and descriptions are collected in [docs/repo-names.md](docs/repo-names.md).
 
-- [ ] Use `make` and run tasks concurrently (go?)
-- [ ] Use a daemon to notify of drift or auto-reconcile
-- [ ] See initialiaztion
+> **Architecture status:** The Justfile-based design in [docs/architecture.md](docs/architecture.md) is the intended direction discussed for this repository. It is a design, not a claim that the current tree has already been migrated. The existing tree still contains legacy Hostfile and `.dsl/` tooling.
 
-## INITIALIZATION
+## Design principles
 
-1. Initialize:
+- **A directory is the unit of operation.** Each component owns its files, dependencies, and lifecycle.
+- **The component directory is its interface.** Enter a component and run its own `just` recipes. A central CLI is optional, never required.
+- **Root coordination stays thin.** The root Justfile forwards named operations or discovers components that implement an operation.
+- **Capabilities are declared by behavior.** A component participates in `sync`, `install`, `pull`, or `doctor` by defining that recipe. No central component registry or maintained list.
+- **Operations remain explicit.** Pulling dependencies is not installing them. Diagnostics do not silently mutate the host.
+- **Keep implementation local.** Components may have different install, uninstall, edit, and sync logic without forcing a common internal framework.
 
-- [ ] **Replace with `make kindle`**
+## Intended layout
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/axjab/etc/server/kindle.sh | bash
+```text
+environment/
+├── justfile
+├── aliases/
+│   └── justfile
+├── env/
+│   └── justfile
+├── bash/
+│   └── justfile
+├── helix/
+│   └── justfile
+├── apt/
+│   └── justfile
+└── bootstrap/
+    └── justfile
 ```
 
-~Future version~:
-```bash
-	curl -fsSL https://hosts.alj.cx/kindle.sh | bash
-```
+This is illustrative. Components are added as needed; the root does not maintain a list of them.
 
-**Instead**: from hosts-of-embers: make kindle, install, dry-run 
+## Operations
 
-2. If step 1 worked: `git clone github:axjab/etc` (embed in kindle.sh?)
-3. Run `hostcfg` (sets up symlinks). Replace with `embers` command eventually.
+The intended command vocabulary is documented in [the architecture guide](docs/architecture.md). In brief:
 
-## EVENTS
+| Operation | Intent |
+|---|---|
+| `connect` | Check connectivity to the Internet and the project's hosts; diagnose connectivity failures. |
+| `pull` | Fetch dependencies and source material without installing or configuring them. |
+| `install` | Apply a component to the current user's environment. |
+| `uninstall` | Reverse a component's installation. |
+| `doctor` | Diagnose local state and report suggested repairs without silently applying them. |
+| `daemon` | Inspect whether managed services are downloaded, installed, running, and healthy. |
+| `add` / `new` | Create a component and its initial interface. |
+| `edit` | Run a component's custom editing workflow. |
+| `rm` | Restore defaults, remove, or archive a component. |
+| `update` | Update repository and/or system state, with scope made explicit. |
+| `sync` | Reconcile component data and repositories with their remotes. |
+| `kindle` | Enroll and bootstrap a host. |
 
-2026 OCTOBER 13
+## Using Just
 
-Hosts of embers project is born, designed to take over host provisioning and orchestration
-instead of weak Hostfile solution.
+The intended interface is local and composable:
 
-2026 AUGUST 11
+- From a component directory: `just install`, `just edit`, `just sync`.
+- From the repository root: `just install aliases` forwards to the component's Justfile.
+- From the repository root: `just install .` applies all eligible components.
+- From the repository root: `just sync` discovers child Justfiles that define `sync` and runs them concurrently.
 
-Named it the 'Hostfile'.
+Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. See [docs/architecture.md](docs/architecture.md) for the discovery model, concurrency, lifecycle semantics, safety rules, and unresolved design decisions.
 
-**2026 JULY 31** 
+## Agent guidance
 
-INVENTED A NEW DSL FOR CONFIGURATION INSPIRED BY THE DOCKERFILE. IT SHALL BE THE SOURCE OF TRUTH FOR
-THE HOST'S ENVIRONEMENT CONFIGURATION.
+Repository-specific instructions for coding agents are in [AGENTS.md](AGENTS.md).
