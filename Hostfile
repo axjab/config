@@ -12,6 +12,7 @@
 #   The commands below need internet to work properly.
 
 # make cli:
+#   But what should the CLI's name be?
 #   Builds the CLI to this directory to avoid having to cd
 #   In short, <cli> edit env is shortcut to:
 #   ```
@@ -125,4 +126,3 @@ Host service wiki			at localhost
 Host service nats			at firelink
 Host service pocketbase		at majula
 Host service uptime-kuma	at majula
-Link timewarrior			  to ~/.config/timewarrior
