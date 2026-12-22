@@ -26,6 +26,13 @@ shell:
     code=$?
     case $code in 125|126|127) exit $code ;; esac
 
+# tools/run is the live status view for pull and install, built into the
+# gitignored .cache/bin. The first build downloads its Charm modules.
+
+# Build the live status view (needs Go)
+build:
+    cd tools/run && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o ../../.cache/bin/run .
+
 # How many directories `.` runs at once.
 jobs := env("JOBS", "5")
 
@@ -148,8 +155,18 @@ _forward op dir:
         export DOTFILES_YES=1
     fi
 
-    # Each directory's output goes to its own log; the terminal gets one
-    # line per finished directory.
+    # On a terminal, the live status view (tools/run) takes over when built.
+    runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
+    if [[ -t 1 && -x $runner ]]; then
+        if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
+            echo "note: tools/run changed since it was built; run 'just build' to update it"
+        fi
+        exec "$runner" -op "$op" -logs "$logs" -j "$jobs" \
+            -cmd "just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}"
+    fi
+
+    # Otherwise each directory's output goes to its own log and the terminal
+    # gets one line per finished directory.
     mkdir -p -- "$logs"
     tty=; [[ -t 1 ]] && tty=1
     paint() { if [[ -n $tty ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi; }
@@ -171,6 +188,9 @@ _forward op dir:
         fi
     }
     echo "Running $op in: ${targets[*]} (logs: $logs)"
+    if [[ -t 1 ]]; then
+        echo "(run 'just build' once for a live status view)"
+    fi
     t0=$SECONDS
     fails=$(mktemp -d)
     trap 'rm -rf -- "$fails"' EXIT
