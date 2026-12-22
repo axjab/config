@@ -37,8 +37,8 @@ func pickMain(args []string) int {
 	m := &pickModel{s: newStyles(lipgloss.NewRenderer(os.Stderr)), op: *op}
 	for _, a := range fs.Args() {
 		name, needs, _ := strings.Cut(a, "=")
-		// Everything starts selected: Enter alone means all.
-		m.items = append(m.items, item{name: name, needs: strings.Join(strings.Fields(needs), " "), on: true})
+		// Nothing starts selected: choose with space, or a for all.
+		m.items = append(m.items, item{name: name, needs: strings.Join(strings.Fields(needs), " ")})
 	}
 	if _, err := tea.NewProgram(m, tea.WithInputTTY(), tea.WithOutput(os.Stderr)).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "run:", err)
