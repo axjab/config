@@ -128,7 +128,6 @@ Host service uptime-kuma	at majula
 Process env.tmpl to ~/.env
 Link bash								to ~/.bash
 Link bash/rc  					to ~/.bashrc
-Link chroncal 					to ~/.config/chroncal
 Link dux/dankcal				to ~/.config/dankcal
 Link dtop               to ~/.config/dtop
 Link git/config.toml		to ~/.gitconfig
