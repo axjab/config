@@ -26,6 +26,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 config_dir := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "helix"
 runtime_dir := config_dir / "runtime"
 sources := runtime_dir / "grammars" / "sources"
+# Package-manager calls wait on this lock, so directories installing in
+# parallel never run apt or pacman at the same time or prompt at once.
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
 # Packages that `install` itself installed, so `uninstall` removes only those.
 state_dir := env("XDG_STATE_HOME", env("HOME") / ".local" / "state") / "dotfiles" / "helix"
 src := justfile_directory()
@@ -43,9 +46,9 @@ pull:
     if [[ -n $missing ]]; then
         echo "Downloading without installing: $missing"
         if command -v apt-get >/dev/null; then
-            sudo apt-get install --download-only $missing
+            flock {{ quote(pkg_lock) }} sudo apt-get install --download-only $missing
         else
-            sudo pacman -Sw --needed $missing
+            flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed $missing
         fi
     fi
     if ! command -v hx >/dev/null; then
@@ -75,9 +78,9 @@ install:
     if [[ -n $missing ]]; then
         echo "Installing: $missing"
         if command -v apt-get >/dev/null; then
-            sudo apt-get install $missing
+            flock {{ quote(pkg_lock) }} sudo apt-get install $missing
         else
-            sudo pacman -S --needed $missing
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed $missing
         fi
         state={{ quote(state_dir) }}
         mkdir -p -- "$state"
@@ -140,9 +143,9 @@ uninstall:
     if (( ${#pkgs[@]} )); then
         echo "Removing packages: ${pkgs[*]}"
         if command -v apt-get >/dev/null; then
-            sudo apt-get remove "${pkgs[@]}"
+            flock {{ quote(pkg_lock) }} sudo apt-get remove "${pkgs[@]}"
         else
-            sudo pacman -R "${pkgs[@]}"
+            flock {{ quote(pkg_lock) }} sudo pacman -R "${pkgs[@]}"
         fi
     else
         echo "ok: $editor is not installed"
