@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-This document records the intended architecture and command model discussed for this repository. It is a design target, not a statement that the existing repository has already been migrated.
+This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall` and `doctor` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
 
-The repository currently contains legacy Hostfile and `.dsl/` machinery. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL.
+The repository still contains legacy Hostfile and `.dsl/` machinery for the directories not yet converted. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL.
 
 The repository's purpose is to deploy personal configuration into the current user's environment. It is not primarily a software package installer and should not be confused with provisioning an entire machine.
 
@@ -126,9 +126,40 @@ There are two distinct models:
 
 Set a sensible concurrency limit. Five simultaneous operations can be requested with a limit of five, for example. A component failure should cause the aggregate operation to report failure; it must not be hidden by a shell that only waits for the final child.
 
-Concurrent output may interleave. If independent readable streams are important, GNU Parallel offers tagged or ungrouped output modes. A terminal progress display is not provided automatically by Just; any richer progress UI should be an explicit choice rather than an assumed feature.
+Concurrent output may interleave. If independent readable streams are important, GNU Parallel offers tagged or ungrouped output modes. A terminal progress display is not provided automatically by Just; any richer progress UI should be an explicit choice rather than an assumed feature. `tools/run` (below) is that choice for `pull` and `install`, and it is optional.
 
 Only parallelize independent work. Serialize operations that mutate shared resources, including package-manager state, the same Git working tree, or the same target files. In particular, do not let multiple component jobs race to commit and push the same repository.
+
+### What the root justfile does today
+
+This records the implemented behavior of the root `justfile` (tested by `tests/test_root.sh`, against Just 1.60). Read the recipe comments for the details.
+
+**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Ops: `pull`, `install`, `uninstall`, `doctor`. A bare `just doctor` or `just uninstall` prints a one-line usage.
+
+**Concurrency.** Directories run in parallel in a plain bash loop that starts one job per directory, up to `JOBS` at a time (default 5) with `wait -n`. Each failing directory is recorded, and the aggregate fails naming them. No GNU Parallel or `xargs` is needed.
+
+**Output.**
+- `doctor` and `uninstall` print their output as it comes, so the package manager can ask during `uninstall`.
+- `pull` and `install` send each directory's output to `~/.local/state/dotfiles/logs/<op>-<dir>.log` (under `$XDG_STATE_HOME` when set) and print one line per finished directory. A line beginning `warn:` in a log is shown next to that directory's result. A failure prints the log's last ten lines and its path.
+
+**Choosing directories.** A bare `just pull` or `just install` on a terminal asks which directories to run: in the `tools/run` picker when it is built, otherwise as a numbered prompt. An empty answer or cancelling changes nothing. With no terminal, a bare `pull` or `install` is the same as `.`.
+
+**The `packages` recipe and one question.** A directory that installs system packages defines a read-only `packages` recipe. It prints the packages that `install` would add on this host, nothing when none are missing. Before `pull` or `install`, the root collects them from every chosen directory and lists them.
+- `install` asks once for all of them, unless the picker already showed and confirmed them.
+- `pull` only downloads, so it lists the packages without asking.
+
+When there is no terminal to ask on, `install` refuses unless `DOTFILES_YES=1` is set. After the answer, the root runs `sudo -v` once and runs the jobs with `DOTFILES_YES=1`. A directory's justfile reads `DOTFILES_YES` to pass `-y` to apt-get or `--noconfirm` to pacman. Run directly, without the root, a directory leaves the package manager's own question in place.
+
+**Shared package lock.** Every package-manager call in a directory runs under `flock $XDG_RUNTIME_DIR/dotfiles-packages.lock` (`/tmp` when `XDG_RUNTIME_DIR` is unset). Parallel directories therefore never run apt or pacman at the same time. This is the serialization of shared package-manager state required above.
+
+**State.** Under `~/.local/state/dotfiles/` (`$XDG_STATE_HOME/dotfiles/`):
+- `<dir>/pulled` records a successful `pull` run through the root. `install` through the root runs the directory's `pull` first when this file is missing, so install pulls only once.
+- A directory may keep its own state beside it, for example `helix/packages` lists the packages helix's `install` added, so that `uninstall` removes only those.
+- `logs/` holds the per-directory logs.
+
+**`tools/run`: optional terminal interface.** A small Go program built with Bubble Tea, Bubbles and Lip Gloss. `just build` compiles it into the gitignored `.cache/bin/run`; it needs Go 1.24 or newer. When it is built and output is a terminal, the root uses it for the directory picker (`run pick`) and a live status view with a progress bar while jobs run. It does no work of its own: each job is still `just _job <op> <dir>`, with output in the same logs. When `tools/run` is missing, or output is not a terminal, the root's plain shell output is used. The root warns when `tools/run` sources are newer than the build.
+
+**`just shell`** builds `tools/container` (Debian 13) and opens a throwaway shell with the repository mounted read-only at `/src`, for trying operations on a clean host.
 
 ## Command vocabulary and semantics
 
@@ -159,7 +190,7 @@ Intended forms:
 - `just install` inside a component: operate on that component.
 - `just install <component>` at the root: forward to that component.
 - `just install .` at the root: operate on all eligible components.
-- No component argument in an interactive context may offer a component selection experience.
+- `just install` at the root with no argument: on a terminal, choose the directories; otherwise the same as `.`.
 
 The design should support Debian and Arch Linux, with OS-specific implementation kept inside the component that owns the behavior.
 
@@ -330,9 +361,9 @@ The non-negotiable safety boundary is that unrelated working-tree changes must n
 
 These were raised but not finalized:
 
-1. Exact root Justfile implementation and supported Just version.
-2. Whether aggregate discovery should inspect only immediate child directories or support opt-in deeper nesting.
-3. Whether to use GNU Parallel or `xargs -P`, and the default job limit/output mode.
+1. Supported Just version. The root justfile is tested with Just 1.60; no minimum has been chosen.
+2. Whether aggregate discovery should support opt-in deeper nesting. Today it inspects immediate child directories only.
+3. Output mode for `doctor` and `uninstall` with `.`: they currently stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
 5. Exact meaning and direction of `update`.
 6. Git commit policy, background queue/worker design, conflict handling, and offline retry.

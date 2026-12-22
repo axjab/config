@@ -4,7 +4,7 @@ Personal configuration and host-environment tooling, organized around independen
 
 This repository is currently named **dotfiles**, but its scope has grown beyond traditional dotfiles: it contains user configuration, package definitions, host setup, scripts, and system-level integration. Alternative repository names and descriptions are collected in [docs/repo-names.md](docs/repo-names.md).
 
-> **Architecture status:** The Justfile-based design in [docs/architecture.md](docs/architecture.md) is the intended direction discussed for this repository. It is a design, not a claim that the current tree has already been migrated. The existing tree still contains legacy Hostfile and `.dsl/` tooling.
+> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`). Two directories use it so far, `helix` and `tldr`. Everything else is still deployed by the legacy Hostfile and `.dsl/` tooling and moves over one directory at a time. Progress is tracked in [docs/roadmap.md](docs/roadmap.md).
 
 ## Design principles
 
@@ -57,12 +57,15 @@ The intended command vocabulary is documented in [the architecture guide](docs/a
 
 ## Using Just
 
-The intended interface is local and composable:
+What works today:
 
-- From a component directory: `just install`, `just edit`, `just sync`.
-- From the repository root: `just install aliases` forwards to the component's Justfile.
-- From the repository root: `just install .` applies all eligible components.
-- From the repository root: `just sync` discovers child Justfiles that define `sync` and runs them concurrently.
+- From a directory: `just install`, `just doctor`, and so on: `cd helix && just install`.
+- From the root: `just install helix` forwards to `helix/justfile`.
+- From the root: `just install .` runs `install` in every directory that has it, five at a time (`JOBS=N` to change), asking once for all the packages they need (`DOTFILES_YES=1` agrees in advance).
+- From the root: a bare `just pull` or `just install` lets you choose the directories.
+- `just build` (needs Go 1.24+) builds an optional live status view and picker; without it the output is plain text. `just shell` opens a throwaway Debian 13 container for trying things out.
+
+`edit`, `sync` and the other operations in the table above are not built yet.
 
 Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. The architecture guide also records why the central CLI, executable-per-operation interface, and Just module/import approach were rejected, so future changes do not accidentally reintroduce them. See [docs/architecture.md](docs/architecture.md) for discovery, concurrency, Git lifecycle, safety rules, and unresolved decisions.
 
