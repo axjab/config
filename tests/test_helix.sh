@@ -425,7 +425,7 @@ run -- --justfile "$REPO/justfile" install helix
 check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && logged "hx grammar build (linked=no)"'
 
 run -- --justfile "$REPO/justfile" doctor .
-check 'root: doctor . is refused' '[[ $code -ne 0 ]] && has "just doctor . (every directory) is not implemented yet"'
+check 'root: doctor . runs helix doctor' 'has "== helix" && has "ok:   helix" && ! has "not implemented"'
 run -- --justfile "$REPO/justfile" doctor nope
 check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: helix" && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor

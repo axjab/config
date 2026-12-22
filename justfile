@@ -3,7 +3,7 @@
 
 # List recipes
 help:
-    @echo 'Usage: just <recipe> [dir], e.g. just doctor helix'
+    @echo 'Usage: just <recipe> <dir|.>, e.g. just doctor helix'
     @just --justfile {{ quote(justfile()) }} --list
 
 # Container engine and image for `just shell`; ENGINE=podman also works.
@@ -38,7 +38,7 @@ uninstall dir="": (_forward "uninstall" dir)
 # Diagnose (read-only)
 doctor dir="": (_forward "doctor" dir)
 
-# Run one recipe in one directory's justfile. Aggregate (`.`) is not implemented yet.
+# Run one recipe in one directory's justfile, or with `.` in every directory that has it.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
 _forward op dir:
@@ -55,12 +55,29 @@ _forward op dir:
     # The argument is optional only so that a bare `just pull` gets this
     # one-line usage instead of just's arity error plus its own usage block.
     if [[ -z $name ]]; then
-        echo "usage: just $op <dir>  (dirs: $(dirs))" >&2
+        echo "usage: just $op <dir|.>  (dirs: $(dirs))" >&2
         exit 1
     fi
+    # `.` runs op in every directory whose justfile defines it, one at a
+    # time: pull and install use the package manager, which takes a lock
+    # and asks questions. A failure does not stop the others.
     if [[ $name == . ]]; then
-        echo "just $op . (every directory) is not implemented yet; name one: $(dirs)" >&2
-        exit 1
+        ran=0 failed=()
+        for d in $(dirs); do
+            [[ " $(just --justfile "$d/justfile" --summary) " == *" $op "* ]] || continue
+            echo "== $d"
+            ran=$((ran + 1))
+            just --justfile "$d/justfile" "$op" || failed+=("$d")
+        done
+        if (( ran == 0 )); then
+            echo "no directory has a '$op' recipe" >&2
+            exit 1
+        fi
+        if (( ${#failed[@]} )); then
+            echo "just $op . failed in: ${failed[*]}" >&2
+            exit 1
+        fi
+        exit 0
     fi
     if [[ ! -d $name ]]; then
         echo "no directory '$name'. Directories with a justfile: $(dirs)" >&2
