@@ -218,6 +218,8 @@ A future daemon may perform background synchronization when it is running and co
 
 Create a new component directory and provide a small wizard or starter structure. The resulting component owns its own Justfile and implementation. Do not require registration in a central manifest.
 
+`just add <name> <config-file>` (alias `new`) runs `tools/add.sh`. It copies `_templates/config-component/` for a component with one config file in `~/.config/<name>/`, refuses an existing name, asks nothing and commits nothing. Other kinds of component start from it or from a sibling and are edited by hand.
+
 ### `edit`
 
 Run component-specific editing behavior. Examples include quickly editing aliases or environment configuration. The root forwards `just edit <dir>` directly to that component's `edit` recipe with the terminal attached; the component decides what to edit and validates the result (for example with `bash -n` after the editor exits). Every active component implements it; components with multiple config files list their managed sources instead of guessing which file to edit. When no validator is available, the recipe says validation was skipped and does not report the file as valid.

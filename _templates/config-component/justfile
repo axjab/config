@@ -1,7 +1,7 @@
-# CONFIG-ONLY COMPONENT TEMPLATE
+# CONFIG-ONLY COMPONENT TEMPLATE, copied by `just add <name> <config-file>`,
+# which drops these lines and fills in COMPONENT and CONFIG_FILE. If the file
+# lives outside ~/.config/<name>, adapt the paths in the new justfile.
 #
-# Copy this directory to <component>/ and replace COMPONENT and CONFIG_FILE
-# before use. If the file lives outside ~/.config/<component>, adapt the paths.
 # Config only: links CONFIG_FILE into ~/.config/COMPONENT/CONFIG_FILE.
 #   install   link the config file, refusing foreign targets
 #   uninstall remove the link
@@ -25,6 +25,7 @@ install:
     #!/usr/bin/env bash
     set -euo pipefail
     config={{ quote(config) }} src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src; add your config file first" >&2; exit 1; }
     if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
         echo "refusing to replace existing $config (move it aside first)" >&2
         exit 1
@@ -58,7 +59,7 @@ edit:
     editor=${VISUAL:-${EDITOR:-vi}}
     read -r -a cmd <<<"$editor"
     "${cmd[@]}" "$src"
-    echo "note: no format validation is configured for this template; add one to edit and doctor"
+    echo "note: no format validation is configured for $src"
 
 # Diagnose (read-only)
 doctor:

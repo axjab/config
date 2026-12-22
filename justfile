@@ -28,6 +28,12 @@ edit dir="": (_forward "edit" dir)
 connect:
     @bash {{ quote(justfile_directory() / "tools" / "connect.sh") }}
 
+alias new := add
+
+# Create a config-only component from the template
+add name="" config_file="":
+    @bash {{ quote(justfile_directory() / "tools" / "add.sh") }} {{ quote(name) }} {{ quote(config_file) }}
+
 # tools/run is the live status view for pull and install, built into the
 # gitignored .cache/bin. The first build downloads its Charm modules.
 

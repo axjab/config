@@ -14,6 +14,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only), `nb` (config only), `git` (config only), `gnupg` (config only), `ssh` (config only), `niri` (config only), `bash` (config only), `taskdog` (`pipx`: `taskdog-ui`, `taskdog-mcp`), `aliases` (config only; `bash/rc` imports `~/.aliases`), `env` (`env.tmpl` rendered to `~/.env` via `gopass process`), `gh`, `glow`, `jrnl` (config only), `claude` (config only; statusline.sh), `ble` (config only; rc linked to `~/.blerc`), `herdr` (config only; config.toml linked into `~/.config/herdr`, validated with `herdr config check`), `apt` (runs the installer published at `https://apt.alj.cx/install`; no uninstall), `hostdr` (host-doctor cloned into `/opt/host-doctor`, linked into `~/.local/bin`), `hosts` (service names in `/etc/hosts`, moved from the Hostfile).
 - `done` `edit`: `just edit <dir>` forwards to one component's `edit` recipe (no `.` aggregate); every active component implements it, validating shell, TOML, JSON, git config or ssh config syntax where applicable; multi-file components (`bash`, `ghostty`, `helix`, `niri`, `xdg`, `yazi`) list their managed sources instead of guessing a target (commit "Add edit forwarding and aliases/env components"; extended to all components).
 - `done` `connect`: read-only check of the internet, `alj.cx`, `firelink` and `majula` (`tools/connect.sh`).
+- `done` `add` (alias `new`): create a config-only component from the template (`tools/add.sh`).
 
 ## Next
 
@@ -25,7 +26,6 @@ Nothing is ready to start: every remaining item below needs a decision first.
 - `needs decision` `update`
 - `needs decision` `sync`
 - `needs decision` `purge`: deep clean, for example the helix grammars `uninstall` keeps.
-- `needs decision` `add` / `new`
 - `needs decision` `rm`
 - `needs decision` `daemon`
 - `needs decision` `kindle`

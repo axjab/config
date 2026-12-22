@@ -168,6 +168,20 @@ and `majula`. With all four reachable it ends with `everything is reachable`
 and `exit=0`. Disconnect Tailscale and run it again: the two hosts fail, it
 suggests `hostdr`, and exits 1.
 
+## add
+
+```sh
+just add demo demo.conf
+just install demo
+just add demo demo.conf
+just new demo2 demo.conf
+rm demo/justfile demo2/justfile && rmdir demo demo2
+```
+
+Observe: the first command creates a justfile in `demo` and prints the next steps;
+`install` fails because `demo.conf` does not exist yet; the second `add`
+refuses the existing name; `new` behaves like `add`.
+
 ## Refusal check
 
 Install a foreign file, for example:

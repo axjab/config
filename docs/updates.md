@@ -14,6 +14,14 @@ open questions. Newest first.
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
 
+## 2026-12-22 — add
+
+- Added `just add <name> <config-file>`, alias `new`
+  ([../tools/add.sh](../tools/add.sh)): creates a config-only component from
+  the template, with no wizard and no commit.
+- The template's `install` now refuses when the config file is missing instead
+  of creating a dangling link.
+
 ## 2026-12-22 — bootstrap dropped, history kept
 
 - Removed the empty `bootstrap/` placeholder.
