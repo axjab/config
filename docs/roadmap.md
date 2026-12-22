@@ -16,7 +16,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Next
 
-1. `next` Resolve the remaining legacy directories with the owner: `timewarrior` (currently skipped; the working tree removes its Hostfile link), `ly`, `prompt`, `charm`, and `server`. Decide per directory whether to convert, archive, or drop it.
+1. `next` Resolve the remaining legacy/unconverted directories with the owner: `timewarrior` (currently skipped; the working tree removes its Hostfile link), `ly`, `prompt`, `charm`, `server`, `scripts`, and the empty placeholders `apt`, `bootstrap`, `hostdr`, `hosts`, `u2f_mappings`. Decide per directory whether to convert, archive, or drop it.
 
 ## Planned, each needing a design discussion first
 
@@ -30,7 +30,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `needs decision` `daemon`
 - `needs decision` `kindle`
 - `needs decision` the optional CLI shortcut
-- `needs decision` Remaining legacy directories: `timewarrior`, `ly`, `prompt`, `charm`, `server`.
+- `needs decision` Remaining legacy directories: `timewarrior`, `ly`, `prompt`, `charm`, `server`, `scripts`, and empty placeholders `apt`, `bootstrap`, `hostdr`, `hosts`, `u2f_mappings`.
 
 ## Loose ends
 

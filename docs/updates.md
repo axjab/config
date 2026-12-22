@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — directory classes
+
+- Added explicit directory classes in [../CONTEXT.md](../CONTEXT.md):
+  components are immediate child directories with a `justfile`; workspace
+  support is `_templates/`, `_tools/`, `docs/`, `tests/`, `tools/`, `zzz/`;
+  the rest are legacy/unconverted shelves.
+- Kept configuration components at the top level: distinction is dynamic
+  (`justfile` presence), not a manifest or `components/` wrapper.
+- Expanded roadmap Next to include all legacy/unconverted shelves awaiting an
+  owner decision.
+
 ## 2026-12-22 — ICM entry router
 
 - Rewrote [../AGENTS.md](../AGENTS.md) as a small routing entry file with a
