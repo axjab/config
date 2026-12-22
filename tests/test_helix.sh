@@ -28,7 +28,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in hx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in hx | tldr | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -65,6 +65,7 @@ EOF
 cat >"$fakes/common/sudo" <<'EOF'
 #!/bin/sh
 echo "sudo $*" >>"$CALLS"
+[ "$1" != -v ] || exit 0
 exec "$@"
 EOF
 # Installing a package records it in $FAKE_DB; installing hx/helix puts the
@@ -423,14 +424,87 @@ debian_all
 mkdir -p "$cfg/runtime/grammars/sources/x"
 run -- --justfile "$REPO/justfile" install helix
 check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && logged "hx grammar build (linked=no)"'
+check 'root: install helix shows one line, output in the log' \
+    'has "✓ helix " && ! has "linked:" && grep -q "linked: $cfg/config.toml" "$home/.local/state/dotfiles/logs/install-helix.log"'
+check 'root: nothing to install means no question and no sudo' '! has "needs:" && ! logged "sudo -v"'
 
 run -- --justfile "$REPO/justfile" doctor .
-check 'root: doctor . runs helix doctor' 'has "== helix" && has "ok:   helix" && ! has "not implemented"'
+check 'root: doctor . runs helix doctor' 'has "ok:   helix" && ! has "not implemented"'
 run -- --justfile "$REPO/justfile" doctor nope
 check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: helix" && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor
 check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir|.>  (dirs: "*helix*")" && $out != *$'"'"'\n'"'"'* ]]'
 run -- --justfile "$REPO/justfile" doctor bash
 check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'bash'"'"' has no justfile yet"'
+
+# --- packages recipes and DOTFILES_YES ------------------------------------------
+tj() {
+    local -a vars=()
+    while [[ $1 != -- ]]; do vars+=("$1"); shift; done
+    shift
+    run "${vars[@]}" -- --justfile "$REPO/tldr/justfile" "$@"
+}
+fresh debian
+hj -- packages
+check 'packages: debian lists every missing package' '[[ $code -eq 0 && $out == "hx git g++ ca-certificates" ]]'
+debian_all
+hj -- packages
+check 'packages: nothing missing prints nothing' '[[ $code -eq 0 && -z $out ]]'
+check 'packages: read-only' 'no_pkg_calls && no_grammar_calls'
+fresh arch
+hj -- packages
+check 'packages: arch lists helix' '[[ $code -eq 0 && $out == helix ]]'
+
+fresh debian
+hj DOTFILES_YES=1 -- pull
+check 'DOTFILES_YES=1: pull downloads with -y' 'logged "sudo apt-get install -y --download-only hx git g++ ca-certificates"'
+fresh debian
+hj DOTFILES_YES=1 -- install
+check 'DOTFILES_YES=1: install runs apt-get -y' '[[ $code -eq 0 ]] && logged "sudo apt-get install -y hx git g++ ca-certificates"'
+fresh debian
+hj -- install
+check 'without DOTFILES_YES: no -y' 'logged "sudo apt-get install hx git g++ ca-certificates" && ! logged_re "^apt-get .*-y"'
+fresh arch
+hj DOTFILES_YES=1 -- pull
+check 'DOTFILES_YES=1: arch pull uses --noconfirm' 'logged "sudo pacman -Sw --needed --noconfirm helix"'
+fresh arch
+hj DOTFILES_YES=1 -- install
+check 'DOTFILES_YES=1: arch install uses --noconfirm' 'logged "sudo pacman -S --needed --noconfirm helix"'
+fresh arch
+hj -- install
+check 'without DOTFILES_YES: arch has no --noconfirm' 'logged "sudo pacman -S --needed helix" && ! logged_re "noconfirm"'
+
+fresh debian
+tj -- packages
+check 'tldr packages: tealdeer when no tldr on PATH' '[[ $code -eq 0 && $out == tealdeer ]]'
+printf '#!/bin/sh\necho "tldr $*" >>"$CALLS"\n' >"$home/bin/tldr"; chmod +x "$home/bin/tldr"
+tj -- packages
+check 'tldr packages: nothing when tldr is on PATH' '[[ $code -eq 0 && -z $out ]]'
+fresh debian
+tj DOTFILES_YES=1 -- install
+check 'tldr: DOTFILES_YES=1 installs with -y' 'logged "sudo apt-get install -y tealdeer"'
+fresh debian
+tj DOTFILES_YES=1 -- pull
+check 'tldr: DOTFILES_YES=1 pull downloads with -y' 'logged "sudo apt-get install -y --download-only tealdeer"'
+fresh debian
+tj -- install
+check 'tldr: without DOTFILES_YES no -y' 'logged "sudo apt-get install tealdeer"'
+fresh arch
+tj DOTFILES_YES=1 -- install
+check 'tldr: arch DOTFILES_YES=1 uses --noconfirm' 'logged "sudo pacman -S --needed --noconfirm tealdeer"'
+
+# Root: the plan for helix, agreed in advance (no terminal), then -y.
+fresh debian
+out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+    PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
+    setsid -w "$JUST" --justfile "$REPO/justfile" install helix 2>&1 </dev/null); code=$?
+check 'root: helix plan without a terminal is refused' \
+    '[[ $code -eq 1 ]] && has "helix    needs: hx git g++ ca-certificates" && has "No terminal to ask on" && no_pkg_calls'
+fresh debian
+out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+    PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
+    DOTFILES_YES=1 setsid -w "$JUST" --justfile "$REPO/justfile" install helix 2>&1 </dev/null); code=$?
+check 'root: helix plan agreed: sudo -v first, then apt-get -y' \
+    '[[ $code -eq 0 && $(head -1 "$home/calls.log") == "sudo -v" ]] && logged "sudo apt-get install -y hx git g++ ca-certificates" && has "✓ helix "'
 
 exit $status

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Offline tests for the root justfile's forwarding and parallel `.`.
+# Offline tests for the root justfile's forwarding, parallel `.`, the single
+# package question and per-directory logs.
 # Only the root justfile is copied into a temp tree of fake directories,
 # so no real directory (helix, tldr) ever runs. JUST=<path> picks the
 # binary. XDG_STATE_HOME points into the temp tree (pull stamps).
@@ -45,48 +46,66 @@ printf 'pull:\n    @echo "p pull"; echo "p pull" >>%q; exit 4\n\ninstall:\n    @
     "$log" "$log" >"$tmp/p/justfile"
 printf 'doctor:\n    @echo NESTED\n' >"$tmp/a/nested/justfile"
 
-# --- every op with `.` ----------------------------------------------------
-for op in pull install uninstall doctor; do
+# Each pull/install job's output goes to its own log; the terminal shows
+# one line per directory.
+logs=$state/dotfiles/logs
+inlog() { grep -qF -- "$2" "$logs/$1.log" 2>/dev/null; }
+
+# --- pull and install with `.`: logs and one line per directory -------------
+for op in pull install; do
     : >"$log"; rm -rf "$state"
     run "$op" .
-    # install runs b's pull first, which fails, so b never reaches install;
-    # p's pull fails too.
-    if [[ $op == install ]]; then bop=pull failed="b p"; else bop=$op failed=b; fi
-    [[ $op == pull ]] && failed="b p"
+    # install runs b's and p's pull first, which fail, so neither installs.
+    if [[ $op == install ]]; then bop=pull; else bop=$op; fi
     check "$op .: runs every directory that has it" 'logged "a $op" && logged "b $bop" && logged "d $op"'
-    check "$op .: prints start and done lines" 'has "== a: $op" && has "== a: $op done" && has "== d: $op done"'
-    check "$op .: names the failure" 'has "== b: $bop FAILED" && [[ $code -eq 1 ]] && has "just $op . failed in: $failed"'
-    check "$op .: skips a directory without a justfile" '! has "== plain"'
+    check "$op .: says what it runs and where the logs are" 'has "Running $op in: a b " && has "(logs: $logs)"'
+    check "$op .: one ✓ line per directory that worked" 'has "✓ a " && has "✓ d "'
+    check "$op .: a ✗ line for each failure" 'has "✗ b " && has "✗ p " && has "failed after"'
+    check "$op .: summary counts and names failures" '[[ $code -eq 1 ]] && has "/" && has "failed: b p"'
+    check "$op .: job output stays out of the terminal" '! has "a $op" && ! has "d $op"'
+    check "$op .: job output is in the logs" 'inlog "$op-a" "a $op" && inlog "$op-d" "d $op"'
+    check "$op .: skips a directory without a justfile" '! has "plain"'
+    check "$op .: ignores nested justfiles" '! has NESTED && ! inlog "$op-a" NESTED'
+    check "$op .: no _forward failure line" '! has "_forward"'
+done
+
+# --- doctor and uninstall with `.` stream their output ----------------------
+for op in uninstall doctor; do
+    : >"$log"; rm -rf "$state"
+    run "$op" .
+    check "$op .: runs every directory that has it" 'logged "a $op" && logged "b $op" && logged "d $op"'
+    check "$op .: output reaches the terminal" 'has "a $op" && has "d $op"'
+    check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just $op . failed in: b"'
+    check "$op .: no log files" '[[ ! -e $logs/$op-a.log ]]'
     check "$op .: ignores nested justfiles" '! has NESTED'
     check "$op .: no _forward failure line" '! has "_forward"'
 done
 : >"$log"; rm -rf "$state"
 run doctor .
-check 'doctor .: skips a directory without the recipe' '! has "== c" && ! has "== p"'
+check 'doctor .: skips a directory without the recipe' '! logged "c doctor" && ! has "p pull"'
 
 # --- pull: stamps, re-runs ------------------------------------------------
 : >"$log"; rm -rf "$state"
 run pull .
 check 'pull .: stamps directories whose pull succeeded' 'stamp a && stamp d'
 check 'pull .: no stamp when pull failed' '! stamp b && ! stamp p'
-check 'pull .: a failing pull is listed with the others' 'has "failed in: b p"'
 : >"$log"
 run pull .
 check 'pull .: re-runs even when stamped' '[[ $(count "a pull") -eq 1 && $(count "d pull") -eq 1 ]]'
 : >"$log"; rm -rf "$state"
 run pull a
-check 'named pull stamps too' '[[ $code -eq 0 ]] && stamp a && logged "a pull"'
+check 'named pull stamps too' '[[ $code -eq 0 ]] && stamp a && logged "a pull" && has "1/1 done"'
 
 # --- install: pull first, once --------------------------------------------
 : >"$log"; rm -rf "$state"
 run install .
 check 'install .: pulls each unpulled directory first' \
-    'has "== a: pull (not pulled yet)" && logged "a pull" && logged "d pull"'
+    'inlog install-a "== a: pull (not pulled yet)" && logged "a pull" && logged "d pull"'
 check 'install .: pull comes before install in the same directory' \
     '[[ $(grep -n "^a " "$log" | head -1) == *"a pull" ]]'
-check 'install .: no pull for a directory without one' '! has "== c: pull" && logged "c install"'
+check 'install .: no pull for a directory without one' '! inlog install-c "pull" && logged "c install"'
 check 'install .: a failing pull skips that install' \
-    'has "== p: pull FAILED" && ! logged "p install" && has "failed in: b p"'
+    'inlog install-p "== p: pull FAILED" && ! logged "p install"'
 check 'install .: other directories still install' 'logged "a install" && logged "c install" && logged "d install"'
 check 'install .: stamps the pulls that succeeded' 'stamp a && stamp d && ! stamp p'
 : >"$log"
@@ -96,7 +115,7 @@ check 'install .: an unstamped pull is retried' 'logged "p pull"'
 : >"$log"; rm -rf "$state"
 run install a
 check 'named install pulls first too' \
-    '[[ $code -eq 0 ]] && has "== a: pull (not pulled yet)" && logged "a pull" && logged "a install" && stamp a'
+    '[[ $code -eq 0 ]] && inlog install-a "== a: pull (not pulled yet)" && logged "a pull" && logged "a install" && stamp a'
 : >"$log"
 run install a
 check 'named install does not re-pull once stamped' '[[ $code -eq 0 ]] && ! logged "a pull" && logged "a install"'
@@ -104,10 +123,10 @@ check 'named install does not re-pull once stamped' '[[ $code -eq 0 ]] && ! logg
 # --- bare pull / install mean `.` ------------------------------------------
 : >"$log"; rm -rf "$state"
 run pull
-check 'bare pull runs every directory' 'logged "a pull" && logged "d pull" && has "just pull . failed in: b p"'
+check 'bare pull runs every directory' 'logged "a pull" && logged "d pull" && has "failed: b p"'
 : >"$log"; rm -rf "$state"
 run install
-check 'bare install runs every directory' 'logged "a install" && logged "c install" && has "just install . failed in: b p"'
+check 'bare install runs every directory' 'logged "a install" && logged "c install" && has "failed: b p"'
 for op in uninstall doctor; do
     run "$op"
     check "bare $op prints only the one-line usage" \
@@ -138,17 +157,99 @@ timed JOBS=5
 parallel=$secs
 check "JOBS=1 runs one at a time (${serial}s for three 3s sleeps)" '[[ $code -eq 0 && $serial -ge 9 ]]'
 check "JOBS=5 runs them at once (${parallel}s vs ${serial}s)" \
-    '[[ $code -eq 0 && $parallel -lt 9 && $parallel -le $((serial - 4)) ]] && has "s1 slept" && has "s3 slept"'
+    '[[ $code -eq 0 && $parallel -lt 9 && $parallel -le $((serial - 4)) ]] && grep -q "s1 slept" "$logs/install-s1.log" && grep -q "s3 slept" "$logs/install-s3.log"'
 timed JOBS=2
 check "JOBS=2 needs two rounds (${secs}s)" '[[ $code -eq 0 && $secs -ge 6 && $secs -lt $serial ]]'
 
 mkdir "$par/in"
 printf 'install:\n    #!/usr/bin/env bash\n    if read -r -t 5 x; then echo "got stdin: $x"; else echo "no stdin"; fi\n' >"$par/in/justfile"
+printf 'doctor:\n    #!/usr/bin/env bash\n    if read -r -t 5 x; then echo "got stdin: $x"; else echo "no stdin"; fi\n' >>"$par/in/justfile"
 for d in s1 s2 s3; do mv "$par/$d" "$par/.$d"; done
 out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" install . 2>&1); code=$?
-check 'install .: a job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
-out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" install in 2>&1); code=$?
-check 'named install: the job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
+check 'install .: jobs do not read the caller stdin (questions come first)' \
+    '[[ $code -eq 0 ]] && grep -qx "no stdin" "$logs/install-in.log"'
+out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" doctor . 2>&1); code=$?
+check 'doctor .: a job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
+out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" doctor in 2>&1); code=$?
+check 'named doctor: the job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
+
+# --- one question for all packages, in a tree of its own ---------------------
+# x and y need packages, z has no packages recipe, w warns, f fails loudly.
+# A fake sudo logs its calls; jobs log the DOTFILES_YES they see.
+pk=$(mktemp -d) || exit 1
+cp "$REPO/justfile" "$pk/"
+more=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp" "$par" "$pk" "$more"' EXIT
+mkdir -p "$pk/x" "$pk/y" "$pk/z" "$pk/bin" "$more/w" "$more/f"
+cp "$REPO/justfile" "$more/"
+plog=$pk/calls.log
+for d in x y; do
+    if [[ $d == x ]]; then pkgs="px1 px2"; else pkgs=py; fi
+    printf 'packages:\n    @echo %s\n\npull:\n    @echo "%s pull yes=${DOTFILES_YES:-unset}" >>%q\n\ninstall:\n    @echo "%s install yes=${DOTFILES_YES:-unset}" >>%q\n' \
+        "$pkgs" "$d" "$plog" "$d" "$plog" >"$pk/$d/justfile"
+done
+printf 'install:\n    @echo "z install yes=${DOTFILES_YES:-unset}" >>%q\n' "$plog" >"$pk/z/justfile"
+printf 'install:\n    @echo "w working"; echo "warn: first warning"; echo "warn: second warning"\n' >"$more/w/justfile"
+printf 'install:\n    @for i in $(seq 1 15); do echo "f line $i"; done; exit 3\n' >"$more/f/justfile"
+printf '#!/bin/sh\necho "sudo $*" >>%q\n' "$plog" >"$pk/bin/sudo"
+chmod +x "$pk/bin/sudo"
+pstate=$pk/state plogs=$pk/state/dotfiles/logs
+plogged() { grep -qx -- "$1" "$plog"; }
+# pk_run [VAR=x...] -- args: no controlling terminal (setsid), stdin /dev/null.
+pk_run() {
+    local -a vars=()
+    while [[ $1 != -- ]]; do vars+=("$1"); shift; done
+    shift
+    : >"$plog"; rm -rf "$pstate"
+    out=$(cd "${tree:-$pk}" && env XDG_STATE_HOME="$pstate" PATH="$pk/bin:$PATH" "${vars[@]}" setsid -w "$JUST" "$@" 2>&1 </dev/null); code=$?
+}
+# pk_tty answer args: a pseudo-terminal (script) that types answer.
+pk_tty() {
+    local answer=$1; shift
+    : >"$plog"; rm -rf "$pstate"
+    out=$(set -o pipefail; (sleep 3; printf '%s\n' "$answer") | (cd "$pk" && env XDG_STATE_HOME="$pstate" PATH="$pk/bin:$PATH" \
+        timeout 60 script -qec "$(printf '%q ' "$JUST" "$@")" /dev/null) 2>&1 | tr -d '\r'); code=$?
+}
+
+pk_run -- install .
+check 'plan: no terminal and no DOTFILES_YES: refuses' \
+    '[[ $code -eq 1 ]] && has "No terminal to ask on; rerun with DOTFILES_YES=1" && [[ ! -s $plog ]]'
+check 'plan: lists each directory that needs packages' 'has "x        needs: px1 px2" && has "y        needs: py"'
+check 'plan: a directory without packages is not listed' '! has "z        needs"'
+
+pk_run DOTFILES_YES=1 -- install .
+check 'plan: DOTFILES_YES=1 agrees in advance, no question' '[[ $code -eq 0 ]] && ! has "[Y/n]"'
+check 'plan: sudo -v once, before any job' '[[ $(grep -c "^sudo -v$" "$plog") -eq 1 && $(head -1 "$plog") == "sudo -v" ]]'
+check 'plan: jobs see DOTFILES_YES=1' 'plogged "x install yes=1" && plogged "y install yes=1" && plogged "z install yes=1"'
+check 'plan: install pulls first with DOTFILES_YES=1 too' 'plogged "x pull yes=1"'
+
+pk_tty n install .
+check 'question: install counts every package' 'has "Install these 3 packages? [Y/n]"'
+check 'question: n changes nothing' '[[ $code -ne 0 ]] && has "Nothing changed." && [[ ! -s $plog ]]'
+
+pk_tty y install .
+check 'question: y runs sudo -v, then the jobs with DOTFILES_YES=1' \
+    '[[ $(head -1 "$plog") == "sudo -v" ]] && plogged "x install yes=1" && plogged "z install yes=1" && has "3/3 done"'
+
+pk_tty n pull .
+check 'question: pull asks to download, not install' 'has "Download these 3 packages (not installing them)? [Y/n]" && has "Nothing changed."'
+
+pk_run -- install z
+check 'no packages needed: no question, no sudo' \
+    '[[ $code -eq 0 ]] && ! has "needs:" && ! plogged "sudo -v" && plogged "z install yes=unset"'
+
+tree=$more
+pk_run -- install w
+check '! line shows the first warn: line only' \
+    '[[ $code -eq 0 ]] && has "! w " && has "warn: first warning" && ! has "second warning" && ! has "w working"'
+check 'warnings stay in the log too' 'grep -q "warn: second warning" "$plogs/install-w.log"'
+
+pk_run -- install f
+check '✗ line shows the last 10 log lines' \
+    '[[ $code -eq 1 ]] && has "✗ f " && has "    f line 15" && has "    f line 7" && ! has "f line 6"'
+check '✗ line gives the log path' 'has "  log: $plogs/install-f.log"'
+check 'summary after a failure' 'has "0/1 done in" && has "failed: f"'
+tree=
 
 # --- errors and help ---------------------------------------------------------
 mkdir -p "$tmp/.off"
@@ -173,7 +274,7 @@ run doctor c
 check 'dir without the recipe: one-line error' \
     '[[ $code -eq 1 && $out == "c has no '"'"'doctor'"'"' recipe. It has: install" ]]'
 run doctor b
-check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "== b: doctor FAILED" && ! has "_forward"'
+check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b doctor" && ! has "_forward"'
 run
 check 'help shows the usage line' 'has "Usage: just <recipe> <dir|.>" && has "Available recipes:"'
 
