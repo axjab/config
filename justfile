@@ -3,7 +3,7 @@
 
 # List recipes
 help:
-    @echo 'Usage: just <recipe> <dir|.>, e.g. just doctor helix'
+    @echo 'Usage: just <recipe> <dir|.>  (pull, install: no dir to choose)'
     @just --justfile {{ quote(justfile()) }} --list
 
 # Container engine and image for `just shell`; ENGINE=podman also works.
@@ -36,11 +36,11 @@ build:
 # How many directories `.` runs at once.
 jobs := env("JOBS", "5")
 
-# Fetch prerequisites (every dir by default)
-pull dir=".": (_forward "pull" dir)
+# Fetch prerequisites (no dir: choose)
+pull dir="": (_forward "pull" dir)
 
-# Apply to this user (every dir by default)
-install dir=".": (_forward "install" dir)
+# Apply to this user (no dir: choose)
+install dir="": (_forward "install" dir)
 
 # Reverse an install
 uninstall dir="": (_forward "uninstall" dir)
@@ -51,10 +51,12 @@ doctor dir="": (_forward "doctor" dir)
 # Run one recipe in one directory's justfile, or with `.` in every directory
 # that has it, in parallel.
 #
-# pull and install first list every package the directories need (their
-# `packages` recipes), ask once, and run `sudo -v` once; the jobs then run
-# with DOTFILES_YES=1 and their output goes to one log file each, so the
-# terminal shows one line per finished directory.
+# pull and install with no directory let you choose directories (all, or
+# some) in a picker that also lists the packages each would add. Before
+# running, they list every package the directories need (their `packages`
+# recipes); install asks once unless the picker already confirmed them,
+# pull only downloads and does not ask. Then `sudo -v` runs once, the jobs
+# run with DOTFILES_YES=1, and their output goes to one log file each.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
 _forward op dir:
@@ -74,9 +76,15 @@ _forward op dir:
 
     # The argument is optional only so that a bare `just doctor` gets this
     # one-line usage instead of just's arity error plus its own usage block.
+    pick=
     if [[ -z $name ]]; then
-        echo "usage: just $op <dir|.>  (dirs: $(dirs))" >&2
-        exit 1
+        if [[ $op != pull && $op != install ]]; then
+            echo "usage: just $op <dir|.>  (dirs: $(dirs))" >&2
+            exit 1
+        fi
+        # No directory: choose from all of them (below), when there is a
+        # terminal to ask on; otherwise the same as `.`.
+        pick=1 name=.
     fi
     if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
         echo "JOBS must be a positive number, not '$jobs'" >&2
@@ -127,19 +135,66 @@ _forward op dir:
         exit 0
     fi
 
-    # One question for every package the directories need.
+    runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
+    declare -A needs=()
+    for d in "${targets[@]}"; do
+        if has "$d" packages; then needs[$d]=$(just --justfile "$d/justfile" packages); fi
+    done
+
+    # Choose directories: the picker when built, else a numbered prompt.
+    confirmed=
+    if [[ -n $pick ]] && { exec 4</dev/tty; } 2>/dev/null; then
+        if [[ -x $runner ]]; then
+            args=()
+            for d in "${targets[@]}"; do args+=("$d=${needs[$d]:-}"); done
+            if ! chosen=$("$runner" pick -op "$op" "${args[@]}"); then
+                echo "Nothing changed."
+                exit 1
+            fi
+            mapfile -t targets <<<"$chosen"
+            confirmed=1
+        else
+            echo "Which directories should $op run in?"
+            i=0
+            for d in "${targets[@]}"; do
+                i=$((i + 1))
+                printf '  %d) %-8s %s\n' "$i" "$d" "${needs[$d]:+needs ${needs[$d]}}"
+            done
+            echo "  a) all"
+            read -r -u 4 -p "Numbers separated by spaces, or a for all (empty cancels): " answer
+            if [[ -z $answer ]]; then
+                echo "Nothing changed."
+                exit 1
+            fi
+            if [[ $answer != [aA] ]]; then
+                picked=()
+                for n in $answer; do
+                    if [[ ! $n =~ ^[0-9]+$ ]] || (( n < 1 || n > ${#targets[@]} )); then
+                        echo "'$n' is not one of 1-${#targets[@]} or a" >&2
+                        exit 1
+                    fi
+                    picked+=("${targets[n - 1]}")
+                done
+                targets=("${picked[@]}")
+            fi
+        fi
+        exec 4<&-
+    fi
+
+    # Every package the chosen directories need: install asks once (unless
+    # the picker showed and confirmed them); pull only downloads, so it
+    # lists them without asking.
     plan=() total=0
     for d in "${targets[@]}"; do
-        has "$d" packages || continue
-        pkgs=$(just --justfile "$d/justfile" packages)
+        pkgs=${needs[$d]:-}
         [[ -n $pkgs ]] || continue
         plan+=("$(printf '%-8s needs: %s' "$d" "$pkgs")")
         total=$((total + $(wc -w <<<"$pkgs")))
     done
     if (( total )); then
-        printf '%s\n' "${plan[@]}"
-        if [[ ${DOTFILES_YES:-} != 1 ]]; then
-            if [[ $op == pull ]]; then q="Download these $total packages (not installing them)?"; else q="Install these $total packages?"; fi
+        [[ -n $confirmed ]] || printf '%s\n' "${plan[@]}"
+        if [[ $op == install && -z $confirmed && ${DOTFILES_YES:-} != 1 ]]; then
+            q="Install these $total packages?"
             if ! { exec 4</dev/tty; } 2>/dev/null; then
                 echo "$q No terminal to ask on; rerun with DOTFILES_YES=1 to agree in advance." >&2
                 exit 1
@@ -156,7 +211,6 @@ _forward op dir:
     fi
 
     # On a terminal, the live status view (tools/run) takes over when built.
-    runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
     if [[ -t 1 && -x $runner ]]; then
         if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
             echo "note: tools/run changed since it was built; run 'just build' to update it"
