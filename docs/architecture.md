@@ -138,6 +138,8 @@ This records the implemented behavior of the root `justfile` (tested by `tests/t
 
 **Concurrency.** Directories run in parallel in a plain bash loop that starts one job per directory, up to `JOBS` at a time (default 5) with `wait -n`. Each failing directory is recorded, and the aggregate fails naming them. No GNU Parallel or `xargs` is needed.
 
+**Order.** Directories are independent, except that an aggregate `install` first runs each directory whose justfile has a `first` recipe, one at a time, then the rest in parallel. The recipe is only a marker and is never run. If such a directory fails, the others are not started. `apt` uses it, because other directories install packages from the repositories it adds. `pull .` has no such order: on a new host, packages from those repositories can only be downloaded after `apt` is installed.
+
 **Output.**
 - `doctor` and `uninstall` print their output as it comes, so the package manager can ask during `uninstall`.
 - `pull` and `install` send each directory's output to `~/.local/state/dotfiles/logs/<op>-<dir>.log` (under `$XDG_STATE_HOME` when set) and print one line per finished directory. A line beginning `warn:` in a log is shown next to that directory's result. A failure prints the log's last ten lines and its path.

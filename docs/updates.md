@@ -5,7 +5,7 @@ open questions. Newest first.
 
 ## 2026-12-22 — repository install script
 
-- Added [../install.sh](../install.sh): clones `https://github.com/axjab/dotfiles.git`
+- Added [../install.sh](../install.sh): clones `https://github.com/axjab/config.git`
   into the current directory (override with `TARGET_DIR`), then installs the
   official native `just` 1.60.0 binary into `~/.local/bin` (override with
   `JUST_BIN_DIR`), verifying the release SHA-256. It asks for confirmation
@@ -13,6 +13,15 @@ open questions. Newest first.
 - It skips an existing git clone and an existing native `just` 1.60.0, and
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
+
+## 2026-12-22 — install order
+
+- An aggregate `install` now finishes directories that have a `first` recipe
+  before it starts the rest. `apt` has one, so a new host gets its
+  repositories before other directories look for packages.
+- If a `first` directory fails, nothing else is installed.
+- `pull .` on a new host can still fail for packages from those repositories;
+  use `install .`, which pulls each directory itself.
 
 ## 2026-12-22 — hostdr and hosts components
 
@@ -34,8 +43,8 @@ open questions. Newest first.
 - `install` skips a configured host, because the installer refuses files that
   differ from its own (here `gopass.sources`, now owned by a package).
 - `uninstall` is not implemented and changes nothing.
-- On a new host, run `just install apt` before `just install .`: directories
-  install in parallel, so others may look for packages too early.
+- On a new host, `just install .` finishes `apt` before starting the others
+  (see "install order" above).
 - The real download was not tested: `apt.alj.cx` timed out from this host.
 - Fixed the malformed `edit a` assertion in `tests/test_root.sh`, which could
   never pass.

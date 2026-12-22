@@ -243,6 +243,24 @@ _forward op dir:
         export DOTFILES_YES=1
     fi
 
+    # A directory with a `first` recipe provides something the others install
+    # from (apt adds repositories), so it finishes before the rest start.
+    if [[ $op == install ]] && (( ${#targets[@]} > 1 )); then
+        rest=()
+        for d in "${targets[@]}"; do
+            if has "$d" first; then
+                if ! just --justfile "$self" install "$d"; then
+                    echo "$d must succeed first; the other directories were not installed" >&2
+                    exit 1
+                fi
+            else
+                rest+=("$d")
+            fi
+        done
+        (( ${#rest[@]} )) || exit 0
+        targets=("${rest[@]}")
+    fi
+
     # On a terminal, the live status view (tools/run) takes over when built.
     if [[ -t 1 && -x $runner ]]; then
         if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then

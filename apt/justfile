@@ -13,8 +13,8 @@
 #
 # The installer is not pinned: pull trusts HTTPS and prints its SHA-256.
 # It refuses files that differ from its own, so install skips a configured host.
-# In an aggregate install, directories run in parallel: on a new host run
-# `just install apt` first, so the others can find their packages.
+# The `first` recipe makes an aggregate install finish this directory before it
+# starts the others, so they can find their packages.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -93,6 +93,10 @@ packages:
     etc={{ quote(etc) }}
     {{ lib }}
     if supported && ! configured; then echo apt-repositories; fi
+
+# Marker for the root: install this directory before the others
+first:
+    @:
 
 # Say where the repository list is maintained
 edit:

@@ -9,9 +9,10 @@ set -u
 REPO=$(cd -- "$(dirname -- "$0")/.." && pwd)
 JUST=${JUST:-$(command -v just)} || { echo "FAIL just is not installed"; exit 1; }
 tmp=$(mktemp -d) || exit 1
-# The sleepers' tree is separate: it has its own root justfile.
+# The sleepers' and install-order trees are separate: each has its own root justfile.
 par=$(mktemp -d) || exit 1
-trap 'rm -rf "$tmp" "$par"' EXIT
+ord=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp" "$par" "$ord"' EXIT
 status=0
 pass() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; printf '%s\n' "$out" | sed 's/^/    /'; status=1; }
@@ -334,6 +335,22 @@ check '✗ line shows the last 10 log lines' \
 check '✗ line gives the log path' 'has "  log: $plogs/install-f.log"'
 check 'summary after a failure' 'has "0/1 done in" && has "failed: f"'
 tree=
+
+# --- install order: `first` directories finish before the others ------------
+mkdir -p "$ord/a" "$ord/z"
+cp "$REPO/justfile" "$ord/"
+printf 'install:\n    @echo a >>%q\n' "$ord/log" >"$ord/a/justfile"
+printf 'first:\n    @echo marker >>%q\n\ninstall:\n    @sleep 1; echo z >>%q; exit ${ZFAIL:-0}\n' \
+    "$ord/log" "$ord/log" >"$ord/z/justfile"
+run_ord() { : >"$ord/log"; out=$(cd "$ord" && env XDG_STATE_HOME="$ord/state" "$@" 2>&1 </dev/null); code=$?; }
+run_ord "$JUST" install .
+check 'install .: a first directory finishes before the others, marker not run' \
+    '[[ $code -eq 0 && $(cat "$ord/log") == $'"'"'z\na'"'"' ]]'
+run_ord ZFAIL=1 "$JUST" install .
+check 'install .: a failed first directory stops the others' \
+    '[[ $code -eq 1 && $(cat "$ord/log") == z ]] && has "z must succeed first"'
+run_ord "$JUST" install a
+check 'named install ignores other first directories' '[[ $code -eq 0 && $(cat "$ord/log") == a ]]'
 
 # --- edit: one named directory, streamed -----------------------------------
 : >"$log"; rm -rf "$state"
