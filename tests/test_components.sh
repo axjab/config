@@ -412,6 +412,9 @@ check 'herdr install: links config.toml without pkg calls' \
 rj herdr -- doctor
 check 'herdr doctor: warns when binary absent, TOML and link ok' \
     '[[ $code -eq 0 ]] && has "warn: herdr is not on PATH" && has "TOML syntax ok" && has "no problems found"'
+rj herdr HERDR_CONFIG_PATH=/elsewhere -- doctor
+check 'herdr doctor: HERDR_CONFIG_PATH elsewhere fails' \
+    '[[ $code -ne 0 ]] && has "HERDR_CONFIG_PATH=/elsewhere"'
 rj herdr -- uninstall
 check 'herdr uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/herdr/config.toml ]]'
 fresh debian

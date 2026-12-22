@@ -3,6 +3,15 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — herdr validation
+
+- `herdr` `edit` and `doctor` now use `herdr config check` when the binary is
+  available, falling back to `python3` `tomllib` validation.
+- `doctor` fails when `HERDR_CONFIG_PATH` points at a different file than
+  `~/.config/herdr/config.toml`, matching the `GH_CONFIG_DIR` check in `gh`.
+- Added a drafted test for the override; verified against the installed
+  `herdr` binary and invalid TOML.
+
 ## 2026-12-22 — status and help cleanup
 
 - Corrected the root help usage line to describe optional directories, one-dir

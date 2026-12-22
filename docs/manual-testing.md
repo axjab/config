@@ -90,9 +90,11 @@ VISUAL=true just --justfile herdr/justfile edit
 just --justfile herdr/justfile uninstall
 ```
 
-Observe: the symlink points to `herdr/config.toml`; `doctor` reports TOML
-syntax, the link, `no problems found`, and warns if `herdr` is not on PATH;
-`edit` with `VISUAL=true` validates TOML; uninstall removes the link.
+Observe: the symlink points to `herdr/config.toml`; `doctor` reports config
+validation (`herdr config check` when `herdr` is installed, otherwise TOML
+syntax), the link, `no problems found`, and warns if `herdr` is not on PATH.
+It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
+`VISUAL=true` validates the config; uninstall removes the link.
 
 ## Refusal check
 

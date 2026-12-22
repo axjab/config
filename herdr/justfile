@@ -3,8 +3,8 @@
 # Config only: links config.toml into ~/.config/herdr/config.toml.
 #   install   link config.toml into ~/.config/herdr
 #   uninstall remove the link
-#   edit      edit config.toml, then check TOML syntax when possible
-#   doctor    check herdr, config syntax, and the link (read-only)
+#   edit      edit config.toml, then check with herdr config check (or TOML)
+#   doctor    check herdr, HERDR_CONFIG_PATH, config syntax, and the link (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -54,13 +54,18 @@ edit:
     editor=${VISUAL:-${EDITOR:-vi}}
     read -r -a cmd <<<"$editor"
     "${cmd[@]}" "$src"
-    if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+    if command -v herdr >/dev/null 2>&1; then
+        if ! HERDR_CONFIG_PATH="$src" herdr config check; then
+            echo "herdr rejected $src (file left as edited)" >&2
+            exit 1
+        fi
+    elif command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
         if ! python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$src" 2>/dev/null; then
             echo "TOML syntax error in $src (file left as edited)" >&2
             exit 1
         fi
     else
-        echo "note: python3 tomllib unavailable; skipped TOML syntax check"
+        echo "note: herdr and python3 tomllib unavailable; skipped config validation"
     fi
     echo "ok: $src has valid TOML syntax"
 
@@ -78,15 +83,24 @@ doctor:
     else
         warn "herdr is not on PATH"
     fi
+    if [[ -n ${HERDR_CONFIG_PATH:-} && $HERDR_CONFIG_PATH != "$config" ]]; then
+        fail "HERDR_CONFIG_PATH=$HERDR_CONFIG_PATH: herdr reads that instead of $config"
+    fi
     if [[ -f $src ]]; then
-        if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+        if command -v herdr >/dev/null 2>&1; then
+            if HERDR_CONFIG_PATH="$src" herdr config check >/dev/null 2>&1; then
+                ok "herdr config check ok in $src"
+            else
+                fail "herdr config check failed for $src"
+            fi
+        elif command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
             if python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$src" 2>/dev/null; then
                 ok "TOML syntax ok in $src"
             else
                 fail "TOML syntax error in $src"
             fi
         else
-            warn "python3 tomllib unavailable; skipped TOML syntax check"
+            warn "herdr and python3 tomllib unavailable; skipped config validation"
         fi
     else
         fail "$src is missing"
