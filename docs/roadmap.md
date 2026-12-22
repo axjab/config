@@ -17,7 +17,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Next
 
-1. `needs decision` `bootstrap`: an empty placeholder for now, by owner decision.
+Nothing is ready to start: every remaining item below needs a decision first.
 
 ## Planned, each needing a design discussion first
 
@@ -34,6 +34,5 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Loose ends
 
-- `needs decision` Private host details were removed from the current files but remain in the public Git history. Removing them there means a rewrite and a force-push, with no other session working.
 - `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `ly.tar`, and `timewarrior.tar` backups: keep, archive, or remove them.
 - `planned` A fresh host without Go 1.24+ gets the plain output; `just build` now explains the requirement clearly.

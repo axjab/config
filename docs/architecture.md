@@ -29,7 +29,7 @@ config/
 │   └── justfile
 ├── apt/
 │   └── justfile
-└── bootstrap/
+└── hosts/
     └── justfile
 ```
 

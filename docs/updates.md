@@ -14,6 +14,12 @@ open questions. Newest first.
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
 
+## 2026-12-22 — bootstrap dropped, history kept
+
+- Removed the empty `bootstrap/` placeholder.
+- Decided not to rewrite the Git history: the private details left in it are
+  considered outdated.
+
 ## 2026-12-22 — private details removed
 
 - Removed `docs/last-session.md` and `zzz/yubikeys.yml` from the repository;
