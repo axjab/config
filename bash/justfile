@@ -1,0 +1,103 @@
+# Bash shell configuration component.
+#
+# Config only: links this directory to ~/.bash and `rc` to ~/.bashrc.
+# `bash/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
+# justfile inside ~/.bash does not affect shell startup.
+#   install   link this directory to ~/.bash and rc to ~/.bashrc
+#   uninstall remove the links
+#   doctor    check bash, links, and shell syntax (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+home := env("HOME")
+src := justfile_directory()
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link ~/.bash and ~/.bashrc
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} home={{ quote(home) }}
+    pairs=(
+        "$from:$home/.bash"
+        "$from/rc:$home/.bashrc"
+    )
+    # Check before changing anything: refuse early if any target is taken.
+    for pair in "${pairs[@]}"; do
+        f=${pair%%:*} t=${pair#*:}
+        if [[ (-e $t || -L $t) && ! ( -L $t && $(readlink -- "$t") == "$f" ) ]]; then
+            echo "refusing to replace existing $t (move it aside first)" >&2
+            exit 1
+        fi
+    done
+    for pair in "${pairs[@]}"; do
+        f=${pair%%:*} t=${pair#*:}
+        if [[ -L $t ]]; then
+            echo "ok: $t already links to $f"
+        else
+            ln -s -- "$f" "$t"
+            echo "linked: $t -> $f"
+        fi
+    done
+
+# Remove the ~/.bash and ~/.bashrc links
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} home={{ quote(home) }}
+    pairs=(
+        "$from:$home/.bash"
+        "$from/rc:$home/.bashrc"
+    )
+    for pair in "${pairs[@]}"; do
+        f=${pair%%:*} t=${pair#*:}
+        if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
+            rm -- "$t"
+            echo "removed: $t"
+        elif [[ -e $t || -L $t ]]; then
+            echo "left alone: $t is not a link to $f"
+        fi
+    done
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    from={{ quote(src) }} home={{ quote(home) }}
+    if cmd=$(command -v bash); then
+        ok "bash at $cmd"
+    else
+        fail "bash is not on PATH"
+    fi
+    pairs=(
+        "$from:$home/.bash"
+        "$from/rc:$home/.bashrc"
+    )
+    for pair in "${pairs[@]}"; do
+        f=${pair%%:*} t=${pair#*:}
+        if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
+            ok "$t links to $f"
+        elif [[ -e $t || -L $t ]]; then
+            fail "$t exists but is not a link to $f"
+        else
+            fail "$t is missing; run 'just install'"
+        fi
+    done
+    for script in "$from/rc" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
+        [[ -f $script ]] || continue
+        if ! bash -n -- "$script" 2>/dev/null; then
+            fail "syntax error in $script"
+        fi
+    done
+    ok "syntax check complete"
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
