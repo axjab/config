@@ -80,6 +80,20 @@ link, `no problems found`, and warns if ble.sh is not installed at
 `~/.local/share/blesh/ble.sh`; `edit` with `VISUAL=true` validates the syntax;
 uninstall removes the link.
 
+## herdr
+
+```sh
+just --justfile herdr/justfile install
+readlink "$XDG_CONFIG_HOME/herdr/config.toml"
+just --justfile herdr/justfile doctor
+VISUAL=true just --justfile herdr/justfile edit
+just --justfile herdr/justfile uninstall
+```
+
+Observe: the symlink points to `herdr/config.toml`; `doctor` reports TOML
+syntax, the link, `no problems found`, and warns if `herdr` is not on PATH;
+`edit` with `VISUAL=true` validates TOML; uninstall removes the link.
+
 ## Refusal check
 
 Install a foreign file, for example:

@@ -3,6 +3,20 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — herdr component
+
+- Populated [herdr/config.toml](../herdr/config.toml) from the host's
+  `~/.config/herdr/config.toml`.
+- Added [herdr/justfile](../herdr/justfile): links `config.toml` into
+  `~/.config/herdr`, refuses foreign targets, validates TOML syntax in `edit`
+  and `doctor` when `python3` has `tomllib`, and warns when `herdr` is absent.
+- Recorded the new component-request route in `AGENTS.md`: populate the
+  component and write its justfile directly, using informative placeholders
+  for unknown subcommands.
+- Drafted herdr tests and manual checks in `docs/manual-testing.md`; verified
+  install, doctor, edit validation, uninstall, and foreign-target refusal in a
+  temporary HOME.
+
 ## 2026-12-22 — build preflight
 
 - `just build` now checks for Go before building `tools/run`: missing Go or

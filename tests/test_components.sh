@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
-# jrnl, claude, ble, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
+# jrnl, claude, ble, herdr, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -27,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | herdr | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -403,6 +403,31 @@ check 'ble edit: editor runs and syntax check passes' \
 rj_path "$tmp/ble-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
 check 'ble edit: syntax error fails and keeps the edit' \
     '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/ble-bad/rc") -eq 1 ]] && has "syntax error"'
+
+# --- herdr (config-only) -----------------------------------------------------
+fresh debian
+rj herdr -- install
+check 'herdr install: links config.toml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/herdr/config.toml") == "$REPO/herdr/config.toml" ]] && no_pkg_calls'
+rj herdr -- doctor
+check 'herdr doctor: warns when binary absent, TOML and link ok' \
+    '[[ $code -eq 0 ]] && has "warn: herdr is not on PATH" && has "TOML syntax ok" && has "no problems found"'
+rj herdr -- uninstall
+check 'herdr uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/herdr/config.toml ]]'
+fresh debian
+mkdir -p "$home/.config/herdr" && echo mine >"$home/.config/herdr/config.toml"
+rj herdr -- install
+check 'herdr install: refuses foreign config.toml' \
+    '[[ $code -ne 0 && $(cat "$home/.config/herdr/config.toml") == mine ]]'
+cp -R "$REPO/herdr" "$tmp/herdr-ok"
+cp -R "$REPO/herdr" "$tmp/herdr-bad"
+fresh debian
+rj_path "$tmp/herdr-ok/justfile" VISUAL="$ed_append" EDITOR="$ed_append" -- edit
+check 'herdr edit: editor runs and TOML check passes' \
+    '[[ $code -eq 0 && $(grep -cx "# edited" "$tmp/herdr-ok/config.toml") -eq 1 ]] && has "valid TOML syntax"'
+rj_path "$tmp/herdr-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
+check 'herdr edit: TOML error fails and keeps the edit' \
+    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/herdr-bad/config.toml") -eq 1 ]] && has "TOML syntax error"'
 
 # --- xdg (config-only) -------------------------------------------------------
 fresh debian

@@ -9,6 +9,8 @@ Read [README.md](README.md) and [docs/architecture.md](docs/architecture.md) bef
 ## Architecture direction
 
 - A component directory is the unit of operation and owns its own files and behavior.
+- When the user asks to populate a component from their host configuration, read the host files into the component and write its justfile without waiting for a separate request.
+- If a component subcommand's behavior is unknown while drafting its justfile, add an informative placeholder recipe instead of guessing or omitting it.
 - Each component should be directly operable from inside its directory.
 - Each component's Justfile is its local interface.
 - The root Justfile is only a thin coordinator: forward a named recipe or discover child Justfiles that implement an operation.
