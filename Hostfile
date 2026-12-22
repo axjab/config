@@ -131,8 +131,6 @@ Link bash/rc  					to ~/.bashrc
 Link dux/dankcal				to ~/.config/dankcal
 Link git/config.toml		to ~/.gitconfig
 Link gpg-agent.conf     to ~/.gnupg/gpg-agent.conf
-Link helix/config.toml	to ~/.config/helix/config.toml
-Link helix/lang.toml		to ~/.config/helix/languages.toml
 Link niri               to ~/.config/niri
 Link nb/cli.nbrc        to ~/.nbrc
 Link qmk        				to ~/.config/qmk
