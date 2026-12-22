@@ -27,9 +27,28 @@ edit dir="": (_forward "edit" dir)
 # tools/run is the live status view for pull and install, built into the
 # gitignored .cache/bin. The first build downloads its Charm modules.
 
-# Build the live status view (needs Go)
+# Build the live status view (needs Go 1.24+)
 build:
-    cd tools/run && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o ../../.cache/bin/run .
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v go >/dev/null 2>&1; then
+        echo "build: Go 1.24+ is not on PATH." >&2
+        echo "build: tools/run is optional; pull and install use plain output without it." >&2
+        exit 1
+    fi
+    version=$(go version | awk '{print $3}')
+    if [[ $version =~ ^go([0-9]+)\.([0-9]+) ]]; then
+        if (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 24) )); then
+            echo "build: Go 1.24+ is required (found $version)." >&2
+            echo "build: tools/run is optional; pull and install use plain output without it." >&2
+            exit 1
+        fi
+    else
+        echo "build: could not determine Go version from '$version'." >&2
+        exit 1
+    fi
+    cd {{ quote(justfile_directory() / "tools" / "run") }}
+    CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o ../../.cache/bin/run .
 
 # Container engine and image for `just shell`; ENGINE=podman also works.
 engine := env("ENGINE", "docker")

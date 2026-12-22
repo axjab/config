@@ -3,6 +3,16 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — build preflight
+
+- `just build` now checks for Go before building `tools/run`: missing Go or
+  Go older than 1.24 exits with a clear message that `pull` and `install` still
+  work with plain output.
+- Added tests in `tests/test_root.sh` for missing and old Go; verified the two
+  preflight cases in isolation. The full root suite timed out at 300s before
+  reaching them (pre-existing hang in this environment), so it was not counted
+  as a pass.
+
 ## 2026-12-22 — ble component
 
 - Added config-only `ble` component: links `ble/rc` to `~/.blerc`, warns in

@@ -376,4 +376,20 @@ check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b doc
 run
 check 'help shows the usage line' 'has "Usage: just <recipe> <dir|.>" && has "Available recipes:"'
 
+# --- build preflight (no Go or old Go) --------------------------------------
+mkdir -p "$tmp/bin-nogo" "$tmp/bin-oldgo"
+for b in bash awk sh; do
+    ln -s "/usr/bin/$b" "$tmp/bin-nogo/$b"
+    ln -s "/usr/bin/$b" "$tmp/bin-oldgo/$b"
+done
+printf '#!/bin/sh\necho "go version go1.23.0 linux/amd64"\n' >"$tmp/bin-oldgo/go"
+chmod +x "$tmp/bin-oldgo/go"
+nodedir=$(dirname -- "$(command -v node 2>/dev/null || printf /usr/local/bin/node)")
+out=$(cd "$tmp" && env PATH="$tmp/bin-nogo:$nodedir" "$JUST" build 2>&1 </dev/null); code=$?
+check 'build: missing Go explains the optional tooling and plain fallback' \
+    '[[ $code -eq 1 ]] && has "Go 1.24+ is not on PATH" && has "plain output"'
+out=$(cd "$tmp" && env PATH="$tmp/bin-oldgo:$nodedir" "$JUST" build 2>&1 </dev/null); code=$?
+check 'build: old Go explains the minimum version' \
+    '[[ $code -eq 1 ]] && has "Go 1.24+ is required (found go1.23.0)"'
+
 exit $status
