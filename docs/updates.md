@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — legacy directory cleanup
+
+- Removed the unused `charm`, `prompt` and `scripts` directories. `timewarrior`
+  was already gone; its Hostfile link is now removed too.
+- Moved `scripts/kindle.sh` to [../kindle.sh](../kindle.sh), unchanged;
+  `scripts/update-submodules` is dropped.
+- `server` stays as it is until we discuss its design.
+- `apt`, `bootstrap`, `hostdr`, `hosts` and `u2f_mappings` stay as
+  placeholders; populating them is the next roadmap item.
+- Open question: convert, archive, or drop `ly`?
+
 ## 2026-12-22 — edit recipes: tests and validation fix
 
 - Fixed 12 `edit` recipes (`herdr` and 11 of the new ones) that printed

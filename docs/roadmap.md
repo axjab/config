@@ -16,7 +16,8 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Next
 
-1. `next` Resolve the remaining legacy/unconverted directories with the owner: `timewarrior` (currently skipped; the working tree removes its Hostfile link), `ly`, `prompt`, `charm`, `server`, `scripts`, and the empty placeholders `apt`, `bootstrap`, `hostdr`, `hosts`, `u2f_mappings`. Decide per directory whether to convert, archive, or drop it.
+1. `next` Populate the placeholder directories `apt`, `bootstrap`, `hostdr`, `hosts` and `u2f_mappings`. They are kept on purpose; follow [component-requests.md](component-requests.md) for each.
+2. `needs decision` `ly`: convert, archive, or drop it.
 
 ## Planned, each needing a design discussion first
 
@@ -30,7 +31,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `needs decision` `daemon`
 - `needs decision` `kindle`
 - `needs decision` the optional CLI shortcut
-- `needs decision` Remaining legacy directories: `timewarrior`, `ly`, `prompt`, `charm`, `server`, `scripts`, and empty placeholders `apt`, `bootstrap`, `hostdr`, `hosts`, `u2f_mappings`.
+- `needs decision` `server`: needs a serious design discussion with the owner. Leave [../server/](../server/) unchanged until then; `recipe.dsl` is a draft mixing shell commands, pseudo-directives and open questions, not a runnable script.
 
 ## Loose ends
 
