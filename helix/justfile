@@ -1,15 +1,18 @@
 # Helix editor component.
 #
-# The hx binary and its base runtime (queries, themes) come from the OS
-# package: Debian `hx` (runtime in /usr/lib/hx/runtime), Arch `helix`.
-# This component does not install packages.
+# Packages: Debian `hx` ships queries and themes in /usr/lib/hx/runtime but
+# no compiled tree-sitter grammars, so on Debian this component also needs
+# git, g++ and ca-certificates to fetch and build them. Arch `helix` ships
+# its grammars, so nothing is fetched or built there. Packages are
+# installed through sudo apt-get or pacman, which list them and ask first.
 #
-# Debian's package ships no compiled tree-sitter grammars, so hx needs a
-# runtime directory it searches that holds them. This component uses
-# Helix's own grammar commands, which write to the user runtime directory
+# Grammars are fetched and built by Helix itself (`hx --grammar fetch` and
+# `hx --grammar build`) into the user runtime directory
 # (~/.config/helix/runtime), the first directory hx searches:
-#   pull     fetch grammar sources (network; builds nothing)
-#   install  link config, build grammars from fetched sources (offline OK)
+#   pull     download missing packages without installing them, and fetch
+#            grammar sources if hx is already installed (network)
+#   install  install missing packages, fetch grammar sources if pull could
+#            not, build grammars, link config (offline once pull has run)
 #   doctor   check hx, its runtime directories, grammars, theme and links
 #
 # Config files are linked individually (not the whole directory) so the
@@ -19,42 +22,80 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 config_dir := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "helix"
 runtime_dir := config_dir / "runtime"
+sources := runtime_dir / "grammars" / "sources"
 src := justfile_directory()
+self := "just --justfile " + quote(justfile())
 
 # List recipes
 help:
-    @just --justfile {{ quote(justfile()) }} --list
+    @{{ self }} --list
 
-# Fetch grammar sources
-pull: _require-hx
-    hx --grammar fetch
-
-# Link config, build grammars
-install: _require-hx
+# Download packages, fetch grammar sources
+pull:
     #!/usr/bin/env bash
     set -euo pipefail
-    link() {
-        local from={{ quote(src) }}/$1 to={{ quote(config_dir) }}/$2
-        if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
-            echo "ok: $to already links to $from"
-        elif [[ -e $to || -L $to ]]; then
-            echo "refusing to replace existing $to (move it aside first)" >&2
-            return 1
+    missing=$({{ self }} _missing-packages)
+    if [[ -n $missing ]]; then
+        echo "Downloading without installing: $missing"
+        if command -v apt-get >/dev/null; then
+            sudo apt-get install --download-only $missing
         else
-            mkdir -p -- "$(dirname -- "$to")"
-            ln -s -- "$from" "$to"
-            echo "linked: $to -> $from"
+            sudo pacman -Sw --needed $missing
         fi
-    }
-    # Check before changing anything, so a failed install leaves no links.
-    sources={{ quote(runtime_dir / "grammars" / "sources") }}
-    if [[ -z $(ls -A -- "$sources" 2>/dev/null) ]]; then
-        echo "no grammar sources in $sources; run 'just pull' first" >&2
-        exit 1
     fi
-    link config.toml config.toml
-    link lang.toml languages.toml
-    hx --grammar build
+    if ! command -v hx >/dev/null; then
+        echo "hx is not installed yet: 'just install' fetches grammar sources after installing it"
+    elif [[ -n $({{ self }} _package-has-grammars) ]]; then
+        echo "ok: the hx package ships grammars; nothing to fetch"
+    else
+        {{ self }} _fetch
+    fi
+
+# Install packages, build grammars, link config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    pairs=(config.toml:config.toml lang.toml:languages.toml)
+    # Check before changing anything: refuse early if a target is taken.
+    for pair in "${pairs[@]}"; do
+        f=$from/${pair%%:*} t=$to/${pair#*:}
+        if [[ (-e $t || -L $t) && ! ( -L $t && $(readlink -- "$t") == "$f" ) ]]; then
+            echo "refusing to replace existing $t (move it aside first)" >&2
+            exit 1
+        fi
+    done
+
+    missing=$({{ self }} _missing-packages)
+    if [[ -n $missing ]]; then
+        echo "Installing: $missing"
+        if command -v apt-get >/dev/null; then
+            sudo apt-get install $missing
+        else
+            sudo pacman -S --needed $missing
+        fi
+    fi
+
+    if [[ -n $({{ self }} _package-has-grammars) ]]; then
+        echo "ok: the hx package ships grammars; nothing to build"
+    else
+        if [[ -z $(ls -A -- {{ quote(sources) }} 2>/dev/null) ]]; then
+            echo "Fetching grammar sources (network; 'just pull' does this ahead of time)"
+            {{ self }} _fetch
+        fi
+        {{ self }} _build
+    fi
+
+    for pair in "${pairs[@]}"; do
+        f=$from/${pair%%:*} t=$to/${pair#*:}
+        if [[ -L $t ]]; then
+            echo "ok: $t already links to $f"
+        else
+            mkdir -p -- "$to"
+            ln -s -- "$f" "$t"
+            echo "linked: $t -> $f"
+        fi
+    done
 
 # Remove config links
 uninstall:
@@ -83,7 +124,7 @@ doctor:
     fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
 
     if ! command -v hx >/dev/null; then
-        fail "hx is not on PATH (Debian: apt install hx; Arch: pacman -S helix)"
+        fail "hx is not installed; run 'just install'"
         exit 1
     fi
     ok "$(hx --version) at $(command -v hx)"
@@ -139,5 +180,56 @@ doctor:
     fi
     echo "no problems found"
 
-_require-hx:
-    @command -v hx >/dev/null || { echo "hx is not on PATH (Debian: apt install hx; Arch: pacman -S helix)" >&2; exit 1; }
+# Fetch grammar sources without ever asking for credentials. A few grammar
+# repositories Helix lists are no longer public, and git would otherwise
+# prompt for a GitHub login; those are reported and skipped.
+_fetch:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true SSH_ASKPASS=true GCM_INTERACTIVE=never
+    export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+    hx --grammar fetch </dev/null
+    code=$?
+    if [[ -z $(ls -A -- {{ quote(sources) }} 2>/dev/null) ]]; then
+        echo "no grammar sources were fetched (offline?)" >&2
+        exit 1
+    fi
+    (( code == 0 )) || echo "warn: some grammars could not be fetched (listed above); the rest will be built"
+
+# Build grammars from fetched sources; a grammar that fails is reported and skipped.
+_build:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    hx --grammar build </dev/null
+    code=$?
+    if ! compgen -G {{ quote(runtime_dir / "grammars") }}'/*.so' >/dev/null; then
+        echo "no grammars were built" >&2
+        exit 1
+    fi
+    (( code == 0 )) || echo "warn: some grammars could not be built (listed above); the rest are usable"
+
+# Print the packages this component needs that are not installed (read-only).
+_missing-packages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v apt-get >/dev/null; then
+        for p in hx git g++ ca-certificates; do
+            dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'ok installed' || printf '%s ' "$p"
+        done
+    elif command -v pacman >/dev/null; then
+        pacman -Q helix >/dev/null 2>&1 || printf 'helix '
+    else
+        echo "no supported package manager (apt-get or pacman)" >&2
+        exit 1
+    fi
+
+# Print "yes" if a package runtime directory (not the user's) has grammars.
+_package-has-grammars:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dirs=$(hx --health 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^Runtime directories: //p')
+    IFS=';' read -ra runtime_dirs <<<"$dirs"
+    for d in "${runtime_dirs[@]}"; do
+        [[ $d == {{ quote(runtime_dir) }} ]] && continue
+        if compgen -G "$d/grammars/*.so" >/dev/null; then echo yes; exit; fi
+    done

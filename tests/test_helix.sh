@@ -2,9 +2,11 @@
 # Offline tests for helix/justfile and the root forwarding recipes.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so the
-# real ~/.config/helix is never touched. A fake `hx` first on PATH answers
-# --version and --health and logs --grammar calls instead of using the
-# network. Nothing here fetches or builds grammars.
+# real ~/.config/helix is never touched. PATH is built from scratch: the
+# system tools minus hx, sudo, apt-get, dpkg-query and pacman, plus fakes
+# for those. Which package manager fakes are on PATH decides the simulated
+# OS (Debian: apt-get + dpkg-query; Arch: pacman). Every fake logs its
+# call to $home/calls.log; nothing is installed, downloaded or built.
 set -u
 
 REPO=$(cd -- "$(dirname -- "$0")/.." && pwd)
@@ -16,50 +18,127 @@ status=0
 out= code=0
 
 pass() { echo "PASS $1"; }
-fail() { echo "FAIL $1"; printf '%s\n' "$out" | sed 's/^/    /'; status=1; }
+fail() { echo "FAIL $1"; printf '%s\n' "$out" | sed 's/^/    /'; [[ -f ${home:-}/calls.log ]] && sed 's/^/    log: /' "$home/calls.log"; status=1; }
 has() { printf '%s\n' "$out" | grep -qF -- "$1"; }
+logged() { grep -qxF -- "$1" "$home/calls.log"; }
+logged_re() { grep -qE -- "$1" "$home/calls.log"; }
 check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 
-# Fake hx: runtime directories come from FAKE_RT (';'-separated). The line
-# is wrapped in ANSI color codes, like real hx output, to test stripping.
-fakebin=$tmp/fakebin
-mkdir -p "$fakebin"
-cat >"$fakebin/hx" <<'EOF'
+# --- PATH: system tools without the ones that are faked ----------------------
+sys=$tmp/sys
+mkdir -p "$sys"
+for f in /usr/bin/*; do
+    case ${f##*/} in hx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    ln -s "$f" "$sys/${f##*/}"
+done
+ln -sf "$JUST" "$sys/just"
+# just may be a wrapper run by node (npm rust-just); keep that reachable.
+if node=$(command -v node); then ln -sf "$node" "$sys/node"; fi
+
+# --- fakes -------------------------------------------------------------------
+# hx: runtime directories come from FAKE_RT (';'-separated), wrapped in ANSI
+# color codes like real hx output. --grammar calls are logged, together with
+# whether config is linked yet (install must link last).
+fakes=$tmp/fakes
+mkdir -p "$fakes/common" "$fakes/deb" "$fakes/arch"
+cat >"$fakes/hx" <<'EOF'
 #!/bin/sh
 case "$1" in
 --version) echo "helix 99.0 (fake)" ;;
 --health) printf 'Config file: default\n\033[38;5;11mRuntime directories: %s\033[39m\nok\n' "$FAKE_RT" ;;
---grammar) echo "grammar $2" >>"$HX_LOG" ;;
+--grammar)
+    linked=no; [ -L "$XDG_CONFIG_HOME/helix/config.toml" ] && linked=yes
+    echo "hx grammar $2 (linked=$linked)" >>"$CALLS"
+    stdin=tty; [ -t 0 ] || stdin=notty
+    echo "hx env $2 GIT_TERMINAL_PROMPT=${GIT_TERMINAL_PROMPT:-unset} stdin=$stdin" >>"$CALLS"
+    g=$XDG_CONFIG_HOME/helix/runtime/grammars
+    # FAKE_FETCH / FAKE_BUILD: ok (default), partial (some fail), none (all fail).
+    case $2 in
+    fetch) mode=${FAKE_FETCH:-ok}; [ "$mode" = none ] || mkdir -p "$g/sources/rust" ;;
+    build) mode=${FAKE_BUILD:-ok}; [ "$mode" = none ] || { mkdir -p "$g"; : >"$g/rust.so"; } ;;
+    esac
+    [ "$mode" = ok ] || exit 1 ;;
 *) exit 2 ;;
 esac
 EOF
-chmod +x "$fakebin/hx"
-
-# A PATH with everything in /usr/bin except hx (/bin is /usr/bin here).
-nohx=$tmp/nohx
-mkdir -p "$nohx"
-for f in /usr/bin/*; do
-    [[ ${f##*/} == hx ]] || ln -s "$f" "$nohx/${f##*/}"
+# sudo runs its arguments, as the test user.
+cat >"$fakes/common/sudo" <<'EOF'
+#!/bin/sh
+echo "sudo $*" >>"$CALLS"
+exec "$@"
+EOF
+# Installing a package records it in $FAKE_DB; installing hx/helix puts the
+# fake hx on PATH (in $home/bin). FAKE_PKG_FAIL=1 makes installs fail.
+cat >"$fakes/deb/dpkg-query" <<'EOF'
+#!/bin/sh
+pkg=$(eval echo "\${$#}")
+grep -qx -- "$pkg" "$FAKE_DB" 2>/dev/null || exit 1
+printf 'install ok installed'
+EOF
+cat >"$fakes/deb/apt-get" <<'EOF'
+#!/bin/sh
+echo "apt-get $*" >>"$CALLS"
+[ "$1" = install ] || exit 100
+shift
+case " $* " in *" --download-only "*) exit 0 ;; esac
+[ -z "${FAKE_PKG_FAIL:-}" ] || exit 100
+for p in "$@"; do
+    case $p in -*) continue ;; esac
+    echo "$p" >>"$FAKE_DB"
+    [ "$p" != hx ] || cp "$FAKE_HX" "$HOME/bin/hx"
 done
-ln -sf "$JUST" "$nohx/just"
-# just may be a wrapper run by node (npm rust-just); keep that reachable.
-if node=$(command -v node); then ln -sf "$node" "$nohx/node"; fi
+EOF
+cat >"$fakes/arch/pacman" <<'EOF'
+#!/bin/sh
+echo "pacman $*" >>"$CALLS"
+case $1 in
+-Q) shift; for p in "$@"; do grep -qx -- "$p" "$FAKE_DB" 2>/dev/null || exit 1; done ;;
+-Sw) exit 0 ;;
+-S)
+    [ -z "${FAKE_PKG_FAIL:-}" ] || exit 1
+    shift
+    for p in "$@"; do
+        case $p in -*) continue ;; esac
+        echo "$p" >>"$FAKE_DB"
+        [ "$p" != helix ] || cp "$FAKE_HX" "$HOME/bin/hx"
+    done ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$fakes/hx" "$fakes"/*/*
 
-# fresh: new HOME; sets $home, $cfg (helix config dir), $rt (fake runtime).
+# fresh OS [installed...]: new HOME; sets $home, $cfg (helix config dir),
+# $rt (fake package runtime) and $os. Packages listed are already installed;
+# hx/helix among them puts hx on PATH.
 fresh() {
+    os=$1; shift
     home=$(mktemp -d "$tmp/home.XXXXXX")
     cfg=$home/.config/helix
     rt=$home/sysrt
-    mkdir -p "$rt/themes" "$rt/grammars"
-    : >"$home/hx.log"
+    mkdir -p "$rt/themes" "$rt/grammars" "$home/bin"
+    : >"$home/calls.log"
+    : >"$home/installed"
+    for p in "$@"; do
+        echo "$p" >>"$home/installed"
+        [[ $p != hx && $p != helix ]] || cp "$fakes/hx" "$home/bin/hx"
+    done
 }
-# run [VAR=val...] -- args: run just with the fake hx and the test HOME.
+debian_all() { fresh debian hx git g++ ca-certificates; }
+path_for() {
+    case $os in
+    debian) echo "$home/bin:$fakes/common:$fakes/deb:$sys" ;;
+    arch) echo "$home/bin:$fakes/common:$fakes/arch:$sys" ;;
+    none) echo "$home/bin:$fakes/common:$sys" ;;
+    esac
+}
+# run [VAR=val...] -- args: run just in the test HOME with the fakes.
 run() {
     local -a vars=()
     while [[ $1 != -- ]]; do vars+=("$1"); shift; done
     shift
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-        PATH="$fakebin:$PATH" FAKE_RT="$cfg/runtime;$rt" HX_LOG="$home/hx.log" \
+        PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
+        FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
         "${vars[@]}" "$JUST" "$@" 2>&1)
     code=$?
 }
@@ -69,9 +148,11 @@ hj() {
     shift
     run "${vars[@]}" -- --justfile "$REPO/helix/justfile" "$@"
 }
+no_pkg_calls() { ! logged_re '^(sudo|apt-get|pacman) '; }
+no_grammar_calls() { ! logged_re '^hx grammar'; }
 
 # --- doctor on a fresh HOME -------------------------------------------------
-fresh
+debian_all
 hj -- doctor
 check 'doctor: fresh HOME exits 1' '[[ $code -eq 1 ]]'
 check 'doctor: reports no compiled grammars' 'has "FAIL: no compiled grammars in any runtime directory"'
@@ -81,10 +162,11 @@ check 'doctor: warns missing user runtime dir' 'has "warn: runtime directory $cf
 check 'doctor: strips ANSI colors from hx --health' \
     'has "ok:   runtime directory $rt (0 grammars)" && ! printf %s "$out" | grep -q $'"'"'\033'"'"''
 check 'doctor: reports theme missing from runtime' 'has "FAIL: theme kaolin-valley-dark not found"'
+check 'doctor: makes no package or grammar calls' 'no_pkg_calls && no_grammar_calls'
 
 # --- doctor with the real hx (read-only) ------------------------------------
 if [[ -x /usr/bin/hx ]]; then
-    fresh
+    fresh none
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         PATH="/usr/bin:$PATH" "$JUST" --justfile "$REPO/helix/justfile" doctor 2>&1)
     code=$?
@@ -93,7 +175,7 @@ if [[ -x /usr/bin/hx ]]; then
 fi
 
 # --- doctor passing ----------------------------------------------------------
-fresh
+debian_all
 mkdir -p "$cfg"
 ln -s "$REPO/helix/config.toml" "$cfg/config.toml"
 ln -s "$REPO/helix/lang.toml" "$cfg/languages.toml"
@@ -113,80 +195,145 @@ ln -s /etc/hostname "$cfg/languages.toml"
 hj -- doctor
 check 'doctor: foreign link fails' '[[ $code -eq 1 ]] && has "FAIL: $cfg/languages.toml exists but is not a link"'
 
-# --- install ---------------------------------------------------------------
-fresh
-hj -- install
-check 'install: without sources fails with run just pull first' \
-    '[[ $code -ne 0 ]] && has "run '"'"'just pull'"'"' first"'
-check 'install: no links without sources' '[[ ! -e $cfg/config.toml && ! -e $cfg/languages.toml ]]'
-check 'install: no build without sources' '! grep -q "grammar build" "$home/hx.log"'
+# doctor without hx says how to get it.
+fresh debian
+hj -- doctor
+check 'doctor: without hx says to run just install' \
+    '[[ $code -ne 0 ]] && has "hx is not installed; run '"'"'just install'"'"'" && no_pkg_calls'
 
+# --- Debian, hx missing ------------------------------------------------------
+fresh debian
+hj -- pull
+check 'debian pull (no hx): downloads hx git g++ ca-certificates only' \
+    '[[ $code -eq 0 ]] && logged "apt-get install --download-only hx git g++ ca-certificates" && logged "sudo apt-get install --download-only hx git g++ ca-certificates"'
+check 'debian pull (no hx): installs nothing, fetches nothing' \
+    '[[ ! -s $home/installed && ! -e $home/bin/hx ]] && no_grammar_calls && has "just install"'
+
+hj -- install
+check 'debian install (no hx): installs the packages through sudo, without -y' \
+    '[[ $code -eq 0 ]] && logged "sudo apt-get install hx git g++ ca-certificates" && ! logged_re "^apt-get .* -y"'
+check 'debian install (no hx): then fetches and builds before linking' \
+    '[[ $(grep "^hx grammar" "$home/calls.log") == $'"'"'hx grammar fetch (linked=no)\nhx grammar build (linked=no)'"'"' ]]'
+check 'debian install (no hx): links config.toml' '[[ $(readlink "$cfg/config.toml") == "$REPO/helix/config.toml" ]]'
+check 'debian install (no hx): links languages.toml to lang.toml' '[[ $(readlink "$cfg/languages.toml") == "$REPO/helix/lang.toml" ]]'
+
+# A failed package install leaves nothing behind.
+fresh debian
+hj FAKE_PKG_FAIL=1 -- install
+check 'debian install: failed package install fails' '[[ $code -ne 0 ]]'
+check 'debian install: failed package install leaves no links, no grammar calls' \
+    '[[ ! -e $cfg/config.toml && ! -L $cfg/config.toml && ! -e $cfg/languages.toml ]] && no_grammar_calls'
+
+# --- fetch/build never prompt, and handle partial or total failure ---------
+debian_all
+hj -- pull
+check 'fetch: hx sees GIT_TERMINAL_PROMPT=0 and stdin not a terminal' \
+    'logged "hx env fetch GIT_TERMINAL_PROMPT=0 stdin=notty"'
+
+debian_all
+hj FAKE_FETCH=partial -- pull
+check 'fetch: partial failure warns and succeeds' \
+    '[[ $code -eq 0 ]] && has "warn: some grammars could not be fetched"'
+
+debian_all
+hj FAKE_FETCH=none -- pull
+check 'fetch: total failure fails' '[[ $code -ne 0 ]] && has "no grammar sources were fetched (offline?)"'
+hj FAKE_FETCH=none -- install
+check 'install: total fetch failure fails, builds nothing, makes no links' \
+    '[[ $code -ne 0 ]] && has "no grammar sources were fetched" && ! logged_re "^hx grammar build" && [[ ! -e $cfg/config.toml && ! -L $cfg/config.toml && ! -e $cfg/languages.toml ]]'
+
+debian_all
+hj FAKE_BUILD=partial -- install
+check 'build: partial failure warns, install still links' \
+    '[[ $code -eq 0 ]] && has "warn: some grammars could not be built" && [[ -L $cfg/config.toml ]]'
+
+debian_all
+hj FAKE_BUILD=none -- install
+check 'build: zero grammars built fails and makes no links' \
+    '[[ $code -ne 0 ]] && has "no grammars were built" && [[ ! -e $cfg/config.toml && ! -L $cfg/config.toml ]]'
+
+# --- Debian, everything installed -------------------------------------------
+debian_all
+hj -- pull
+check 'debian pull (all installed): no package calls, fetches sources' \
+    '[[ $code -eq 0 ]] && no_pkg_calls && logged "hx grammar fetch (linked=no)"'
+
+debian_all
 mkdir -p "$cfg/runtime/grammars/sources/rust"
 hj -- install
-check 'install: links config.toml' '[[ $(readlink "$cfg/config.toml") == "$REPO/helix/config.toml" ]]'
-check 'install: links languages.toml to lang.toml' '[[ $(readlink "$cfg/languages.toml") == "$REPO/helix/lang.toml" ]]'
+check 'debian install (sources present): builds without fetching, no package calls' \
+    '[[ $code -eq 0 ]] && no_pkg_calls && logged "hx grammar build (linked=no)" && ! logged_re "^hx grammar fetch"'
+check 'debian install (sources present): links both files' '[[ -L $cfg/config.toml && -L $cfg/languages.toml ]]'
+: >"$home/calls.log"
 hj -- install
-check 'install: idempotent and builds when sources exist' \
-    '[[ $code -eq 0 ]] && has "ok: $cfg/config.toml already links" && grep -qx "grammar build" "$home/hx.log"'
+check 'install: idempotent' \
+    '[[ $code -eq 0 ]] && has "ok: $cfg/config.toml already links" && has "ok: $cfg/languages.toml already links" && no_pkg_calls'
 
-fresh
+# --- Arch --------------------------------------------------------------------
+fresh arch
+: >"$rt/grammars/rust.so" # the Arch package ships grammars
+hj -- pull
+check 'arch pull (no helix): downloads helix with pacman -Sw, no fetch' \
+    '[[ $code -eq 0 ]] && logged "sudo pacman -Sw --needed helix" && no_grammar_calls && ! logged_re "^apt-get"'
+hj -- install
+check 'arch install: installs helix with pacman -S --needed' '[[ $code -eq 0 ]] && logged "sudo pacman -S --needed helix"'
+check 'arch install: package grammars mean no fetch or build' 'no_grammar_calls && has "ships grammars"'
+check 'arch install: links config' '[[ -L $cfg/config.toml && -L $cfg/languages.toml ]]'
+: >"$home/calls.log"
+hj -- pull
+check 'arch pull (helix installed): no download, nothing to fetch' \
+    '[[ $code -eq 0 ]] && ! logged_re "^(sudo|pacman -S)" && no_grammar_calls && has "nothing to fetch"'
+
+# --- no supported package manager -------------------------------------------
+fresh none
+hj -- install
+check 'install: no apt-get or pacman fails clearly and links nothing' \
+    '[[ $code -ne 0 ]] && has "no supported package manager" && [[ ! -e $cfg/config.toml ]] && no_grammar_calls'
+
+# --- install refuses taken targets before doing anything -------------------
+fresh debian
 mkdir -p "$cfg"
 echo mine >"$cfg/config.toml"
-mkdir -p "$cfg/runtime/grammars/sources/x"
 hj -- install
 check 'install: refuses to replace a regular file' \
     '[[ $code -ne 0 ]] && has "refusing to replace existing $cfg/config.toml" && [[ ! -L $cfg/config.toml && $(cat "$cfg/config.toml") == mine ]]'
+check 'install: refusing makes no package or grammar call' '[[ ! -s $home/calls.log ]] && [[ ! -e $cfg/languages.toml ]]'
 
-fresh
+fresh debian
 mkdir -p "$cfg"
 ln -s /etc/hostname "$cfg/languages.toml"
-mkdir -p "$cfg/runtime/grammars/sources/x"
 hj -- install
 check 'install: refuses to replace a foreign symlink' \
     '[[ $code -ne 0 ]] && has "refusing to replace existing $cfg/languages.toml" && [[ $(readlink "$cfg/languages.toml") == /etc/hostname ]]'
-check 'install: no build after refusing' '! grep -q "grammar build" "$home/hx.log"'
-
-# --- pull ------------------------------------------------------------------
-fresh
-hj -- pull
-check 'pull: calls hx --grammar fetch only' '[[ $code -eq 0 ]] && [[ $(cat "$home/hx.log") == "grammar fetch" ]]'
+check 'install: refusing a symlink makes no package or grammar call' '[[ ! -s $home/calls.log ]] && [[ ! -e $cfg/config.toml ]]'
 
 # --- uninstall -------------------------------------------------------------
-fresh
+debian_all
 mkdir -p "$cfg/runtime/grammars"
 ln -s "$REPO/helix/config.toml" "$cfg/config.toml"
 echo mine >"$cfg/languages.toml"
 hj -- uninstall
 check 'uninstall: removes our link' '[[ $code -eq 0 && ! -e $cfg/config.toml && ! -L $cfg/config.toml ]]'
 check 'uninstall: leaves other files alone' '[[ $(cat "$cfg/languages.toml") == mine ]] && has "left alone: $cfg/languages.toml"'
-check 'uninstall: keeps runtime grammars' '[[ -d $cfg/runtime/grammars ]]'
-
-# --- hx not on PATH ------------------------------------------------------------
-fresh
-for r in pull install doctor; do
-    out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$nohx" \
-        "$JUST" --justfile "$REPO/helix/justfile" "$r" 2>&1)
-    code=$?
-    check "$r: fails clearly without hx" '[[ $code -ne 0 ]] && has "hx is not on PATH"'
-done
-check 'install: no links made without hx' '[[ ! -e $cfg/config.toml ]]'
+check 'uninstall: keeps runtime grammars and packages' '[[ -d $cfg/runtime/grammars ]] && no_pkg_calls'
 
 # --- root forwarding -----------------------------------------------------------
-fresh
+debian_all
 run -- --justfile "$REPO/justfile" doctor helix
 root_out=$out root_code=$code
 check 'root: doctor helix forwards' '[[ $code -eq 1 ]] && has "FAIL: no compiled grammars"'
 out=$(cd "$REPO/helix" && env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-    PATH="$fakebin:$PATH" FAKE_RT="$cfg/runtime;$rt" "$JUST" doctor 2>&1)
+    PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
+    FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" "$JUST" doctor 2>&1)
 code=$?
 comp_out=$(printf '%s\n' "$out" | grep -v '^error:')
 check 'root: doctor matches running inside helix/' \
     '[[ $code -eq $root_code && "$comp_out" == "$(printf "%s\n" "$root_out" | grep -v "^error:")" ]]'
 
-fresh
+debian_all
 mkdir -p "$cfg/runtime/grammars/sources/x"
 run -- --justfile "$REPO/justfile" install helix
-check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && grep -qx "grammar build" "$home/hx.log"'
+check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && logged "hx grammar build (linked=no)"'
 
 run -- --justfile "$REPO/justfile" doctor .
 check 'root: doctor . is refused' '[[ $code -ne 0 ]] && has "just doctor . (every directory) is not implemented yet"'
