@@ -22,7 +22,7 @@ Legacy `Hostfile`, `.dsl/`, and old shelves remain as reference; do not delete o
 |---|---|---|---|
 | Component (config directory) | immediate child with `justfile` | `herdr/`, `gh/`, `helix/`, `bash/` | participates in root forwarding/aggregation; discovers dynamically by `justfile` |
 | Workspace / factory | support or reference, not a component | `_templates/`, `_tools/`, `docs/`, `tests/`, `tools/`, `zzz/` | not an aggregate target; route through [AGENTS.md](AGENTS.md) |
-| Legacy / unconverted shelf | no `justfile`, not workspace support | `server/`; placeholders to populate: `bootstrap/`, `u2f_mappings/` | not discovered; convert, archive, or drop only by explicit decision; leave `server/` alone until its design discussion |
+| Legacy / unconverted shelf | no `justfile`, not workspace support | `server/`; placeholders to populate: `bootstrap/` | not discovered; convert, archive, or drop only by explicit decision; leave `server/` alone until its design discussion |
 
 Configuration directories are distinguished by behavior (`justfile` presence), not by a central list or manifest. Do not move components under a top-level `components` wrapper just to label them; their top-level paths are part of local operation and tests.
 

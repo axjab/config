@@ -24,7 +24,7 @@ open questions. Newest first.
   and saves the previous file. A name that does not resolve is a warning.
 - All component tests pass. Neither component is installed on this host:
   `firelink` and `majula` do not resolve here.
-- `bootstrap` is left as a placeholder. Open question: `u2f_mappings`.
+- `bootstrap` is left as a placeholder. `u2f_mappings` is dropped.
 
 ## 2026-12-22 — apt component
 

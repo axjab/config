@@ -16,7 +16,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Next
 
-1. `needs decision` `u2f_mappings`: needs a mappings file from a host that uses the keys, and a decision on where to keep it. `bootstrap` stays an empty placeholder for now, by owner decision.
+1. `needs decision` `bootstrap`: an empty placeholder for now, by owner decision.
 
 ## Planned, each needing a design discussion first
 
