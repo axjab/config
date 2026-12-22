@@ -34,6 +34,6 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Loose ends
 
-- `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
-- `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `ly.tar`, `timewarrior.tar`, and `yubikeys.yml` backups: keep, archive, or remove them.
+- `needs decision` Private host details were removed from the current files but remain in the public Git history. Removing them there means a rewrite and a force-push, with no other session working.
+- `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `ly.tar`, and `timewarrior.tar` backups: keep, archive, or remove them.
 - `planned` A fresh host without Go 1.24+ gets the plain output; `just build` now explains the requirement clearly.
