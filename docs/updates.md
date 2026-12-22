@@ -1,0 +1,37 @@
+# Updates for the user
+
+Running communication log: current work, completed commits, next steps, and
+open questions. Newest first.
+
+## 2026-12-22 — loose ends cleanup
+
+- Aligned `HELIX_RUNTIME` in [env/env.tmpl](../env/env.tmpl) with the helix
+  component: it now points at `${XDG_CONFIG_HOME:-$HOME/.config}/helix/runtime`
+  instead of `/data/helix`.
+- Removed leftover files `bash/rc.old`, `claude/statusline.sh.bak`, and
+  `starship/old.toml`.
+- Kept [zzz/](../zzz/) for now (`aichat.tar`, `timewarrior.tar`,
+  `yubikeys.yml`); needs your decision on keep/archive/remove.
+- Manual checks for the latest components are in
+  [manual-testing.md](manual-testing.md).
+
+### Working tree notes
+
+- `Hostfile` and `bash.d` still have uncommitted changes in the working tree:
+  the `timewarrior` `Link` line is removed and the `bash.d` symlink is deleted.
+  I left them untouched; tell me if they should be committed as the end of the
+  Hostfile Link migration.
+
+### Recently completed
+
+- `gh`, `glow`, `jrnl`, and `claude` config components (`46b21ec`).
+- Root `edit` forwarding and `aliases`/`env` components (`b1026fc`).
+- Root help lists recipes in source order (`9f3ce3c`).
+
+### Open roadmap decisions
+
+- Git lifecycle (commit after operations + background publisher).
+- `connect`, `update`, `sync`, `purge`, `add`/`new`, `rm`, `daemon`, `kindle`,
+  and the optional CLI shortcut.
+- Remaining legacy config directories (`ble`, `ly`, `prompt`, `charm`, `server`)
+  are not yet mapped into the component model.

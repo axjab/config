@@ -72,4 +72,4 @@ Choose milestones large enough to avoid repeated runs but small enough that fail
 
 ## Documentation
 
-Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Track what is built and what is next in `docs/roadmap.md`, updated in the same commit that finishes, starts, adds or drops an item. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes.
+Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Track what is built and what is next in `docs/roadmap.md`, updated in the same commit that finishes, starts, adds or drops an item. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes. Keep [docs/updates.md](docs/updates.md) as the running communication log for the user: current status, completed commits, next steps, and open questions.

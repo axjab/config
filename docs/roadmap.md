@@ -34,8 +34,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Loose ends
 
-- `planned` [../env/env.tmpl](../env/env.tmpl) sets `HELIX_RUNTIME=/data/helix`, which contradicts the helix directory's `~/.config/helix/runtime`.
 - `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
-- `planned` Leftover files: `bash/rc.old`, `claude/statusline.sh.bak`, `starship/old.toml`, the binaries in `zzz/`.
+- `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `timewarrior.tar`, and `yubikeys.yml` backups: keep, archive, or remove them.
 - `planned` Helix `gotmpl` grammar: its source repository is gone. Skip it with `use-grammars`, or point it at a working fork (untested).
 - `planned` `tools/run` builds only with Go 1.24 or newer; a fresh host without Go gets the plain output.
