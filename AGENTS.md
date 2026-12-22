@@ -65,10 +65,10 @@ A component need not implement every operation. Aggregate execution should skip 
 
 Work proceeds in two modes, separated by a milestone checkpoint.
 
-- **Coding mode:** Implement a milestone, meaning a logically related group of features or changes. Aim to complete the milestone's features in this mode. Write or draft the tests for each new feature as you implement it, but do not run the test suite repeatedly; keep the drafted tests for the checkpoint.
-- **Testing mode:** Pause feature work at a milestone checkpoint. Finalize the drafted tests, execute the tests and checks relevant to the milestone, and fix failures. Do not begin the next milestone until testing mode is complete or remaining failures are reported explicitly.
+- **Coding mode:** Implement a milestone: one coherent vertical slice with explicit acceptance criteria and a bounded blast radius, not a feature count. Draft tests as actual test files or concrete deterministic cases, including edge and failure cases, but do not run the test suite repeatedly. Very fast static checks (syntax or typecheck, roughly under a second) may run after edits to catch errors early; they are not test runs.
+- **Testing mode:** Pause feature work at the checkpoint. Finalize the drafted tests and run the narrowest relevant tests once. Fix failures, rerunning only the failing test after each fix, then rerun the milestone batch once at the end. Run the full suite only when shared or core contracts changed. Do not begin the next milestone until testing mode passes or remaining failures are reported explicitly.
 
-Testing is batched at major checkpoints rather than repeated after every edit. Choose milestones large enough to avoid repeated test runs but small enough that failures stay attributable. Keep drafted tests concrete and deterministic so testing mode can run them without reconstructing intent.
+Choose milestones large enough to avoid repeated runs but small enough that failures stay attributable. Keep drafted tests executable and deterministic so testing mode does not reconstruct intent.
 
 ## Documentation
 
