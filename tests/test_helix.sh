@@ -189,12 +189,12 @@ run -- --justfile "$REPO/justfile" install helix
 check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && grep -qx "grammar build" "$home/hx.log"'
 
 run -- --justfile "$REPO/justfile" doctor .
-check 'root: doctor . is refused' '[[ $code -ne 0 ]] && has "just doctor . (every component) is not implemented yet"'
+check 'root: doctor . is refused' '[[ $code -ne 0 ]] && has "just doctor . (every directory) is not implemented yet"'
 run -- --justfile "$REPO/justfile" doctor nope
-check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no component named '"'"'nope'"'"'. Components: helix" && ! has "_forward"'
+check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: helix" && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor
-check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <component>  (components: helix)" ]]'
+check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir>  (dirs: helix)" ]]'
 run -- --justfile "$REPO/justfile" doctor bash
-check 'root: a folder without justfile is not a component yet' '[[ $code -ne 0 ]] && has "'"'"'bash'"'"' is not a component yet"'
+check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'bash'"'"' has no justfile yet"'
 
 exit $status

@@ -1,9 +1,9 @@
-# Root coordinator. Components own their behavior in <component>/justfile;
+# Root coordinator. Each directory owns its behavior in <dir>/justfile;
 # this file only forwards to them or discovers them. See docs/architecture.md.
 
 # List recipes
 help:
-    @echo 'Usage: just <recipe> [component], e.g. just doctor helix'
+    @echo 'Usage: just <recipe> [dir], e.g. just doctor helix'
     @just --justfile {{ quote(justfile()) }} --list
 
 # Container engine and image for `just shell`; ENGINE=podman also works.
@@ -27,27 +27,27 @@ shell:
     case $code in 125|126|127) exit $code ;; esac
 
 # Fetch prerequisites
-pull component="": (_forward "pull" component)
+pull dir="": (_forward "pull" dir)
 
-# Apply a component
-install component="": (_forward "install" component)
+# Apply to this user
+install dir="": (_forward "install" dir)
 
 # Reverse an install
-uninstall component="": (_forward "uninstall" component)
+uninstall dir="": (_forward "uninstall" dir)
 
 # Diagnose (read-only)
-doctor component="": (_forward "doctor" component)
+doctor dir="": (_forward "doctor" dir)
 
-# Run one recipe in one component's justfile. Aggregate (`.`) is not implemented yet.
+# Run one recipe in one directory's justfile. Aggregate (`.`) is not implemented yet.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
-_forward op component:
+_forward op dir:
     #!/usr/bin/env bash
     set -euo pipefail
-    op={{ quote(op) }} name={{ quote(component) }}
+    op={{ quote(op) }} name={{ quote(dir) }}
     name=${name%/}
-    # Components are the immediate child directories that have a justfile.
-    components() {
+    # Candidates are the immediate child directories that have a justfile.
+    dirs() {
         local f out=
         for f in */justfile; do [[ -f $f ]] && out+=" ${f%/justfile}"; done
         echo "${out# }"
@@ -55,19 +55,19 @@ _forward op component:
     # The argument is optional only so that a bare `just pull` gets this
     # one-line usage instead of just's arity error plus its own usage block.
     if [[ -z $name ]]; then
-        echo "usage: just $op <component>  (components: $(components))" >&2
+        echo "usage: just $op <dir>  (dirs: $(dirs))" >&2
         exit 1
     fi
     if [[ $name == . ]]; then
-        echo "just $op . (every component) is not implemented yet; name one: $(components)" >&2
+        echo "just $op . (every directory) is not implemented yet; name one: $(dirs)" >&2
         exit 1
     fi
     if [[ ! -d $name ]]; then
-        echo "no component named '$name'. Components: $(components)" >&2
+        echo "no directory '$name'. Directories with a justfile: $(dirs)" >&2
         exit 1
     fi
     if [[ ! -f $name/justfile ]]; then
-        echo "'$name' is not a component yet (it has no justfile). Components: $(components)" >&2
+        echo "'$name' has no justfile yet. Directories with a justfile: $(dirs)" >&2
         exit 1
     fi
     recipes=$(just --justfile "$name/justfile" --summary)
