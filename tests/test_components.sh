@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop and xdg.
+# Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, xdg,
+# dux, nb, git, gnupg, ssh, niri and bash.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -26,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -267,5 +268,137 @@ check 'xdg install: refuses foreign portals.conf without linking user-dirs.dirs'
 rj xdg -- uninstall
 check 'xdg uninstall: leaves foreign portals.conf alone' \
     '[[ $code -eq 0 && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]] && has "left alone"'
+
+# --- dux (config-only) -------------------------------------------------------
+fresh debian
+rj dux -- install
+check 'dux install: links dankcal without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/dankcal") == "$REPO/dux/dankcal" ]] && no_pkg_calls'
+rj dux -- doctor
+check 'dux doctor: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+rj dux -- uninstall
+check 'dux uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/dankcal ]]'
+fresh debian
+echo mine >"$home/.config/dankcal"
+rj dux -- install
+check 'dux install: refuses foreign target' '[[ $code -ne 0 && $(cat "$home/.config/dankcal") == mine ]]'
+
+# --- nb (config-only) --------------------------------------------------------
+fresh debian
+rj nb -- install
+check 'nb install: links cli.nbrc to ~/.nbrc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.nbrc") == "$REPO/nb/cli.nbrc" ]] && no_pkg_calls'
+rj nb -- doctor
+check 'nb doctor: warns when nb absent, checks syntax, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: nb is not on PATH" && has "syntax ok" && has "no problems found"'
+rj nb -- uninstall
+check 'nb uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.nbrc ]]'
+fresh debian
+echo mine >"$home/.nbrc"
+rj nb -- install
+check 'nb install: refuses foreign ~/.nbrc' '[[ $code -ne 0 && $(cat "$home/.nbrc") == mine ]]'
+
+# --- git (config-only) -------------------------------------------------------
+fresh debian
+rj git -- install
+check 'git install: links config.toml to ~/.gitconfig without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.gitconfig") == "$REPO/git/config.toml" ]] && no_pkg_calls'
+rj git -- doctor
+check 'git doctor: checks git, link, and config syntax' \
+    '[[ $code -eq 0 ]] && has "syntax ok" && has "no problems found"'
+rj git GIT_CONFIG_GLOBAL=/elsewhere -- doctor
+check 'git doctor: GIT_CONFIG_GLOBAL elsewhere fails' \
+    '[[ $code -ne 0 ]] && has "GIT_CONFIG_GLOBAL=/elsewhere"'
+rj git -- uninstall
+check 'git uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.gitconfig ]]'
+fresh debian
+echo mine >"$home/.gitconfig"
+rj git -- install
+check 'git install: refuses foreign ~/.gitconfig' '[[ $code -ne 0 && $(cat "$home/.gitconfig") == mine ]]'
+
+# --- gnupg (config-only) -----------------------------------------------------
+fresh debian
+rj gnupg -- install
+check 'gnupg install: creates ~/.gnupg mode 700 and links gpg-agent.conf' \
+    '[[ $code -eq 0 && $(stat -c "%a" "$home/.gnupg") == 700 && $(readlink "$home/.gnupg/gpg-agent.conf") == "$REPO/gnupg/gpg-agent.conf" ]] && no_pkg_calls'
+rj gnupg -- doctor
+check 'gnupg doctor: warns when gpg-agent absent, mode 700 ok, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: gpg-agent is not on PATH" && has "permissions are 700" && has "no problems found"'
+rj gnupg GNUPGHOME=/elsewhere -- doctor
+check 'gnupg doctor: GNUPGHOME elsewhere fails' \
+    '[[ $code -ne 0 ]] && has "GNUPGHOME=/elsewhere"'
+chmod 755 "$home/.gnupg"
+rj gnupg -- doctor
+check 'gnupg doctor: flags insecure ~/.gnupg permissions' \
+    '[[ $code -ne 0 ]] && has "permissions are 755"'
+chmod 700 "$home/.gnupg"
+rj gnupg -- uninstall
+check 'gnupg uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.gnupg/gpg-agent.conf ]]'
+fresh debian
+mkdir -p -m 700 "$home/.gnupg" && echo mine >"$home/.gnupg/gpg-agent.conf"
+rj gnupg -- install
+check 'gnupg install: refuses foreign gpg-agent.conf' \
+    '[[ $code -ne 0 && $(cat "$home/.gnupg/gpg-agent.conf") == mine ]]'
+
+# --- ssh (config-only) -------------------------------------------------------
+fresh debian
+rj ssh -- install
+check 'ssh install: creates ~/.ssh mode 700 and links config' \
+    '[[ $code -eq 0 && $(stat -c "%a" "$home/.ssh") == 700 && $(readlink "$home/.ssh/config") == "$REPO/ssh/config" ]] && no_pkg_calls'
+rj ssh -- doctor
+check 'ssh doctor: warns when ssh absent, checks ~/.ssh mode, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: ssh is not on PATH" && has "permissions are 700" && has "no problems found"'
+chmod 755 "$home/.ssh"
+rj ssh -- doctor
+check 'ssh doctor: flags group/other accessible ~/.ssh' \
+    '[[ $code -ne 0 ]] && has "permissions are 755"'
+chmod 700 "$home/.ssh"
+rj ssh -- uninstall
+check 'ssh uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.ssh/config ]]'
+fresh debian
+mkdir -p -m 700 "$home/.ssh" && echo mine >"$home/.ssh/config"
+rj ssh -- install
+check 'ssh install: refuses foreign ~/.ssh/config' \
+    '[[ $code -ne 0 && $(cat "$home/.ssh/config") == mine ]]'
+
+# --- niri (config-only) ------------------------------------------------------
+fresh debian
+rj niri -- install
+check 'niri install: links config.kdl and dms without justfile or pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/niri/config.kdl") == "$REPO/niri/config.kdl" && $(readlink "$home/.config/niri/dms") == "$REPO/niri/dms" && ! -e $home/.config/niri/justfile && ! -e $home/.config/niri/default.zip ]] && no_pkg_calls'
+rj niri -- doctor
+check 'niri doctor: warns when niri absent, outputs.kdl resolves, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: niri is not on PATH" && has "outputs.kdl resolves" && has "no problems found"'
+rj niri -- uninstall
+check 'niri uninstall: removes both links' \
+    '[[ $code -eq 0 && ! -L $home/.config/niri/config.kdl && ! -L $home/.config/niri/dms ]]'
+fresh debian
+mkdir -p "$home/.config/niri" && echo mine >"$home/.config/niri/dms"
+rj niri -- install
+check 'niri install: refuses foreign dms without linking config.kdl' \
+    '[[ $code -ne 0 && ! -L $home/.config/niri/config.kdl && $(cat "$home/.config/niri/dms") == mine ]]'
+rj niri -- uninstall
+check 'niri uninstall: leaves foreign dms alone' \
+    '[[ $code -eq 0 && $(cat "$home/.config/niri/dms") == mine ]] && has "left alone"'
+
+# --- bash (config-only) ------------------------------------------------------
+fresh debian
+rj bash -- install
+check 'bash install: links ~/.bash and ~/.bashrc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/bash" && $(readlink "$home/.bashrc") == "$REPO/bash/rc" ]] && no_pkg_calls'
+rj bash -- doctor
+check 'bash doctor: checks links and syntax, exits 0' \
+    '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
+rj bash -- uninstall
+check 'bash uninstall: removes both links' \
+    '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.bashrc ]]'
+fresh debian
+echo mine >"$home/.bashrc"
+rj bash -- install
+check 'bash install: refuses foreign ~/.bashrc without linking ~/.bash' \
+    '[[ $code -ne 0 && ! -L $home/.bash && $(cat "$home/.bashrc") == mine ]]'
+rj bash -- uninstall
+check 'bash uninstall: leaves foreign ~/.bashrc alone' \
+    '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
 
 exit $status
