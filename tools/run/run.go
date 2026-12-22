@@ -46,6 +46,9 @@ type doneMsg struct {
 
 type tickMsg struct{}
 
+// quitMsg ends the program once the bar has settled at 100%.
+type quitMsg struct{}
+
 type runModel struct {
 	s                 styles
 	op, logs, command string
@@ -56,6 +59,7 @@ type runModel struct {
 	width             int
 	begin             time.Time
 	interrupted       bool
+	quitting          bool
 }
 
 var ansiRE = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
@@ -77,7 +81,10 @@ func runMain(args []string) int {
 	s := newStyles(lipgloss.NewRenderer(os.Stdout))
 	m := &runModel{s: s, op: *op, logs: *logs, command: *command, max: *max, width: 80, begin: time.Now()}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(s.accent))
-	m.bar = progress.New(progress.WithGradient(string(purple), string(pink)), progress.WithWidth(30), progress.WithoutPercentage())
+	// A loosely damped spring: the bar springs to each new value and
+	// overshoots a little before it settles.
+	m.bar = progress.New(progress.WithGradient(string(purple), string(pink)), progress.WithWidth(30),
+		progress.WithoutPercentage(), progress.WithSpringOptions(10, 0.35))
 	for _, name := range fs.Args() {
 		m.jobs = append(m.jobs, &job{name: name, log: filepath.Join(*logs, *op+"-"+name+".log")})
 	}
@@ -148,6 +155,13 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.stopAll()
 			return m, tea.Quit
 		}
+	case progress.FrameMsg:
+		bar, cmd := m.bar.Update(msg)
+		m.bar = bar.(progress.Model)
+		return m, cmd
+	case quitMsg:
+		m.quitting = true
+		return m, tea.Quit
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
@@ -170,10 +184,13 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			j.st = succeeded
 		}
 		line := tea.Println(m.final(j))
+		grow := m.bar.SetPercent(float64(m.finished()) / float64(len(m.jobs)))
 		if m.finished() == len(m.jobs) {
-			return m, tea.Sequence(line, tea.Quit)
+			// Let the bar spring to 100% before the summary.
+			settle := tea.Tick(900*time.Millisecond, func(time.Time) tea.Msg { return quitMsg{} })
+			return m, tea.Batch(line, grow, settle)
 		}
-		cmds := []tea.Cmd{line}
+		cmds := []tea.Cmd{line, grow}
 		for i, next := range m.jobs {
 			if next.st == waiting {
 				cmds = append(cmds, m.launch(i))
@@ -186,7 +203,7 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *runModel) View() string {
-	if m.interrupted || m.finished() == len(m.jobs) {
+	if m.interrupted || m.quitting {
 		return ""
 	}
 	s := m.s
@@ -204,7 +221,7 @@ func (m *runModel) View() string {
 	if n := m.count(waiting); n > 0 {
 		count += fmt.Sprintf(" · %d waiting", n)
 	}
-	b.WriteString("\n  " + m.bar.ViewAs(float64(done)/float64(total)) + "  " + s.faint.Render(count) + "\n")
+	b.WriteString("\n  " + m.bar.View() + "  " + s.faint.Render(count) + "\n")
 	b.WriteString("  " + s.faint.Render(fit("ctrl+c stop · logs "+home(m.logs), m.width-3)))
 	return b.String()
 }

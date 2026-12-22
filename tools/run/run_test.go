@@ -189,8 +189,15 @@ func TestJobsAndSummary(t *testing.T) {
 	if got := m.summary(); got != 1 {
 		t.Errorf("summary with a failure = %d, want 1", got)
 	}
+	// The view stays while the bar settles at 100%, then clears on quit.
+	if v := m.View(); !strings.Contains(v, "3/3") {
+		t.Errorf("View while settling = %q, want the 3/3 count", v)
+	}
+	if _, cmd := m.Update(quitMsg{}); cmd == nil {
+		t.Error("quitMsg returned no command, want tea.Quit")
+	}
 	if v := m.View(); v != "" {
-		t.Errorf("View after all finished = %q, want empty", v)
+		t.Errorf("View after quitting = %q, want empty", v)
 	}
 
 	ok := newTestRun(t, `f() { echo "fine $1"; }; f`, "a", "b")
