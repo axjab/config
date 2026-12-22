@@ -441,8 +441,8 @@ run -- --justfile "$REPO/justfile" doctor nope
 check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: " && has " helix " && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor
 check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir|.>  (dirs: "*helix*")" && $out != *$'"'"'\n'"'"'* ]]'
-run -- --justfile "$REPO/justfile" doctor bash
-check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'bash'"'"' has no justfile yet"'
+run -- --justfile "$REPO/justfile" doctor docs
+check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'docs'"'"' has no justfile yet"'
 
 # --- packages recipes and DOTFILES_YES ------------------------------------------
 tj() {
@@ -546,18 +546,12 @@ bj DOTFILES_YES=1 -- install
 check 'bat arch install: pacman --noconfirm, bat on PATH' \
     '[[ $code -eq 0 && -x $home/bin/bat ]] && logged "sudo pacman -S --needed --noconfirm bat"'
 
-# Root: the plan for helix, agreed in advance (no terminal), then -y.
+# Root: naming helix explicitly skips the [Y/n] prompt, prints the plan, runs sudo -v first, then -y.
 fresh debian
 out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
     setsid -w "$JUST" --justfile "$REPO/justfile" install helix 2>&1 </dev/null); code=$?
-check 'root: helix plan without a terminal is refused' \
-    '[[ $code -eq 1 ]] && has "helix    needs: hx git g++ ca-certificates" && has "No terminal to ask on" && no_pkg_calls'
-fresh debian
-out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
-    PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
-    DOTFILES_YES=1 setsid -w "$JUST" --justfile "$REPO/justfile" install helix 2>&1 </dev/null); code=$?
-check 'root: helix plan agreed: sudo -v first, then apt-get -y' \
-    '[[ $code -eq 0 && $(head -1 "$home/calls.log") == "sudo -v" ]] && logged "sudo apt-get install -y hx git g++ ca-certificates" && has "✓ helix "'
+check 'root: named helix install prints plan and proceeds without prompt' \
+    '[[ $code -eq 0 ]] && has "helix    needs: hx git g++ ca-certificates" && ! has "[Y/n]" && [[ $(head -1 "$home/calls.log") == "sudo -v" ]] && logged "sudo apt-get install -y hx git g++ ca-certificates" && has "✓ helix "'
 
 exit $status

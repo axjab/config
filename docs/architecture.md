@@ -145,10 +145,10 @@ This records the implemented behavior of the root `justfile` (tested by `tests/t
 **Choosing directories.** A bare `just pull` or `just install` on a terminal asks which directories to run: in the `tools/run` picker when it is built, otherwise as a numbered prompt. An empty answer or cancelling changes nothing. With no terminal, a bare `pull` or `install` is the same as `.`.
 
 **The `packages` recipe and one question.** A directory that installs system packages defines a read-only `packages` recipe. It prints the packages that `install` would add on this host, nothing when none are missing. Before `pull` or `install`, the root collects them from every chosen directory and lists them.
-- `install` asks once for all of them, unless the picker already showed and confirmed them.
+- `install` asks once for all of them when run as `.` or via the bare numbered prompt (the picker already confirms them). Naming a single directory explicitly (for example `just install helix`) prints the packages and skips the question.
 - `pull` only downloads, so it lists the packages without asking.
 
-When there is no terminal to ask on, `install` refuses unless `DOTFILES_YES=1` is set. After the answer, the root runs `sudo -v` once and runs the jobs with `DOTFILES_YES=1`. A directory's justfile reads `DOTFILES_YES` to pass `-y` to apt-get or `--noconfirm` to pacman. Run directly, without the root, a directory leaves the package manager's own question in place.
+When there is no terminal to ask on, an aggregate `install` refuses unless `DOTFILES_YES=1` is set. After the answer (or directly for a named directory), the root runs `sudo -v` once and runs the jobs with `DOTFILES_YES=1`. A directory's justfile reads `DOTFILES_YES` to pass `-y` to apt-get or `--noconfirm` to pacman. Run directly, without the root, a directory leaves the package manager's own question in place.
 
 **Shared package lock.** Every package-manager call in a directory runs under `flock $XDG_RUNTIME_DIR/dotfiles-packages.lock` (`/tmp` when `XDG_RUNTIME_DIR` is unset). Parallel directories therefore never run apt or pacman at the same time. This is the serialization of shared package-manager state required above.
 

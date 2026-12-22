@@ -54,9 +54,11 @@ doctor dir="": (_forward "doctor" dir)
 # pull and install with no directory let you choose directories (all, or
 # some) in a picker that also lists the packages each would add. Before
 # running, they list every package the directories need (their `packages`
-# recipes); install asks once unless the picker already confirmed them,
-# pull only downloads and does not ask. Then `sudo -v` runs once, the jobs
-# run with DOTFILES_YES=1, and their output goes to one log file each.
+# recipes); `install .` (and bare `install` via the numbered prompt) asks
+# once unless the picker already confirmed them, while naming a single
+# directory skips the question since the command is explicit. pull only
+# downloads and does not ask. Then `sudo -v` runs once, the jobs run with
+# DOTFILES_YES=1, and their output goes to one log file each.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
 _forward op dir:
@@ -181,9 +183,10 @@ _forward op dir:
         exec 4<&-
     fi
 
-    # Every package the chosen directories need: install asks once (unless
-    # the picker showed and confirmed them); pull only downloads, so it
-    # lists them without asking.
+    # Every package the chosen directories need: install asks once when
+    # multiple/unspecified directories were selected (unless the picker
+    # showed and confirmed them); a named single directory skips the prompt.
+    # pull only downloads, so it lists them without asking.
     plan=() total=0
     for d in "${targets[@]}"; do
         pkgs=${needs[$d]:-}
@@ -193,7 +196,7 @@ _forward op dir:
     done
     if (( total )); then
         [[ -n $confirmed ]] || printf '%s\n' "${plan[@]}"
-        if [[ $op == install && -z $confirmed && ${DOTFILES_YES:-} != 1 ]]; then
+        if [[ $op == install && $name == . && -z $confirmed && ${DOTFILES_YES:-} != 1 ]]; then
             q="Install these $total packages?"
             if ! { exec 4</dev/tty; } 2>/dev/null; then
                 echo "$q No terminal to ask on; rerun with DOTFILES_YES=1 to agree in advance." >&2

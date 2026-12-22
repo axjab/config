@@ -250,6 +250,12 @@ check 'pull .: sudo -v once, then jobs with DOTFILES_YES=1' \
 pk_run -- pull x
 check 'named pull asks nothing either' '[[ $code -eq 0 ]] && ! has "[Y/n]" && plogged "x pull yes=1"'
 
+pk_run -- install x
+check 'named install lists packages and asks nothing' \
+    '[[ $code -eq 0 ]] && has "x        needs: px1 px2" && ! has "[Y/n]" && ! has "No terminal"'
+check 'named install: sudo -v once, then jobs with DOTFILES_YES=1' \
+    '[[ $(head -1 "$plog") == "sudo -v" ]] && plogged "x pull yes=1" && plogged "x install yes=1"'
+
 # --- bare install / pull on a terminal: the numbered prompt ------------------
 # No .cache/bin/run in this tree, so the root asks with numbers.
 pk_tty -- $'1\ny' install
