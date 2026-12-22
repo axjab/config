@@ -1,0 +1,48 @@
+# Roadmap: what is built, what is next, and in what order
+
+Status of the work toward the design in [architecture.md](architecture.md). Design and semantics live there; this file only tracks progress.
+
+**Maintaining this file:** update it in the same commit that finishes, starts, adds or drops an item. Each item has one status: `done`, `next`, `planned` or `needs decision`. Move an item to Done when its commit lands, naming the commit. The order of Next and Planned is the intended order of work.
+
+## Done
+
+- `done` Root `justfile`: `help`, `shell` (throwaway Debian 13 container), `build`; `pull`, `install`, `uninstall` and `doctor` for one directory or `.` (`b399050`, `2218764`, `3d1998e`).
+- `done` Parallel `pull` and `install` with `JOBS`, pull-before-install recorded in `~/.local/state/dotfiles/<dir>/pulled` (`1fed64e`).
+- `done` One package question per run from each directory's `packages` recipe, `DOTFILES_YES`, the shared package lock, per-directory logs in `~/.local/state/dotfiles/logs` (`370f7d5`, `e581398`, `809f001`).
+- `done` `tools/run`: Bubble Tea status view and directory picker in the Charm palette, with an animated progress bar; bare `pull` and `install` open the picker; `pull` never asks the package question (`9513f88`, `8371637`, `9771538`, `953d4f0`, `2535e72`).
+- `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`).
+
+## Next
+
+1. `next` Bring the docs up to date. [../README.md](../README.md) still says nothing is built. [architecture.md](architecture.md) does not yet record:
+   - the `packages` recipe and `DOTFILES_YES`;
+   - the shared package lock;
+   - the log and state paths;
+   - `tools/run` as an optional terminal interface;
+   - bare `pull`/`install` opening the picker.
+2. `planned` Convert the remaining Hostfile `Link` lines, one directory per commit, removing each line from [../Hostfile](../Hostfile) as its directory takes over.
+   - Simple first: `bat`, `yazi`, `starship`, `ghostty`, `chroncal`, `dtop`, `gopass`, `timewarrior`, `xdg`.
+   - Then the tricky ones: `taskdog` (its `Link` line names a missing file), `gnupg`, `ssh`, `niri`, `git`, `bash` (the shell's core).
+3. `planned` `edit`: `just edit <dir>`, starting with aliases and env, with validation after editing (for example a shell syntax check).
+
+## Planned, each needing a design discussion first
+
+- `needs decision` Git lifecycle: commit managed changes after an operation and publish them through one background worker per repository (open decision 6 in [architecture.md](architecture.md)).
+- `needs decision` `connect`
+- `needs decision` `update`
+- `needs decision` `sync`
+- `needs decision` `purge`: deep clean, for example the helix grammars `uninstall` keeps.
+- `needs decision` `add` / `new`
+- `needs decision` `rm`
+- `needs decision` `daemon`
+- `needs decision` `kindle`
+- `needs decision` the optional CLI shortcut
+
+## Loose ends
+
+- `planned` [../env.tmpl](../env.tmpl) sets `HELIX_RUNTIME=/data/helix`, which contradicts the helix directory's `~/.config/helix/runtime`.
+- `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
+- `planned` Leftover files: `bash/rc.old`, `claude/statusline.sh.bak`, `starship/old.toml`, the binaries in `zzz/`.
+- `planned` Broken submodules: `qmk` is not checked out; `keyboards` is listed in [../.gitmodules](../.gitmodules) but missing.
+- `planned` Helix `gotmpl` grammar: its source repository is gone. Skip it with `use-grammars`, or point it at a working fork (untested).
+- `planned` `tools/run` builds only with Go 1.24 or newer; a fresh host without Go gets the plain output.

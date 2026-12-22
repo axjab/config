@@ -63,4 +63,4 @@ A component need not implement every operation. Aggregate execution should skip 
 
 ## Documentation
 
-Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes.
+Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Track what is built and what is next in `docs/roadmap.md`, updated in the same commit that finishes, starts, adds or drops an item. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes.
