@@ -61,6 +61,15 @@ A component need not implement every operation. Aggregate execution should skip 
 - For concurrency, preserve child exit statuses and bound parallelism. Be explicit about interleaved output and shared-resource conflicts.
 - Do not claim the proposed architecture is implemented until the corresponding files and behavior exist and have been tested.
 
+## Work modes
+
+Work proceeds in two modes, separated by a milestone checkpoint.
+
+- **Coding mode:** Implement a milestone, meaning a logically related group of features or changes. Aim to complete the milestone's features in this mode. Write or draft the tests for each new feature as you implement it, but do not run the test suite repeatedly; keep the drafted tests for the checkpoint.
+- **Testing mode:** Pause feature work at a milestone checkpoint. Finalize the drafted tests, execute the tests and checks relevant to the milestone, and fix failures. Do not begin the next milestone until testing mode is complete or remaining failures are reported explicitly.
+
+Testing is batched at major checkpoints rather than repeated after every edit. Choose milestones large enough to avoid repeated test runs but small enough that failures stay attributable. Keep drafted tests concrete and deterministic so testing mode can run them without reconstructing intent.
+
 ## Documentation
 
 Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Track what is built and what is next in `docs/roadmap.md`, updated in the same commit that finishes, starts, adds or drops an item. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes.
