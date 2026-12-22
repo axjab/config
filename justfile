@@ -4,7 +4,7 @@
 # List recipes
 help:
     @echo 'Usage: just <recipe> <dir|.>  (pull, install: no dir to choose)'
-    @just --justfile {{ quote(justfile()) }} --list
+    @just --justfile {{ quote(justfile()) }} --list --unsorted
 
 # How many directories `.` runs at once.
 jobs := env("JOBS", "5")
