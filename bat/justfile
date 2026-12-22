@@ -1,0 +1,134 @@
+# bat, a cat with syntax highlighting.
+#
+# Package: `bat` on Debian and Arch, installed only when neither `bat` nor
+# `batcat` is on PATH (Debian's package installs the command as `batcat`),
+# through sudo apt-get or pacman, which list it and ask first.
+#   pull     download the package without installing it (network)
+#   install  install the package, link config (offline once pull has run)
+#   uninstall remove the config link and the bat package
+#   doctor   check the command and the config link (read-only)
+#
+# Config is linked to ~/.config/bat/config, the user file bat reads first,
+# rather than /etc/bat/config as the old Hostfile line had it: this
+# repository configures the current user, without sudo for config.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "bat" / "config"
+src := justfile_directory() / "config"
+# Same lock as every directory's package-manager calls: parallel installs
+# never run apt or pacman at the same time or prompt at once.
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+# DOTFILES_YES=1 is set by the root justfile after its single confirmation
+# for every directory's packages; it skips the package manager's own question.
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
+# Grouped, so that `! {{ has_bat }}` negates the whole test.
+has_bat := "{ command -v bat || command -v batcat; } >/dev/null"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Download the package
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if {{ has_bat }}; then
+        echo "ok: bat is already installed; nothing to download"
+        exit 0
+    fi
+    echo "Downloading without installing: bat"
+    if command -v apt-get >/dev/null; then
+        flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only bat
+    else
+        flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} bat
+    fi
+
+# Install the package, link config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    # Check before changing anything: refuse early if the target is taken.
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if ! {{ has_bat }}; then
+        echo "Installing: bat"
+        if command -v apt-get >/dev/null; then
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} bat
+        else
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} bat
+        fi
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the config link and the bat package
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+    if command -v apt-get >/dev/null; then
+        installed() { dpkg-query -W -f='${Status}' bat 2>/dev/null | grep -q 'ok installed'; }
+        remove() { flock {{ quote(pkg_lock) }} sudo apt-get remove bat; }
+    else
+        installed() { pacman -Q bat >/dev/null 2>&1; }
+        remove() { flock {{ quote(pkg_lock) }} sudo pacman -R bat; }
+    fi
+    if installed; then
+        echo "Removing package: bat"
+        remove
+    else
+        echo "ok: bat package is not installed"
+    fi
+    hash -r
+    if {{ has_bat }}; then
+        echo "warn: bat is still on PATH at $(command -v bat || command -v batcat) (not from the bat package); remove it yourself"
+    fi
+
+# List packages install would add (read-only)
+packages:
+    @{{ has_bat }} || echo bat
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v bat || command -v batcat); then
+        ok "$("$cmd" --version 2>/dev/null | head -n1) at $cmd"
+    else
+        fail "bat is not installed; run 'just install'"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if [[ -n ${BAT_CONFIG_PATH:-} && $BAT_CONFIG_PATH != "$config" ]]; then
+        fail "BAT_CONFIG_PATH=$BAT_CONFIG_PATH: bat reads that instead of $config"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

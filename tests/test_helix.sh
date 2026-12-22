@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Offline tests for helix/justfile and the root forwarding recipes.
+# Offline tests for helix/justfile, tldr/justfile, bat/justfile and the root
+# forwarding recipes.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so the
 # real ~/.config/helix is never touched. PATH is built from scratch: the
@@ -28,7 +29,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in hx | tldr | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in hx | tldr | bat | batcat | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -88,6 +89,7 @@ if [ "$1" = remove ]; then
         grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
         mv "$FAKE_DB.new" "$FAKE_DB"
         [ "$p" != hx ] || rm -f "$HOME/bin/hx"
+        [ "$p" != bat ] || rm -f "$HOME/bin/batcat"
     done
     exit 0
 fi
@@ -99,6 +101,7 @@ for p in "$@"; do
     case $p in -*) continue ;; esac
     echo "$p" >>"$FAKE_DB"
     [ "$p" != hx ] || cp "$FAKE_HX" "$HOME/bin/hx"
+    [ "$p" != bat ] || cp "$FAKE_BAT" "$HOME/bin/batcat"
 done
 EOF
 cat >"$fakes/arch/pacman" <<'EOF'
@@ -114,6 +117,7 @@ case $1 in
         grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
         mv "$FAKE_DB.new" "$FAKE_DB"
         [ "$p" != helix ] || rm -f "$HOME/bin/hx"
+        [ "$p" != bat ] || rm -f "$HOME/bin/bat"
     done ;;
 -S)
     [ -z "${FAKE_PKG_FAIL:-}" ] || exit 1
@@ -122,11 +126,14 @@ case $1 in
         case $p in -*) continue ;; esac
         echo "$p" >>"$FAKE_DB"
         [ "$p" != helix ] || cp "$FAKE_HX" "$HOME/bin/hx"
+        [ "$p" != bat ] || cp "$FAKE_BAT" "$HOME/bin/bat"
     done ;;
 *) exit 1 ;;
 esac
 EOF
-chmod +x "$fakes/hx" "$fakes"/*/*
+# bat: the package's command (batcat on Debian, bat on Arch).
+printf '#!/bin/sh\necho "bat 99.0 (fake)"\n' >"$fakes/bat"
+chmod +x "$fakes/hx" "$fakes/bat" "$fakes"/*/*
 
 # fresh OS [installed...]: new HOME; sets $home, $cfg (helix config dir),
 # $rt (fake package runtime) and $os. Packages listed are already installed;
@@ -159,7 +166,7 @@ run() {
     shift
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
-        FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
+        FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" FAKE_BAT="$fakes/bat" \
         "${vars[@]}" "$JUST" "$@" 2>&1)
     code=$?
 }
@@ -431,7 +438,7 @@ check 'root: nothing to install means no question and no sudo' '! has "needs:" &
 run -- --justfile "$REPO/justfile" doctor .
 check 'root: doctor . runs helix doctor' 'has "ok:   helix" && ! has "not implemented"'
 run -- --justfile "$REPO/justfile" doctor nope
-check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: helix" && ! has "_forward"'
+check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: " && has " helix " && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor
 check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir|.>  (dirs: "*helix*")" && $out != *$'"'"'\n'"'"'* ]]'
 run -- --justfile "$REPO/justfile" doctor bash
@@ -492,6 +499,52 @@ check 'tldr: without DOTFILES_YES no -y' 'logged "sudo apt-get install tealdeer"
 fresh arch
 tj DOTFILES_YES=1 -- install
 check 'tldr: arch DOTFILES_YES=1 uses --noconfirm' 'logged "sudo pacman -S --needed --noconfirm tealdeer"'
+
+# --- bat ---------------------------------------------------------------------
+bj() {
+    local -a vars=()
+    while [[ $1 != -- ]]; do vars+=("$1"); shift; done
+    shift
+    run "${vars[@]}" -- --justfile "$REPO/bat/justfile" "$@"
+}
+bcfg() { echo "$home/.config/bat/config"; }
+fresh debian
+bj -- packages
+check 'bat packages: bat when neither bat nor batcat is on PATH' '[[ $code -eq 0 && $out == bat ]] && no_pkg_calls'
+cp "$fakes/bat" "$home/bin/batcat"
+bj -- packages
+check 'bat packages: nothing when batcat is on PATH' '[[ $code -eq 0 && -z $out ]]'
+bj -- pull
+check 'bat pull: nothing to download when installed' '[[ $code -eq 0 ]] && no_pkg_calls'
+fresh debian
+bj DOTFILES_YES=1 -- pull
+check 'bat pull: downloads only, with -y' '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only bat" && [[ ! -e $home/bin/batcat && ! -e $(bcfg) ]]'
+fresh debian
+bj DOTFILES_YES=1 -- install
+check 'bat install: apt-get -y bat, links config' \
+    '[[ $code -eq 0 && $(readlink "$(bcfg)") == "$REPO/bat/config" ]] && logged "sudo apt-get install -y bat"'
+bj -- install
+check 'bat install again: no package call, link kept' '[[ $code -eq 0 ]] && has "already links" && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
+bj -- doctor
+check 'bat doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   bat 99.0 (fake) at $home/bin/batcat" && has "no problems found"'
+bj BAT_CONFIG_PATH=/elsewhere -- doctor
+check 'bat doctor: BAT_CONFIG_PATH elsewhere is a problem' '[[ $code -ne 0 ]] && has "BAT_CONFIG_PATH=/elsewhere"'
+bj -- uninstall
+check 'bat uninstall: removes the link and the package' \
+    '[[ $code -eq 0 && ! -e $(bcfg) && ! -L $(bcfg) && ! -e $home/bin/batcat ]] && logged "sudo apt-get remove bat"'
+bj -- doctor
+check 'bat doctor after uninstall: reports both problems' '[[ $code -ne 0 ]] && has "2 problem(s) found"'
+fresh debian
+mkdir -p "$home/.config/bat" && echo mine >"$(bcfg)"
+bj -- install
+check 'bat install: refuses a config it does not own, before any package call' \
+    '[[ $code -ne 0 && $(cat "$(bcfg)") == mine ]] && has "refusing to replace" && no_pkg_calls'
+bj -- uninstall
+check 'bat uninstall: leaves a config it does not own' '[[ $code -eq 0 && $(cat "$(bcfg)") == mine ]] && has "left alone"'
+fresh arch
+bj DOTFILES_YES=1 -- install
+check 'bat arch install: pacman --noconfirm, bat on PATH' \
+    '[[ $code -eq 0 && -x $home/bin/bat ]] && logged "sudo pacman -S --needed --noconfirm bat"'
 
 # Root: the plan for helix, agreed in advance (no terminal), then -y.
 fresh debian
