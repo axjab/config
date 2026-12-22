@@ -131,7 +131,7 @@ case $1 in
         case $p in -*) continue ;; esac
         echo "$p" >>"$FAKE_DB"
         [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p"
-        [ "$p" = python-pipx ] && cp "$FAKE_BINS/pipx" "$HOME/bin/pipx"
+        if [ "$p" = python-pipx ]; then cp "$FAKE_BINS/pipx" "$HOME/bin/pipx"; fi
     done ;;
 *) exit 1 ;;
 esac
@@ -693,5 +693,78 @@ check 'taskdog packages: python-pipx when missing on arch' '[[ $code -eq 0 && $o
 rj taskdog DOTFILES_YES=1 -- install
 check 'taskdog arch install: pacman --noconfirm python-pipx' \
     '[[ $code -eq 0 && -x $home/bin/taskdog && -x $home/bin/taskdog-mcp ]] && logged "sudo pacman -S --needed --noconfirm python-pipx"'
+
+# --- edit recipes shared by the remaining components ---------------------------
+# Edits run on copies, so repository files stay untouched.
+nocheck=$tmp/nocheck
+mkdir -p "$nocheck"
+for f in "$sys"/*; do
+    case ${f##*/} in python3* | git) continue ;; esac
+    ln -s "$(readlink "$f")" "$nocheck/${f##*/}"
+done
+edit_copy() {
+    rm -rf "$tmp/edit"
+    mkdir -p "$tmp/edit"
+    cp -R "$REPO/$1" "$tmp/edit/$1"
+    fresh debian
+}
+edit_checked() { # dir file valid-label error-label needs
+    local dir=$1 file=$2 label=$3 error=$4 needs=$5 ssh_bin
+    edit_copy "$dir"
+    case $needs in
+    yaml | tomllib)
+        if ! PATH=$sys python3 -c "import $needs" 2>/dev/null; then
+            echo "SKIP $dir edit: python3 $needs is unavailable"
+            needs=missing
+        fi ;;
+    ssh)
+        if ssh_bin=$(command -v ssh); then
+            ln -s "$ssh_bin" "$home/bin/ssh"
+        else
+            echo "SKIP $dir edit: ssh is unavailable"
+            needs=missing
+        fi ;;
+    esac
+    if [[ $needs != missing ]]; then
+        rj_path "$tmp/edit/$dir/justfile" VISUAL=true EDITOR=false -- edit
+        check "$dir edit: valid config passes" '[[ $code -eq 0 ]] && has "$label"'
+        rj_path "$tmp/edit/$dir/justfile" VISUAL="$ed_break" EDITOR=false -- edit
+        check "$dir edit: syntax error fails and keeps the edit" \
+            '[[ $code -ne 0 ]] && has "$error" && ! has "ok:" && grep -qx "if then" "$tmp/edit/$dir/$file"'
+    fi
+    [[ $needs == bash ]] && return
+    edit_copy "$dir"
+    rj_path "$tmp/edit/$dir/justfile" PATH="$home/bin:$nocheck" VISUAL=true EDITOR=false -- edit
+    check "$dir edit: missing validator is a note, not a success claim" \
+        '[[ $code -eq 0 ]] && has "skipped" && ! has "ok:"'
+}
+for spec in chroncal:config.toml starship:config taskdog:cli.toml tldr:config.toml; do
+    edit_checked "${spec%%:*}" "${spec#*:}" "valid TOML syntax" "TOML syntax error" tomllib
+done
+for spec in dtop:config.yml gh:config.yml glow:.yml jrnl:jrnl.yaml; do
+    edit_checked "${spec%%:*}" "${spec#*:}" "valid YAML syntax" "YAML syntax error" yaml
+done
+edit_checked dux dankcal/ui-settings.json "valid JSON syntax" "JSON syntax error" json
+edit_checked git config.toml "valid git config syntax" "git config syntax error" git
+edit_checked ssh config "valid ssh config syntax" "ssh config syntax error" ssh
+edit_checked nb cli.nbrc "valid shell syntax" "syntax error" bash
+edit_copy herdr
+rj_path "$tmp/edit/herdr/justfile" PATH="$home/bin:$nocheck" VISUAL=true EDITOR=false -- edit
+check 'herdr edit: missing validator is a note, not a success claim' \
+    '[[ $code -eq 0 ]] && has "skipped" && ! has "ok:"'
+for spec in bat:config gnupg:gpg-agent.conf gopass:config; do
+    dir=${spec%%:*} file=${spec#*:}
+    edit_copy "$dir"
+    rj_path "$tmp/edit/$dir/justfile" VISUAL="$ed_append" EDITOR=false -- edit
+    check "$dir edit: opens the source and reports no validator" \
+        '[[ $code -eq 0 ]] && has "no format validation" && grep -qx "# edited" "$tmp/edit/$dir/$file"'
+done
+for spec in bash:rc ghostty:config helix:config.toml niri:config.kdl xdg:dirs yazi:yazi.toml; do
+    dir=${spec%%:*} file=${spec#*:}
+    fresh debian
+    rj "$dir" VISUAL=false EDITOR=false -- edit
+    check "$dir edit: lists sources without opening an editor" \
+        '[[ $code -eq 0 ]] && has "  $REPO/$dir/$file" && has "installed:"'
+done
 
 exit $status

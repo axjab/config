@@ -6,6 +6,7 @@
 #   pull     download the package without installing it (network)
 #   install  install the package, link config (offline once pull has run)
 #   uninstall remove the config link and the bat package
+#   edit     edit the config file (no format validator)
 #   doctor   check the command and the config link (read-only)
 #
 # Config is linked to ~/.config/bat/config, the user file bat reads first,
@@ -103,6 +104,17 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @{{ has_bat }} || echo bat
+
+# Edit bat config
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    echo "note: no format validation is configured for $src"
 
 # Diagnose (read-only)
 doctor:

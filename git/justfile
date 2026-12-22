@@ -4,6 +4,7 @@
 # installing or removing git itself.
 #   install   link config.toml to ~/.gitconfig
 #   uninstall remove the link
+#   edit      edit config.toml, then check git config syntax
 #   doctor    check git, syntax, and the link (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -42,6 +43,25 @@ uninstall:
         echo "removed: $config"
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
+    fi
+
+# Edit config.toml and check git config syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v git >/dev/null 2>&1; then
+        if ! git config --file "$src" --list >/dev/null 2>&1; then
+            echo "git config syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid git config syntax"
+    else
+        echo "note: git unavailable; skipped config validation"
     fi
 
 # Diagnose (read-only)

@@ -64,10 +64,10 @@ edit:
             echo "TOML syntax error in $src (file left as edited)" >&2
             exit 1
         fi
+        echo "ok: $src has valid TOML syntax"
     else
         echo "note: herdr and python3 tomllib unavailable; skipped config validation"
     fi
-    echo "ok: $src has valid TOML syntax"
 
 # Diagnose (read-only)
 doctor:

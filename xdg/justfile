@@ -4,6 +4,9 @@
 #   dirs         -> ~/.config/user-dirs.dirs
 #   portals.conf -> ~/.config/xdg-desktop-portal/niri-portals.conf
 #
+# Recipes: install, uninstall, edit, doctor. `edit` lists the sources because
+# the component manages two files with different formats.
+#
 # `xdg/locale` is not listed in the Hostfile and is not linked here.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -61,6 +64,18 @@ uninstall:
             echo "left alone: $t is not a link to $f"
         fi
     done
+
+# Edit XDG configuration; multiple files, so list their sources
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_home) }}
+    echo "xdg manages two config files; edit the source directly:"
+    for f in "$from/dirs" "$from/portals.conf"; do
+        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
+    done
+    echo "installed: $to/user-dirs.dirs -> $from/dirs, $to/xdg-desktop-portal/niri-portals.conf -> $from/portals.conf"
+    echo "note: $from/locale is not linked"
 
 # Diagnose (read-only)
 doctor:

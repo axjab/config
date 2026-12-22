@@ -5,6 +5,7 @@
 # modify permissions on an existing directory or repository files.
 #   install   link config to ~/.ssh/config
 #   uninstall remove the link
+#   edit      edit config, then check ssh config syntax
 #   doctor    check ssh, permissions, and the link (read-only)
 #
 # `ssh.config` is not listed in the Hostfile and is not linked here.
@@ -47,6 +48,25 @@ uninstall:
         echo "removed: $config"
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
+    fi
+
+# Edit config and check ssh config syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v ssh >/dev/null 2>&1; then
+        if ! ssh -G -F "$src" localhost >/dev/null 2>&1; then
+            echo "ssh config syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid ssh config syntax"
+    else
+        echo "note: ssh unavailable; skipped config validation"
     fi
 
 # Diagnose (read-only)

@@ -214,7 +214,7 @@ Create a new component directory and provide a small wizard or starter structure
 
 ### `edit`
 
-Run component-specific editing behavior. Examples include quickly editing aliases or environment configuration. The root forwards `just edit <dir>` directly to that component's `edit` recipe with the terminal attached; the component decides what to edit and validates the result (for example with `bash -n` after the editor exits). `aliases`, `env`, `claude`, `ble` and `herdr` implement it today.
+Run component-specific editing behavior. Examples include quickly editing aliases or environment configuration. The root forwards `just edit <dir>` directly to that component's `edit` recipe with the terminal attached; the component decides what to edit and validates the result (for example with `bash -n` after the editor exits). Every active component implements it; components with multiple config files list their managed sources instead of guessing which file to edit. When no validator is available, the recipe says validation was skipped and does not report the file as valid.
 
 ### `rm`
 

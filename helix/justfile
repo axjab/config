@@ -16,6 +16,7 @@
 #   uninstall remove the links and the hx package, plus build tools only if
 #            install added them (recorded in ~/.local/state/dotfiles/helix);
 #            grammars are kept for a future purge
+#   edit     list the managed config sources (multiple files)
 #   doctor   check hx, its runtime directories, grammars, theme and links
 #
 # Config files are linked individually (not the whole directory) so the
@@ -165,6 +166,17 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @echo $({{ self }} _missing-packages)
+
+# Edit helix configuration; multiple files, so list their sources
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    echo "helix has multiple config files; edit the source directly:"
+    for f in "$from/config.toml" "$from/lang.toml"; do
+        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
+    done
+    echo "installed: $to/config.toml -> $from/config.toml, $to/languages.toml -> $from/lang.toml"
 
 # Diagnose (read-only)
 doctor:

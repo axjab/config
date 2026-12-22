@@ -3,6 +3,41 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — edit recipes: tests and validation fix
+
+- Fixed 12 `edit` recipes (`herdr` and 11 of the new ones) that printed
+  `ok: ... valid syntax` even when the validator was missing and the check
+  had been skipped. They now print only the skip note.
+- Added automated tests for the 21 new `edit` recipes, run on copies.
+- Fixed the fake `pacman` in `tests/test_components.sh`, which made the Arch
+  install tests for `yazi`, `starship` and `gopass` fail.
+- `tests/test_components.sh` and `tests/test_helix.sh` pass. The YAML
+  accept/reject cases (`dtop`, `gh`, `glow`, `jrnl`) were skipped: this host's
+  `python3` has no `yaml` module.
+- Added an `edit` section to [manual-testing.md](manual-testing.md).
+
+## 2026-12-22 — docs catalog
+
+- Added [CONTEXT.md](CONTEXT.md) as the internal router for the docs factory,
+  listing each reference, contract, plan, and archive.
+- Linked the catalog from root [../CONTEXT.md](../CONTEXT.md) and included it
+  in `_tools/links.py`.
+
+## 2026-12-22 — edit recipes for every component
+
+- Added `edit` to the 21 active components that lacked it.
+- Single-file components open their source in `${VISUAL:-${EDITOR:-vi}}` and
+  validate where a checker exists: shell (`bash -n` for `nb`), TOML via
+  `python3` `tomllib` (`chroncal`, `starship`, `taskdog`, `tldr`), JSON for
+  `dux`, `git config --list` for `git`, `ssh -G` for `ssh`, and YAML via
+  `python3` `yaml` when available (`dtop`, `gh`, `glow`, `jrnl`). `bat`,
+  `gnupg` and `gopass` open the file and note that no validator is configured.
+- Multi-file components (`bash`, `ghostty`, `helix`, `niri`, `xdg`, `yazi`)
+  list their managed source paths and installed links instead of guessing.
+- Verified all 21 parse and run with `VISUAL=true`, failure paths reject
+  invalid TOML, JSON, shell, git and ssh config, and the multi-file recipes
+  list their sources.
+
 ## 2026-12-22 — directory classes
 
 - Added explicit directory classes in [../CONTEXT.md](../CONTEXT.md):

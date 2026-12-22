@@ -5,6 +5,7 @@
 #   pull      download the package without installing it (network)
 #   install   install the package, link config (offline once pull has run)
 #   uninstall remove the config link and the starship package
+#   edit      edit the active preset, then check TOML syntax
 #   doctor    check the command and the config link (read-only)
 #
 # `starship/config` selects the active prompt file (normally a symlink to
@@ -99,6 +100,25 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @command -v starship >/dev/null || echo starship
+
+# Edit the active preset and check TOML syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -e $src ]] || { echo "missing or broken source $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+        if ! python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$src" 2>/dev/null; then
+            echo "TOML syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid TOML syntax"
+    else
+        echo "note: python3 tomllib unavailable; skipped TOML validation"
+    fi
 
 # Diagnose (read-only)
 doctor:

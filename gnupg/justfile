@@ -5,6 +5,7 @@
 # does not modify permissions on an existing directory.
 #   install   link gpg-agent.conf into ~/.gnupg
 #   uninstall remove the link
+#   edit      edit gpg-agent.conf (no format validator)
 #   doctor    check gpg-agent, permissions, pinentry, and the link (read-only)
 #
 # `gnupg/config` is not listed in the Hostfile and is not linked here.
@@ -48,6 +49,17 @@ uninstall:
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
     fi
+
+# Edit gpg-agent.conf
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    echo "note: no format validation is configured for $src"
 
 # Diagnose (read-only)
 doctor:

@@ -3,6 +3,7 @@
 # Config only: links jrnl.yaml into ~/.config/jrnl/jrnl.yaml.
 #   install   link jrnl.yaml into ~/.config/jrnl
 #   uninstall remove the link
+#   edit      edit jrnl.yaml, then check YAML syntax when available
 #   doctor    check jrnl and the link (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -42,6 +43,25 @@ uninstall:
         echo "removed: $config"
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
+    fi
+
+# Edit jrnl.yaml and check YAML syntax when available
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
+        if ! python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$src" 2>/dev/null; then
+            echo "YAML syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid YAML syntax"
+    else
+        echo "note: python3 yaml unavailable; skipped YAML validation"
     fi
 
 # Diagnose (read-only)

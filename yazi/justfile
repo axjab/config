@@ -5,6 +5,7 @@
 #   pull      download the package without installing it (network)
 #   install   install the package, link config (offline once pull has run)
 #   uninstall remove the config links and the yazi package
+#   edit      list the managed config sources (multiple files)
 #   doctor    check the command and the config links (read-only)
 #
 # Config files are linked individually (not the whole directory) so this
@@ -106,6 +107,17 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @command -v yazi >/dev/null || echo yazi
+
+# Edit yazi configuration; multiple files, so list their sources
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    echo "yazi has multiple config files; edit the source directly:"
+    for name in {{ files }}; do
+        if [[ -f $from/$name ]]; then printf '  %s\n' "$from/$name"; fi
+    done
+    echo "installed: $to/<file> -> $from/<file> for each listed file"
 
 # Diagnose (read-only)
 doctor:

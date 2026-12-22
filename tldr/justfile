@@ -5,6 +5,7 @@
 #   pull     download the package without installing it, and fetch the
 #            pages if tldr is already installed (network)
 #   install  install the package, fetch the pages if missing, link config
+#   edit     edit config.toml, then check TOML syntax
 #   doctor   check tldr, the config link and the pages (read-only: it never
 #            runs tldr beyond --version, since auto_update would download)
 
@@ -104,6 +105,25 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @command -v tldr >/dev/null || echo tealdeer
+
+# Edit config.toml and check TOML syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+        if ! python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$src" 2>/dev/null; then
+            echo "TOML syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid TOML syntax"
+    else
+        echo "note: python3 tomllib unavailable; skipped TOML validation"
+    fi
 
 # Diagnose (read-only)
 doctor:

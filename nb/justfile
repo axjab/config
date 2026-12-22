@@ -4,6 +4,7 @@
 # the ~/.nbrc link and doctor warns if nb is not on PATH.
 #   install   link cli.nbrc to ~/.nbrc
 #   uninstall remove the link
+#   edit      edit cli.nbrc, then check bash syntax
 #   doctor    check nb, syntax, and the link (read-only)
 #
 # `web.nbrc` is not listed in the Hostfile and is not linked here.
@@ -45,6 +46,21 @@ uninstall:
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
     fi
+
+# Edit cli.nbrc and check bash syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if ! bash -n -- "$src"; then
+        echo "syntax error in $src (file left as edited)" >&2
+        exit 1
+    fi
+    echo "ok: $src has valid shell syntax"
 
 # Diagnose (read-only)
 doctor:

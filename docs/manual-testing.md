@@ -96,6 +96,20 @@ syntax), the link, `no problems found`, and warns if `herdr` is not on PATH.
 It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 `VISUAL=true` validates the config; uninstall removes the link.
 
+## edit
+
+```sh
+VISUAL=true just edit starship
+VISUAL=true just edit gh
+VISUAL=true just edit bat
+just edit bash
+```
+
+Observe: `starship` prints `ok: ... has valid TOML syntax`; `gh` prints
+`ok: ... has valid YAML syntax`, or only a `skipped YAML validation` note when
+`python3` has no `yaml` module; `bat` notes that no format validation is
+configured; `bash` lists its source files and opens no editor.
+
 ## Refusal check
 
 Install a foreign file, for example:

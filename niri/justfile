@@ -5,6 +5,7 @@
 # default.zip out of it).
 #   install   link config.kdl and dms into ~/.config/niri
 #   uninstall remove the links
+#   edit      list the managed config sources (multiple files)
 #   doctor    check niri, links, and dms/outputs.kdl (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -55,6 +56,17 @@ uninstall:
             echo "left alone: $t is not a link to $f"
         fi
     done
+
+# Edit niri configuration; multiple files, so list their sources
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    echo "niri has a config and a dms directory; edit the source directly:"
+    for f in "$from/config.kdl" "$from"/dms/*.kdl; do
+        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
+    done
+    echo "installed: $to/config.kdl -> $from/config.kdl, $to/dms -> $from/dms"
 
 # Diagnose (read-only)
 doctor:

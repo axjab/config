@@ -6,6 +6,7 @@
 # justfile inside ~/.bash does not affect shell startup.
 #   install   link this directory to ~/.bash and rc to ~/.bashrc
 #   uninstall remove the links
+#   edit      list the managed shell files (multiple files)
 #   doctor    check bash, links, and shell syntax (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -62,6 +63,17 @@ uninstall:
             echo "left alone: $t is not a link to $f"
         fi
     done
+
+# Edit bash configuration; multiple shell files, so list their sources
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} home={{ quote(home) }}
+    echo "bash manages multiple shell files; edit the source directly:"
+    for f in "$from/rc" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
+        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
+    done
+    echo "installed: $home/.bash -> $from, $home/.bashrc -> $from/rc"
 
 # Diagnose (read-only)
 doctor:

@@ -8,6 +8,7 @@
 #             pipx, link cli.toml
 #   uninstall remove the config link and uninstall taskdog-ui & taskdog-mcp
 #             from pipx (leaves pipx itself installed)
+#   edit      edit cli.toml, then check TOML syntax
 #   doctor    check pipx, taskdog, taskdog-mcp, and the config link (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -118,6 +119,25 @@ packages:
         echo pipx
     elif command -v pacman >/dev/null; then
         echo python-pipx
+    fi
+
+# Edit cli.toml and check TOML syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import tomllib' 2>/dev/null; then
+        if ! python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$src" 2>/dev/null; then
+            echo "TOML syntax error in $src (file left as edited)" >&2
+            exit 1
+        fi
+        echo "ok: $src has valid TOML syntax"
+    else
+        echo "note: python3 tomllib unavailable; skipped TOML validation"
     fi
 
 # Diagnose (read-only)
