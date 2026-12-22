@@ -182,6 +182,18 @@ Observe: the first command creates a justfile in `demo` and prints the next step
 `install` fails because `demo.conf` does not exist yet; the second `add`
 refuses the existing name; `new` behaves like `add`.
 
+## rm
+
+```sh
+just add demo demo.conf
+echo x=1 >demo/demo.conf
+just rm demo
+```
+
+Observe: `rm` refuses because `demo` is not committed. In a throwaway clone,
+commit `demo` first: `rm` then asks, and answering `y` leaves `demo.tar` in
+`zzz` and no `demo` directory. Clean up with `rm -r demo`.
+
 ## Refusal check
 
 Install a foreign file, for example:

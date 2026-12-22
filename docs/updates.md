@@ -14,6 +14,14 @@ open questions. Newest first.
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
 
+## 2026-12-22 — rm
+
+- Added `just rm <name>` ([../tools/rm.sh](../tools/rm.sh)): asks, uninstalls,
+  archives the component in `zzz/`, checks the archive, then deletes the
+  directory. It commits nothing.
+- It refuses uncommitted and ignored files, so nothing private ends up in an
+  archive by accident.
+
 ## 2026-12-22 — add
 
 - Added `just add <name> <config-file>`, alias `new`

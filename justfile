@@ -34,6 +34,10 @@ alias new := add
 add name="" config_file="":
     @bash {{ quote(justfile_directory() / "tools" / "add.sh") }} {{ quote(name) }} {{ quote(config_file) }}
 
+# Uninstall a component, archive it in zzz/ and delete it (asks first)
+rm name="":
+    @bash {{ quote(justfile_directory() / "tools" / "rm.sh") }} {{ quote(name) }}
+
 # tools/run is the live status view for pull and install, built into the
 # gitignored .cache/bin. The first build downloads its Charm modules.
 

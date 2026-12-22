@@ -228,6 +228,8 @@ Run component-specific editing behavior. Examples include quickly editing aliase
 
 Provide a deliberate component removal workflow. Depending on the component, this may restore defaults, remove managed links/configuration, or archive the component. Do not assume that deleting the directory is equivalent to uninstalling it.
 
+`just rm <name>` runs `tools/rm.sh`. After confirmation on a terminal it runs the component's `uninstall`, archives the directory as `zzz/<name>.tar`, compares the archive with the directory and only then deletes it. It refuses uncommitted or ignored files, an existing archive, and anything that is not a component. It commits nothing.
+
 ### `update`
 
 Coordinate repository updates and, where explicitly requested, system updates. Keep these scopes distinguishable. Connecting, pulling Git changes, committing local changes, pushing changes, and running package-manager upgrades are different operations and should not be bundled invisibly.
