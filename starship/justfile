@@ -1,0 +1,133 @@
+# Starship prompt component.
+#
+# Package: `starship` on Debian and Arch, installed only when no `starship`
+# is on PATH, through sudo apt-get or pacman, which list it and ask first.
+#   pull      download the package without installing it (network)
+#   install   install the package, link config (offline once pull has run)
+#   uninstall remove the config link and the starship package
+#   doctor    check the command and the config link (read-only)
+#
+# `starship/config` selects the active prompt file (normally a symlink to
+# one of the *.toml presets in this directory).
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "starship.toml"
+src := justfile_directory() / "config"
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Download the package
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v starship >/dev/null; then
+        echo "ok: starship is already installed; nothing to download"
+        exit 0
+    fi
+    echo "Downloading without installing: starship"
+    if command -v apt-get >/dev/null; then
+        flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only starship
+    else
+        flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} starship
+    fi
+
+# Install the package, link config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ ! -e $src ]]; then
+        echo "missing or broken source $src (point it at a preset *.toml first)" >&2
+        exit 1
+    fi
+    # Check before changing anything: refuse early if the target is taken.
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if ! command -v starship >/dev/null; then
+        echo "Installing: starship"
+        if command -v apt-get >/dev/null; then
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} starship
+        else
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} starship
+        fi
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the config link and the starship package
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+    if command -v apt-get >/dev/null; then
+        installed() { dpkg-query -W -f='${Status}' starship 2>/dev/null | grep -q 'ok installed'; }
+        remove() { flock {{ quote(pkg_lock) }} sudo apt-get remove starship; }
+    else
+        installed() { pacman -Q starship >/dev/null 2>&1; }
+        remove() { flock {{ quote(pkg_lock) }} sudo pacman -R starship; }
+    fi
+    if installed; then
+        echo "Removing package: starship"
+        remove
+    else
+        echo "ok: starship package is not installed"
+    fi
+    hash -r
+    if command -v starship >/dev/null; then
+        echo "warn: starship is still on PATH at $(command -v starship) (not from the starship package); remove it yourself"
+    fi
+
+# List packages install would add (read-only)
+packages:
+    @command -v starship >/dev/null || echo starship
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v starship); then
+        ok "$(starship --version 2>/dev/null | head -n1) at $cmd"
+    else
+        fail "starship is not installed; run 'just install'"
+    fi
+    if [[ ! -e $src ]]; then
+        fail "$src is missing or broken"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if [[ -n ${STARSHIP_CONFIG:-} && $STARSHIP_CONFIG != "$config" ]]; then
+        fail "STARSHIP_CONFIG=$STARSHIP_CONFIG: starship reads that instead of $config"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

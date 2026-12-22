@@ -141,7 +141,6 @@ Link niri               to ~/.config/niri
 Link nb/cli.nbrc        to ~/.nbrc
 Link qmk        				to ~/.config/qmk
 Link ssh/config         to ~/.ssh/config
-Link starship/config		to ~/.config/starship.toml
 Link taskdog/cli.toml		to ~/.config/taskdog/cli.toml
 Link timewarrior			  to ~/.config/timewarrior
 Link xdg/dirs 					to ~/.config/user-dirs.dirs   # /etc is preferable
