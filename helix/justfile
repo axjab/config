@@ -1,0 +1,143 @@
+# Helix editor component.
+#
+# The hx binary and its base runtime (queries, themes) come from the OS
+# package: Debian `hx` (runtime in /usr/lib/hx/runtime), Arch `helix`.
+# This component does not install packages.
+#
+# Debian's package ships no compiled tree-sitter grammars, so hx needs a
+# runtime directory it searches that holds them. This component uses
+# Helix's own grammar commands, which write to the user runtime directory
+# (~/.config/helix/runtime), the first directory hx searches:
+#   pull     fetch grammar sources (network; builds nothing)
+#   install  link config, build grammars from fetched sources (offline OK)
+#   doctor   check hx, its runtime directories, grammars, theme and links
+#
+# Config files are linked individually (not the whole directory) so the
+# runtime directory and its build output stay out of this repository.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config_dir := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "helix"
+runtime_dir := config_dir / "runtime"
+src := justfile_directory()
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Fetch grammar sources
+pull: _require-hx
+    hx --grammar fetch
+
+# Link config, build grammars
+install: _require-hx
+    #!/usr/bin/env bash
+    set -euo pipefail
+    link() {
+        local from={{ quote(src) }}/$1 to={{ quote(config_dir) }}/$2
+        if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
+            echo "ok: $to already links to $from"
+        elif [[ -e $to || -L $to ]]; then
+            echo "refusing to replace existing $to (move it aside first)" >&2
+            return 1
+        else
+            mkdir -p -- "$(dirname -- "$to")"
+            ln -s -- "$from" "$to"
+            echo "linked: $to -> $from"
+        fi
+    }
+    # Check before changing anything, so a failed install leaves no links.
+    sources={{ quote(runtime_dir / "grammars" / "sources") }}
+    if [[ -z $(ls -A -- "$sources" 2>/dev/null) ]]; then
+        echo "no grammar sources in $sources; run 'just pull' first" >&2
+        exit 1
+    fi
+    link config.toml config.toml
+    link lang.toml languages.toml
+    hx --grammar build
+
+# Remove config links
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unlink_ours() {
+        local from={{ quote(src) }}/$1 to={{ quote(config_dir) }}/$2
+        if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
+            rm -- "$to"
+            echo "removed: $to"
+        elif [[ -e $to || -L $to ]]; then
+            echo "left alone: $to is not a link to $from"
+        fi
+    }
+    unlink_ours config.toml config.toml
+    unlink_ours lang.toml languages.toml
+    echo "grammars in {{ runtime_dir }}/grammars were kept; delete that directory to remove them"
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+
+    if ! command -v hx >/dev/null; then
+        fail "hx is not on PATH (Debian: apt install hx; Arch: pacman -S helix)"
+        exit 1
+    fi
+    ok "$(hx --version) at $(command -v hx)"
+
+    # hx reports the runtime directories it searches, in priority order.
+    dirs=$(hx --health 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^Runtime directories: //p')
+    IFS=';' read -ra runtime_dirs <<<"$dirs"
+    if (( ${#runtime_dirs[@]} == 0 )); then
+        fail "could not read runtime directories from 'hx --health'"
+    fi
+    grammars=0
+    for d in "${runtime_dirs[@]}"; do
+        if [[ -d $d ]]; then
+            n=$(find "$d/grammars" -maxdepth 1 -name '*.so' 2>/dev/null | wc -l)
+            ok "runtime directory $d ($n grammars)"
+            grammars=$((grammars + n))
+        else
+            warn "runtime directory $d does not exist"
+        fi
+    done
+    if [[ -n ${HELIX_RUNTIME:-} && ! -d $HELIX_RUNTIME ]]; then
+        warn "HELIX_RUNTIME=$HELIX_RUNTIME does not exist"
+    fi
+    if (( grammars == 0 )); then
+        fail "no compiled grammars in any runtime directory; run 'just pull' then 'just install'"
+    fi
+
+    theme=$(sed -n 's/^theme *= *"\([^"]*\)".*/\1/p' {{ quote(src / "config.toml") }} | head -n1)
+    if [[ -z $theme || $theme == default || $theme == base16_default ]]; then
+        ok "theme ${theme:-default} is built in"
+    else
+        found=
+        for d in {{ quote(config_dir) }} "${runtime_dirs[@]}"; do
+            [[ -f $d/themes/$theme.toml ]] && found=$d/themes/$theme.toml && break
+        done
+        if [[ -n $found ]]; then ok "theme $theme found at $found"; else fail "theme $theme not found in any runtime directory"; fi
+    fi
+
+    for pair in config.toml:config.toml lang.toml:languages.toml; do
+        from={{ quote(src) }}/${pair%%:*} to={{ quote(config_dir) }}/${pair#*:}
+        if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
+            ok "$to links to $from"
+        elif [[ -e $to || -L $to ]]; then
+            fail "$to exists but is not a link to $from"
+        else
+            fail "$to is missing; run 'just install'"
+        fi
+    done
+
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
+
+_require-hx:
+    @command -v hx >/dev/null || { echo "hx is not on PATH (Debian: apt install hx; Arch: pacman -S helix)" >&2; exit 1; }
