@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, xdg,
-# dux, nb, git, gnupg, ssh, niri and bash.
+# dux, nb, git, gnupg, ssh, niri, bash and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -27,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | taskdog | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -400,5 +400,21 @@ check 'bash install: refuses foreign ~/.bashrc without linking ~/.bash' \
 rj bash -- uninstall
 check 'bash uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
+
+# --- taskdog (config-only) ---------------------------------------------------
+fresh debian
+rj taskdog -- install
+check 'taskdog install: links cli.toml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/taskdog/cli.toml") == "$REPO/taskdog/cli.toml" && ! -e $home/.config/taskdog/justfile ]] && no_pkg_calls'
+rj taskdog -- doctor
+check 'taskdog doctor: warns when taskdog absent, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: taskdog is not on PATH" && has "no problems found"'
+rj taskdog -- uninstall
+check 'taskdog uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/taskdog/cli.toml ]]'
+fresh debian
+mkdir -p "$home/.config/taskdog" && echo mine >"$home/.config/taskdog/cli.toml"
+rj taskdog -- install
+check 'taskdog install: refuses foreign cli.toml' \
+    '[[ $code -ne 0 && $(cat "$home/.config/taskdog/cli.toml") == mine ]]'
 
 exit $status
