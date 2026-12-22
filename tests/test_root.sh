@@ -347,8 +347,19 @@ run_ord "$JUST" install .
 check 'install .: a first directory finishes before the others, marker not run' \
     '[[ $code -eq 0 && $(cat "$ord/log") == $'"'"'z\na'"'"' ]]'
 run_ord ZFAIL=1 "$JUST" install .
-check 'install .: a failed first directory stops the others' \
-    '[[ $code -eq 1 && $(cat "$ord/log") == z ]] && has "z must succeed first"'
+check 'install .: a failed first directory is reported, the others still run' \
+    '[[ $code -eq 1 && $(cat "$ord/log") == $'"'"'z\na'"'"' ]] && has "1/1 done" && has "failed before the others: z"'
+mkdir -p "$ord/.cache/bin"
+# The view's last argument is the directory: z is the first one, a the rest.
+printf '#!/bin/sh\nfor d; do :; done\necho "runner $d"\n[ "$d" = z ] && exit "$ZFAIL"\nexit "$RUNNER_EXIT"\n' >"$ord/.cache/bin/run"
+chmod +x "$ord/.cache/bin/run"
+for codes in '0 0 0' '1 0 1' '0 3 3'; do
+    read -r zfail runner_exit want <<<"$codes"
+    run_ord ZFAIL=$zfail RUNNER_EXIT=$runner_exit script -qec "$(printf %q "$JUST") install ." /dev/null
+    check "install . in the status view: first exits $zfail, view exits $runner_exit, result $want" \
+        '[[ $code -eq $want ]] && has "runner z" && has "runner a"'
+done
+rm -r "$ord/.cache"
 run_ord "$JUST" install a
 check 'named install ignores other first directories' '[[ $code -eq 0 && $(cat "$ord/log") == a ]]'
 

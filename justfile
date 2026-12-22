@@ -247,21 +247,33 @@ _forward op dir:
         export DOTFILES_YES=1
     fi
 
+    early=
+    require_early() {
+        if [[ -n $early ]]; then
+            echo "failed before the others:$early" >&2
+            exit 1
+        fi
+    }
+
     # A directory with a `first` recipe provides something the others install
     # from (apt adds repositories), so it finishes before the rest start.
     if [[ $op == install ]] && (( ${#targets[@]} > 1 )); then
+        # If it fails, the others still run: most do not depend on it.
         rest=()
         for d in "${targets[@]}"; do
             if has "$d" first; then
                 if ! just --justfile "$self" install "$d"; then
-                    echo "$d must succeed first; the other directories were not installed" >&2
-                    exit 1
+                    early+=" $d"
+                    echo "$d failed; continuing, but directories that depend on it may fail too" >&2
                 fi
             else
                 rest+=("$d")
             fi
         done
-        (( ${#rest[@]} )) || exit 0
+        if (( ${#rest[@]} == 0 )); then
+            require_early
+            exit 0
+        fi
         targets=("${rest[@]}")
     fi
 
@@ -270,8 +282,11 @@ _forward op dir:
         if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
             echo "note: tools/run changed since it was built; run 'just build' to update it"
         fi
-        exec "$runner" -op "$op" -logs "$logs" -j "$jobs" \
-            -cmd "just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}"
+        code=0
+        "$runner" -op "$op" -logs "$logs" -j "$jobs" \
+            -cmd "just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}" || code=$?
+        require_early
+        exit "$code"
     fi
 
     # Otherwise each directory's output goes to its own log and the terminal
@@ -314,9 +329,11 @@ _forward op dir:
     n=${#targets[@]}
     if [[ -n $failed ]]; then
         echo "$(( n - $(wc -w <<<"$failed") ))/$n done in $(took $((SECONDS - t0))); failed:" $failed >&2
+        require_early
         exit 1
     fi
     echo "$n/$n done in $(took $((SECONDS - t0)))"
+    require_early
 
 # Everything op means for one directory: install first runs the directory's
 # pull if it has one that has not succeeded yet through this justfile.

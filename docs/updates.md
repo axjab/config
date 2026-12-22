@@ -37,7 +37,8 @@ open questions. Newest first.
 - An aggregate `install` now finishes directories that have a `first` recipe
   before it starts the rest. `apt` has one, so a new host gets its
   repositories before other directories look for packages.
-- If a `first` directory fails, nothing else is installed.
+- If a `first` directory fails, the others still run and the whole run exits 1
+  (changed because `apt.alj.cx` is down).
 - `pull .` on a new host can still fail for packages from those repositories;
   use `install .`, which pulls each directory itself.
 
