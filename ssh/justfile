@@ -1,0 +1,95 @@
+# SSH client configuration component.
+#
+# Config only: manages ~/.ssh/config without installing or removing
+# openssh-client. Creates ~/.ssh with mode 700 when missing; does not
+# modify permissions on an existing directory or repository files.
+#   install   link config to ~/.ssh/config
+#   uninstall remove the link
+#   doctor    check ssh, permissions, and the link (read-only)
+#
+# `ssh.config` is not listed in the Hostfile and is not linked here.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+ssh_dir := env("HOME") / ".ssh"
+config := ssh_dir / "config"
+src := justfile_directory() / "config"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link ~/.ssh/config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ssh_dir={{ quote(ssh_dir) }} config={{ quote(config) }} src={{ quote(src) }}
+    # Check before changing anything: refuse early if the target is taken.
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        [[ -d $ssh_dir ]] || install -d -m 700 -- "$ssh_dir"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the ~/.ssh/config link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    ssh_dir={{ quote(ssh_dir) }} config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v ssh); then
+        ok "ssh at $cmd"
+    else
+        warn "ssh is not on PATH"
+    fi
+    if [[ -d $ssh_dir ]]; then
+        mode=$(stat -c '%a' -- "$ssh_dir")
+        if (( (8#$mode & 0077) == 0 )); then
+            ok "$ssh_dir permissions are $mode"
+        else
+            fail "$ssh_dir permissions are $mode (group/other accessible; run 'chmod 700 $ssh_dir')"
+        fi
+    else
+        fail "$ssh_dir is missing; run 'just install'"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if [[ -f $src ]]; then
+        smode=$(stat -c '%a' -- "$src")
+        if (( (8#$smode & 0022) != 0 )); then
+            warn "$src permissions are $smode (group/world writable; OpenSSH may reject it)"
+        else
+            ok "$src permissions are $smode"
+        fi
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

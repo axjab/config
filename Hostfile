@@ -130,6 +130,5 @@ Link bash								to ~/.bash
 Link bash/rc  					to ~/.bashrc
 Link niri               to ~/.config/niri
 Link qmk        				to ~/.config/qmk
-Link ssh/config         to ~/.ssh/config
 Link taskdog/cli.toml		to ~/.config/taskdog/cli.toml
 Link timewarrior			  to ~/.config/timewarrior
