@@ -1,0 +1,84 @@
+# git configuration component.
+#
+# Config only: this directory manages the ~/.gitconfig link without
+# installing or removing git itself.
+#   install   link config.toml to ~/.gitconfig
+#   uninstall remove the link
+#   doctor    check git, syntax, and the link (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("HOME") / ".gitconfig"
+src := justfile_directory() / "config.toml"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the config link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    has_git=
+    if cmd=$(command -v git); then
+        has_git=1
+        ok "$(git --version) at $cmd"
+    else
+        warn "git is not on PATH"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if [[ -n ${GIT_CONFIG_GLOBAL:-} && $GIT_CONFIG_GLOBAL != "$config" ]]; then
+        fail "GIT_CONFIG_GLOBAL=$GIT_CONFIG_GLOBAL: git reads that instead of $config"
+    fi
+    if [[ -n $has_git ]]; then
+        if git config --file "$src" --list >/dev/null 2>&1; then
+            ok "syntax ok: $src"
+        else
+            fail "syntax error in $src"
+        fi
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
