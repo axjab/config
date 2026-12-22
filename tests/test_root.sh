@@ -120,13 +120,14 @@ check 'named install pulls first too' \
 run install a
 check 'named install does not re-pull once stamped' '[[ $code -eq 0 ]] && ! logged "a pull" && logged "a install"'
 
-# --- bare pull / install mean `.` ------------------------------------------
+# --- bare pull / install without a terminal mean `.` ----------------------
+# (On a terminal they let you choose; see the picker tests below.)
 : >"$log"; rm -rf "$state"
-run pull
-check 'bare pull runs every directory' 'logged "a pull" && logged "d pull" && has "failed: b p"'
+out=$(cd "$tmp" && env XDG_STATE_HOME="$state" setsid -w "$JUST" pull 2>&1 </dev/null); code=$?
+check 'bare pull without a terminal runs every directory' 'logged "a pull" && logged "d pull" && has "failed: b p"'
 : >"$log"; rm -rf "$state"
-run install
-check 'bare install runs every directory' 'logged "a install" && logged "c install" && has "failed: b p"'
+out=$(cd "$tmp" && env XDG_STATE_HOME="$state" setsid -w "$JUST" install 2>&1 </dev/null); code=$?
+check 'bare install without a terminal runs every directory' 'logged "a install" && logged "c install" && has "failed: b p"'
 for op in uninstall doctor; do
     run "$op"
     check "bare $op prints only the one-line usage" \
@@ -203,12 +204,22 @@ pk_run() {
     : >"$plog"; rm -rf "$pstate"
     out=$(cd "${tree:-$pk}" && env XDG_STATE_HOME="$pstate" PATH="$pk/bin:$PATH" "${vars[@]}" setsid -w "$JUST" "$@" 2>&1 </dev/null); code=$?
 }
-# pk_tty answer args: a pseudo-terminal (script) that types answer.
+# pk_tty [VAR=x...] -- answer args: a pseudo-terminal (script) that types
+# answer (lines separated by \n) after the root has had time to start.
+# The exit status of just is printed as the last line, since script's own
+# status is not reliable.
 pk_tty() {
+    local -a vars=()
+    if [[ $1 == *=* || $1 == -- ]]; then
+        while [[ $1 != -- ]]; do vars+=("$1"); shift; done
+        shift
+    fi
     local answer=$1; shift
     : >"$plog"; rm -rf "$pstate"
-    out=$(set -o pipefail; (sleep 3; printf '%s\n' "$answer") | (cd "$pk" && env XDG_STATE_HOME="$pstate" PATH="$pk/bin:$PATH" \
-        timeout 60 script -qec "$(printf '%q ' "$JUST" "$@")" /dev/null) 2>&1 | tr -d '\r'); code=$?
+    out=$( (sleep 6; printf '%s\n' "$answer"; sleep 2) | (cd "$pk" && env XDG_STATE_HOME="$pstate" PATH="$pk/bin:$PATH" "${vars[@]}" \
+        timeout 90 script -qec "$(printf '%q ' "$JUST" "$@"); echo \"exit=\$?\"" /dev/null) 2>&1 | tr -d '\r')
+    code=$(printf '%s\n' "$out" | sed -n 's/^exit=//p' | tail -n1)
+    code=${code:-99}
 }
 
 pk_run -- install .
@@ -231,8 +242,74 @@ pk_tty y install .
 check 'question: y runs sudo -v, then the jobs with DOTFILES_YES=1' \
     '[[ $(head -1 "$plog") == "sudo -v" ]] && plogged "x install yes=1" && plogged "z install yes=1" && has "3/3 done"'
 
-pk_tty n pull .
-check 'question: pull asks to download, not install' 'has "Download these 3 packages (not installing them)? [Y/n]" && has "Nothing changed."'
+pk_run -- pull .
+check 'pull .: lists the packages it downloads, asks nothing' \
+    '[[ $code -eq 0 ]] && has "x        needs: px1 px2" && ! has "[Y/n]" && ! has "No terminal"'
+check 'pull .: sudo -v once, then jobs with DOTFILES_YES=1' \
+    '[[ $(head -1 "$plog") == "sudo -v" ]] && plogged "x pull yes=1" && plogged "y pull yes=1"'
+pk_run -- pull x
+check 'named pull asks nothing either' '[[ $code -eq 0 ]] && ! has "[Y/n]" && plogged "x pull yes=1"'
+
+# --- bare install / pull on a terminal: the numbered prompt ------------------
+# No .cache/bin/run in this tree, so the root asks with numbers.
+pk_tty -- $'1\ny' install
+check 'numbered: lists directories with their packages' \
+    'has "Which directories should install run in?" && has "1) x        needs px1 px2" && has "3) z" && has "a) all"'
+check 'numbered: 1 installs only x, after the package question' \
+    '[[ $code -eq 0 ]] && has "Install these 2 packages? [Y/n]" && plogged "x install yes=1" && ! plogged "y install yes=1" && ! grep -q "^z install" "$plog"'
+pk_tty -- $'a\ny' install
+check 'numbered: a installs every directory' \
+    '[[ $code -eq 0 ]] && has "Install these 3 packages? [Y/n]" && plogged "x install yes=1" && plogged "y install yes=1" && plogged "z install yes=1"'
+pk_tty -- $'2 3\ny' install
+check 'numbered: several numbers' '[[ $code -eq 0 ]] && has "Install these 1 packages? [Y/n]" && plogged "y install yes=1" && plogged "z install yes=1" && ! grep -q "^x " "$plog"'
+pk_tty -- '' install
+check 'numbered: empty cancels' '[[ $code -eq 1 ]] && has "Nothing changed." && [[ ! -s $plog ]]'
+pk_tty -- '9' install
+check 'numbered: a number out of range is refused' '[[ $code -eq 1 ]] && has "'"'"'9'"'"' is not one of 1-3 or a" && [[ ! -s $plog ]]'
+pk_tty -- 'x' install
+check 'numbered: a word is refused' '[[ $code -eq 1 ]] && has "'"'"'x'"'"' is not one of 1-3 or a" && [[ ! -s $plog ]]'
+pk_tty -- '3' install
+check 'numbered: no packages needed: no question, no sudo' \
+    '[[ $code -eq 0 ]] && ! has "[Y/n]" && ! plogged "sudo -v" && plogged "z install yes=unset"'
+pk_tty -- '2' pull
+check 'numbered: bare pull chooses too, and asks no package question' \
+    '[[ $code -eq 0 ]] && has "Which directories should pull run in?" && ! has "[Y/n]" && plogged "y pull yes=1" && ! grep -q "^x " "$plog"'
+
+# --- bare install / pull on a terminal: the picker (a fake .cache/bin/run) ---
+# The fake picker logs its arguments and prints $FAKE_PICK (or exits 1 for
+# "cancel"); its run mode runs each job in turn and logs how it was called.
+mkdir -p "$pk/.cache/bin"
+cat >"$pk/.cache/bin/run" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == pick ]]; then
+    shift; printf 'pick %s\n' "\$*" >>$(printf %q "$plog")
+    [[ \$FAKE_PICK != cancel ]] || exit 1
+    printf '%s\n' \$FAKE_PICK
+    exit 0
+fi
+printf 'view %s\n' "\$*" >>$(printf %q "$plog")
+cmd=
+while (( \$# )); do
+    case \$1 in -cmd) cmd=\$2; shift 2 ;; -op|-logs|-j) shift 2 ;; *) break ;; esac
+done
+for n in "\$@"; do bash -c "\$cmd \"\\\$1\"" run "\$n" >/dev/null 2>&1; done
+EOF
+chmod +x "$pk/.cache/bin/run"
+pk_tty FAKE_PICK=x -- '' install
+check 'picker: gets every directory with its packages' 'plogged "pick -op install x=px1 px2 y=py z="'
+check 'picker: its choice counts as the package confirmation' \
+    '[[ $code -eq 0 ]] && ! has "[Y/n]" && [[ $(grep -v "^pick" "$plog" | head -1) == "sudo -v" ]]'
+check 'picker: only the chosen directories run, through the status view' \
+    'grep -q "^view -op install .* x$" "$plog" && plogged "x install yes=1" && ! grep -q "^y install" "$plog"'
+pk_tty FAKE_PICK=cancel -- '' install
+check 'picker: cancel changes nothing' '[[ $code -eq 1 ]] && has "Nothing changed." && [[ $(grep -vc "^pick" "$plog") -eq 0 ]]'
+pk_tty FAKE_PICK=z -- '' install
+check 'picker: no packages chosen: no sudo' '[[ $code -eq 0 ]] && ! plogged "sudo -v" && plogged "z install yes=unset"'
+pk_tty FAKE_PICK=$'x y' -- '' pull
+check 'picker: bare pull uses it too' 'plogged "pick -op pull x=px1 px2 y=py" && plogged "x pull yes=1" && plogged "y pull yes=1"'
+pk_tty FAKE_PICK=x -- 'n' install .
+check 'picker: install . does not pick, and still asks' '! grep -q "^pick" "$plog" && has "Install these 3 packages? [Y/n]" && has "Nothing changed."'
+rm -rf "$pk/.cache"
 
 pk_run -- install z
 check 'no packages needed: no question, no sudo' \
