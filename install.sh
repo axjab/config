@@ -5,7 +5,7 @@
 # Overrides: REPO_URL, TARGET_DIR, JUST_BIN_DIR
 set -euo pipefail
 
-readonly REPO_URL=${REPO_URL:-https://github.com/axjab/dotfiles.git}
+readonly REPO_URL=${REPO_URL:-https://github.com/axjab/config.git}
 readonly TARGET_DIR=${TARGET_DIR:-$PWD}
 readonly JUST_VERSION=1.60.0
 readonly JUST_BIN_DIR=${JUST_BIN_DIR:-$HOME/.local/bin}

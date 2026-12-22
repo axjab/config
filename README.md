@@ -1,75 +1,68 @@
-# Environment configuration
+# config
 
-Personal configuration and host-environment tooling, organized around independently operable components.
+My host configuration, broken into small self-contained directories. Each one
+knows how to install itself, check itself, and remove itself; the root
+`justfile` just points `just` at the right directory.
 
-This repository is named **config** (formerly **dotfiles**). Its scope includes user configuration, package definitions, host setup, scripts, and system-level integration. The naming decision and earlier candidates are recorded in [docs/repo-names.md](docs/repo-names.md).
+The goal is simple: make setting up a machine — another laptop, an Arch box,
+or a headless server — close to brain-dead easy. Clone it, run
+`just install .`, and the pieces apply themselves. Components handle their own
+Debian/Arch differences, so the same checkout travels from host to host.
 
-> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`), and `edit` for one directory. Active configuration directories have their own justfiles; legacy Hostfile and `.dsl/` material remains for host notes and unconverted shelves. Progress is tracked in [docs/roadmap.md](docs/roadmap.md) and recent work in [docs/updates.md](docs/updates.md).
+## Set up a new host
 
-## Design principles
+On a fresh machine, from an empty directory, run the installer. It clones this
+repository into the current directory and installs the native `just` binary
+into `~/.local/bin`:
 
-- **A directory is the unit of operation.** Each component owns its files, dependencies, and lifecycle.
-- **The component directory is its interface.** Enter a component and run its own `just` recipes. A central CLI is optional, never required.
-- **Root coordination stays thin.** The root Justfile forwards named operations or discovers components that implement an operation.
-- **Capabilities are declared by behavior.** A component participates in `sync`, `install`, `pull`, or `doctor` by defining that recipe. No central component registry or maintained list.
-- **Operations remain explicit.** Pulling dependencies is not installing them. Diagnostics do not silently mutate the host.
-- **Keep implementation local.** Components may have different install, uninstall, edit, and sync logic without forcing a common internal framework.
-
-## Intended layout
-
-```text
-config/
-├── justfile
-├── aliases/
-│   └── justfile
-├── env/
-│   └── justfile
-├── bash/
-│   └── justfile
-├── helix/
-│   └── justfile
-├── apt/
-│   └── justfile
-└── bootstrap/
-    └── justfile
+```sh
+curl -fsSL \
+  https://raw.githubusercontent.com/axjab/config/master/install.sh | bash
 ```
 
-This is illustrative. Components are added as needed; the root does not maintain a list of them.
+The installer checks with you first when you are at a terminal. Set
+`TARGET_DIR` or `JUST_BIN_DIR` if you want a different clone location or
+`just` install path. Then apply the configuration:
 
-## Operations
+```sh
+just install .
+```
 
-The intended command vocabulary is documented in [the architecture guide](docs/architecture.md). In brief:
+## Day-to-day use
 
-| Operation | Intent |
-|---|---|
-| `connect` | Check connectivity to the Internet and the project's hosts; diagnose connectivity failures. |
-| `pull` | Fetch dependencies and source material without installing or configuring them. |
-| `install` | Apply a component to the current user's environment. |
-| `uninstall` | Reverse a component's installation. |
-| `doctor` | Diagnose local state and report suggested repairs without silently applying them. |
-| `daemon` | Inspect whether managed services are downloaded, installed, running, and healthy. |
-| `add` / `new` | Create a component and its initial interface. |
-| `edit` | Run a component's custom editing workflow. |
-| `rm` | Restore defaults, remove, or archive a component. |
-| `update` | Update repository and/or system state, with scope made explicit. |
-| `sync` | Reconcile component data and repositories with their remotes. |
-| `kindle` | Enroll and bootstrap a host. |
+From the repository root:
 
-## Using Just
+```sh
+just install <component>   # one component, e.g. `just install helix`
+just install .             # every component that implements install
+just pull .                # fetch prerequisites only
+just doctor <component>    # read-only checks
+just uninstall <component> # reverse an install
+just edit <component>      # edit a component's managed config
+```
 
-What works today:
+A bare `just install` or `just pull` opens the directory picker. `install .`
+asks once before installing missing packages; set `DOTFILES_YES=1` to agree in
+advance and `JOBS=N` to change the default concurrency of 5.
 
-- From a directory: `just install`, `just doctor`, and so on: `cd helix && just install`.
-- From the root: `just install helix` forwards to `helix/justfile`.
-- From the root: `just install .` runs `install` in every directory that has it, five at a time (`JOBS=N` to change), asking once for all the packages they need (`DOTFILES_YES=1` agrees in advance).
-- From the root: a bare `just pull` or `just install` lets you choose the directories.
-- From the root: `just edit aliases` or `just edit env` opens that component's file in your editor and checks shell syntax after you save. `edit` takes one directory; it has no `.` aggregate.
-- `just build` (needs Go 1.24+) builds an optional live status view and picker; without it the output is plain text. `just shell` opens a throwaway Debian 13 container for trying things out.
+Each component can also be run directly:
 
-`sync` and the other operations in the table above are not built yet.
+```sh
+cd helix && just install
+```
 
-Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. The architecture guide also records why the central CLI, executable-per-operation interface, and Just module/import approach were rejected, so future changes do not accidentally reintroduce them. See [docs/architecture.md](docs/architecture.md) for discovery, concurrency, Git lifecycle, safety rules, and unresolved decisions.
+`just build` (Go 1.24+) builds the optional status view and picker; `just shell`
+opens a throwaway Debian 13 container.
 
-## Agent guidance
+## What's in here
 
-Repository-specific instructions for coding agents are in [AGENTS.md](AGENTS.md).
+- `<component>/` — files and `justfile` for one concern; a directory becomes a
+  component by having a `justfile`.
+- `justfile` — points `just` at one component, or discovers the components that
+  implement an operation.
+- `docs/` — [architecture](docs/architecture.md),
+  [roadmap](docs/roadmap.md), [updates](docs/updates.md), and working rules.
+- `tests/` — offline tests; `tools/` — optional status view and container.
+- Legacy `Hostfile` and `.dsl/` remain for unconverted shelves.
+
+Agent routing and repository rules live in [AGENTS.md](AGENTS.md).
