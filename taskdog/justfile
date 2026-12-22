@@ -1,30 +1,79 @@
-# taskdog task manager configuration component.
+# taskdog task manager component.
 #
-# Config only: taskdog is not in Debian 13 apt, so this directory only
-# manages the ~/.config/taskdog/cli.toml link and doctor warns if taskdog
-# is not on PATH.
-#   install   link cli.toml into ~/.config/taskdog
-#   uninstall remove the link
-#   doctor    check taskdog and the link (read-only)
+# Installs `taskdog-ui` and `taskdog-mcp` via `pipx` (installing the system
+# `pipx` package on Debian or `python-pipx` on Arch if `pipx` is not on PATH),
+# and links `cli.toml` into ~/.config/taskdog/cli.toml.
+#   pull      download the system pipx package without installing it (network)
+#   install   install pipx if missing, install taskdog-ui & taskdog-mcp via
+#             pipx, link cli.toml
+#   uninstall remove the config link and uninstall taskdog-ui & taskdog-mcp
+#             from pipx (leaves pipx itself installed)
+#   doctor    check pipx, taskdog, taskdog-mcp, and the config link (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "taskdog" / "cli.toml"
 src := justfile_directory() / "cli.toml"
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
 
 # List recipes
 help:
     @just --justfile {{ quote(justfile()) }} --list
 
-# Link config
+# Download the system pipx package if needed
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pipx >/dev/null; then
+        echo "ok: pipx is already installed; 'just install' runs pipx install for taskdog-ui and taskdog-mcp"
+        exit 0
+    fi
+    if command -v apt-get >/dev/null; then
+        echo "Downloading without installing: pipx"
+        flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only pipx
+    elif command -v pacman >/dev/null; then
+        echo "Downloading without installing: python-pipx"
+        flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} python-pipx
+    else
+        echo "no supported package manager (apt-get or pacman)" >&2
+        exit 1
+    fi
+    echo "note: 'just install' installs taskdog-ui and taskdog-mcp via pipx (network required)"
+
+# Install pipx (if missing), taskdog-ui, taskdog-mcp, and link cli.toml
 install:
     #!/usr/bin/env bash
     set -euo pipefail
     config={{ quote(config) }} src={{ quote(src) }}
+    # Check before changing anything: refuse early if the target is taken.
     if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
         echo "refusing to replace existing $config (move it aside first)" >&2
         exit 1
     fi
+    if ! command -v pipx >/dev/null; then
+        if command -v apt-get >/dev/null; then
+            echo "Installing: pipx"
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} pipx
+        elif command -v pacman >/dev/null; then
+            echo "Installing: python-pipx"
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} python-pipx
+        else
+            echo "no supported package manager (apt-get or pacman)" >&2
+            exit 1
+        fi
+        hash -r
+    fi
+    installed=$(pipx list --short 2>/dev/null | awk '{print $1}' || true)
+    for pkg in taskdog-ui taskdog-mcp; do
+        if grep -qx -- "$pkg" <<<"$installed"; then
+            echo "ok: $pkg is already installed via pipx"
+        else
+            echo "Installing via pipx: $pkg"
+            pipx install "$pkg"
+        fi
+    done
     if [[ -L $config ]]; then
         echo "ok: $config already links to $src"
     else
@@ -33,7 +82,7 @@ install:
         echo "linked: $config -> $src"
     fi
 
-# Remove the config link
+# Remove the config link and uninstall taskdog-ui & taskdog-mcp from pipx
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -44,6 +93,32 @@ uninstall:
     elif [[ -e $config || -L $config ]]; then
         echo "left alone: $config is not a link to $src"
     fi
+    if command -v pipx >/dev/null; then
+        installed=$(pipx list --short 2>/dev/null | awk '{print $1}' || true)
+        for pkg in taskdog-ui taskdog-mcp; do
+            if grep -qx -- "$pkg" <<<"$installed"; then
+                echo "Uninstalling via pipx: $pkg"
+                pipx uninstall "$pkg"
+            else
+                echo "ok: $pkg is not installed via pipx"
+            fi
+        done
+    else
+        echo "ok: pipx is not installed"
+    fi
+
+# List system packages install would add (read-only)
+packages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v pipx >/dev/null; then
+        exit 0
+    fi
+    if command -v apt-get >/dev/null; then
+        echo pipx
+    elif command -v pacman >/dev/null; then
+        echo python-pipx
+    fi
 
 # Diagnose (read-only)
 doctor:
@@ -51,14 +126,20 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    warn() { echo "warn: $*"; }
     fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
     config={{ quote(config) }} src={{ quote(src) }}
-    if cmd=$(command -v taskdog); then
-        ok "taskdog at $cmd"
+    if cmd=$(command -v pipx); then
+        ok "pipx at $cmd"
     else
-        warn "taskdog is not on PATH (not packaged in Debian 13 apt)"
+        fail "pipx is not installed; run 'just install'"
     fi
+    for bin in taskdog taskdog-mcp; do
+        if cmd=$(command -v "$bin"); then
+            ok "$bin at $cmd"
+        else
+            fail "$bin is not on PATH; run 'just install'"
+        fi
+    done
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         ok "$config links to $src"
     elif [[ -e $config || -L $config ]]; then

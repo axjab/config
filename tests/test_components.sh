@@ -27,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | taskdog | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -40,6 +40,30 @@ for tool in yazi starship gopass ghostty chroncal dtop; do
     printf '#!/bin/sh\necho "%s 99.0 (fake)"\n' "$tool" >"$fakes/bins/$tool"
     chmod +x "$fakes/bins/$tool"
 done
+cat >"$fakes/bins/pipx" <<'EOF'
+#!/bin/sh
+echo "pipx $*" >>"$CALLS"
+db="$HOME/.pipx-installed"
+case $1 in
+list) [ -f "$db" ] && cat "$db" ;;
+install)
+    echo "$2 99.0" >>"$db"
+    case $2 in
+    taskdog-ui) printf '#!/bin/sh\necho taskdog\n' >"$HOME/bin/taskdog"; chmod +x "$HOME/bin/taskdog" ;;
+    taskdog-mcp) printf '#!/bin/sh\necho taskdog-mcp\n' >"$HOME/bin/taskdog-mcp"; chmod +x "$HOME/bin/taskdog-mcp" ;;
+    esac ;;
+uninstall)
+    sed "/^$2 /d" "$db" >"$db.new" 2>/dev/null || :
+    mv "$db.new" "$db"
+    case $2 in
+    taskdog-ui) rm -f "$HOME/bin/taskdog" ;;
+    taskdog-mcp) rm -f "$HOME/bin/taskdog-mcp" ;;
+    esac ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$fakes/bins/pipx"
+ln -sf "$fakes/bins/pipx" "$fakes/bins/python-pipx"
 cat >"$fakes/common/sudo" <<'EOF'
 #!/bin/sh
 echo "sudo $*" >>"$CALLS"
@@ -94,6 +118,7 @@ case $1 in
         case $p in -*) continue ;; esac
         echo "$p" >>"$FAKE_DB"
         [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p"
+        [ "$p" = python-pipx ] && cp "$FAKE_BINS/pipx" "$HOME/bin/pipx"
     done ;;
 *) exit 1 ;;
 esac
@@ -401,20 +426,36 @@ rj bash -- uninstall
 check 'bash uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
 
-# --- taskdog (config-only) ---------------------------------------------------
+# --- taskdog (pipx) ----------------------------------------------------------
 fresh debian
+rj taskdog -- packages
+check 'taskdog packages: pipx when missing on debian' '[[ $code -eq 0 && $out == pipx ]] && no_pkg_calls'
+rj taskdog DOTFILES_YES=1 -- pull
+check 'taskdog pull: downloads pipx without installing' \
+    '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only pipx" && [[ ! -e $home/bin/pipx ]]'
+fresh debian
+rj taskdog DOTFILES_YES=1 -- install
+check 'taskdog install: installs pipx, taskdog-ui, taskdog-mcp and links cli.toml' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/taskdog/cli.toml") == "$REPO/taskdog/cli.toml" && -x $home/bin/taskdog && -x $home/bin/taskdog-mcp ]] && logged "sudo apt-get install -y pipx" && logged "pipx install taskdog-ui" && logged "pipx install taskdog-mcp"'
 rj taskdog -- install
-check 'taskdog install: links cli.toml without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.config/taskdog/cli.toml") == "$REPO/taskdog/cli.toml" && ! -e $home/.config/taskdog/justfile ]] && no_pkg_calls'
+check 'taskdog install again: skips already-installed pipx packages' \
+    '[[ $code -eq 0 && $(grep -c "^pipx install" "$home/calls.log") -eq 2 ]]'
 rj taskdog -- doctor
-check 'taskdog doctor: warns when taskdog absent, exits 0' \
-    '[[ $code -eq 0 ]] && has "warn: taskdog is not on PATH" && has "no problems found"'
+check 'taskdog doctor after install: no problems' \
+    '[[ $code -eq 0 ]] && has "ok:   pipx" && has "ok:   taskdog " && has "ok:   taskdog-mcp " && has "no problems found"'
 rj taskdog -- uninstall
-check 'taskdog uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/taskdog/cli.toml ]]'
+check 'taskdog uninstall: removes link and pipx packages' \
+    '[[ $code -eq 0 && ! -L $home/.config/taskdog/cli.toml && ! -e $home/bin/taskdog && ! -e $home/bin/taskdog-mcp ]] && logged "pipx uninstall taskdog-ui" && logged "pipx uninstall taskdog-mcp"'
 fresh debian
 mkdir -p "$home/.config/taskdog" && echo mine >"$home/.config/taskdog/cli.toml"
 rj taskdog -- install
-check 'taskdog install: refuses foreign cli.toml' \
-    '[[ $code -ne 0 && $(cat "$home/.config/taskdog/cli.toml") == mine ]]'
+check 'taskdog install: refuses foreign cli.toml before pkg calls' \
+    '[[ $code -ne 0 && $(cat "$home/.config/taskdog/cli.toml") == mine ]] && no_pkg_calls'
+fresh arch
+rj taskdog -- packages
+check 'taskdog packages: python-pipx when missing on arch' '[[ $code -eq 0 && $out == python-pipx ]] && no_pkg_calls'
+rj taskdog DOTFILES_YES=1 -- install
+check 'taskdog arch install: pacman --noconfirm python-pipx' \
+    '[[ $code -eq 0 && -x $home/bin/taskdog && -x $home/bin/taskdog-mcp ]] && logged "sudo pacman -S --needed --noconfirm python-pipx"'
 
 exit $status
