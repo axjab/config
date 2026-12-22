@@ -28,6 +28,7 @@ Personal configuration and host-environment tooling: independently operable comp
 | change workflow, testing policy, or AGENTS | [workflow](docs/workflow.md) | update workflow; keep this file a router |
 | reorder or fix Justfile/root help behavior | root `justfile`, [tests/test_root.sh](tests/test_root.sh), [architecture](docs/architecture.md#what-the-root-justfile-does-today) | behavior, test, and updates entry |
 | make or record an architecture decision | [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) | record decision and status |
+| ask for strategy evaluation or an honest comparison | relevant contracts and repo state | answer in chat; if accepted, record the policy in [workflow](docs/workflow.md) or architecture |
 | ask for status or "keep me updated" | [updates](docs/updates.md) | newest-first entry with commits and open questions |
 | ask for a manual test suite or validation | [manual testing](docs/manual-testing.md), [workflow](docs/workflow.md) | concrete commands and observable outcomes |
 | rename or discuss repository naming | [repo names](docs/repo-names.md) | update only if the decision changes |
