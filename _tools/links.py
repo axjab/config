@@ -17,6 +17,7 @@ CODE_PATH = re.compile(r"`([^`\n]+)`")
 ROUTING_FILES = [
     REPO / "AGENTS.md",
     REPO / "CONTEXT.md",
+    REPO / "docs" / "CONTEXT.md",
     REPO / "docs" / "workflow.md",
     REPO / "docs" / "component-requests.md",
     REPO / "docs" / "manual-testing.md",

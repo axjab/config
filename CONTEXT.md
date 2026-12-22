@@ -8,7 +8,7 @@ One job: manage personal host configuration as independently operable component 
 |---|---|
 | `<component>/` | one component's files and its `justfile` interface |
 | root `justfile` | coordinator: forward one component or discover an aggregate |
-| [docs/](docs/) | factory: architecture, roadmap, updates, workflow, manual checks, history |
+| [docs/](docs/CONTEXT.md) | factory: architecture, roadmap, updates, workflow, manual checks, history |
 | [`_templates/`](_templates/) | blank starters; a new config component copies `_templates/config-component/` |
 | [tests/](tests/) | automated checks for the root and components |
 | [tools/](tools/) | optional Go status view and throwaway container |
