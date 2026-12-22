@@ -139,5 +139,3 @@ Link qmk        				to ~/.config/qmk
 Link ssh/config         to ~/.ssh/config
 Link taskdog/cli.toml		to ~/.config/taskdog/cli.toml
 Link timewarrior			  to ~/.config/timewarrior
-Link xdg/dirs 					to ~/.config/user-dirs.dirs   # /etc is preferable
-Link xdg/portals.conf   to ~/.config/xdg-desktop-portal/niri-portals.conf  # FOR SCREENSHARING
