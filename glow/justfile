@@ -1,0 +1,72 @@
+# glow markdown renderer configuration component.
+#
+# Config only: links .yml into ~/.config/glow/glow.yml.
+#   install   link .yml into ~/.config/glow/glow.yml
+#   uninstall remove the link
+#   doctor    check glow and the link (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "glow" / "glow.yml"
+src := justfile_directory() / ".yml"
+self := "just --justfile " + quote(justfile())
+
+# List recipes
+help:
+    @{{ self }} --list
+
+# Link glow config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the glow config link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v glow); then
+        ok "glow at $cmd"
+    else
+        warn "glow is not on PATH"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

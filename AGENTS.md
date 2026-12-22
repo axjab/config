@@ -66,7 +66,7 @@ A component need not implement every operation. Aggregate execution should skip 
 Work proceeds in two modes, separated by a milestone checkpoint.
 
 - **Coding mode:** Implement a milestone: one coherent vertical slice with explicit acceptance criteria and a bounded blast radius, not a feature count. Draft tests as actual test files or concrete deterministic cases, including edge and failure cases, but do not run the test suite repeatedly. Very fast static checks (syntax or typecheck, roughly under a second) may run after edits to catch errors early; they are not test runs.
-- **Testing mode:** Pause feature work at the checkpoint. Finalize the drafted tests and run the narrowest relevant tests once. Fix failures, rerunning only the failing test after each fix, then rerun the milestone batch once at the end. Run the full suite only when shared or core contracts changed. Do not begin the next milestone until testing mode passes or remaining failures are reported explicitly.
+- **Testing mode:** Pause feature work at the checkpoint. Finalize the drafted tests and run the narrowest relevant tests once. Fix failures, rerunning only the failing test after each fix, then rerun the milestone batch once at the end. Run the full suite only when shared or core contracts changed. Do not begin the next milestone until testing mode passes or remaining failures are reported explicitly. Prepare a manual test suite for the user with concrete commands and observable expected outcomes, validated through observation.
 
 Choose milestones large enough to avoid repeated runs but small enough that failures stay attributable. Keep drafted tests executable and deterministic so testing mode does not reconstruct intent.
 

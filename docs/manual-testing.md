@@ -1,0 +1,80 @@
+# Manual test suite
+
+Use a disposable HOME so these checks never touch your real configuration.
+Run from the repository root:
+
+```sh
+repo=$PWD
+tmp=$(mktemp -d)
+export HOME=$tmp/home
+export XDG_CONFIG_HOME=$HOME/.config
+export XDG_STATE_HOME=$HOME/.local/state
+mkdir -p "$HOME"
+```
+
+## gh
+
+```sh
+just --justfile gh/justfile install
+readlink "$XDG_CONFIG_HOME/gh/config.yml"
+just --justfile gh/justfile doctor
+just --justfile gh/justfile uninstall
+```
+
+Observe: `install` prints `linked: ...`; `readlink` points into this repo's
+`gh/config.yml`; `doctor` prints the link check and `no problems found`
+(it warns if `gh` is not on PATH); `uninstall` prints `removed: ...` and the
+link disappears.
+
+## glow
+
+```sh
+just --justfile glow/justfile install
+readlink "$XDG_CONFIG_HOME/glow/glow.yml"
+just --justfile glow/justfile doctor
+just --justfile glow/justfile uninstall
+```
+
+Observe: the symlink points to `glow/.yml`; `doctor` reports the link and
+`no problems found` (warning if `glow` is not on PATH); uninstall removes it.
+
+## jrnl
+
+```sh
+just --justfile jrnl/justfile install
+readlink "$XDG_CONFIG_HOME/jrnl/jrnl.yaml"
+just --justfile jrnl/justfile doctor
+just --justfile jrnl/justfile uninstall
+```
+
+Observe: the symlink points to `jrnl/jrnl.yaml`; `doctor` reports the link
+and `no problems found` (warning if `jrnl` is not on PATH); uninstall removes it.
+
+## claude
+
+```sh
+just --justfile claude/justfile install
+readlink "$HOME/.claude/statusline.sh"
+just --justfile claude/justfile doctor
+VISUAL=true just --justfile claude/justfile edit
+just --justfile claude/justfile uninstall
+```
+
+Observe: the symlink points to `claude/statusline.sh`; `doctor` reports jq,
+shell syntax, the link, and `no problems found` (warning if `claude` is not
+on PATH); `edit` with `VISUAL=true` opens nothing and prints
+`ok: .../statusline.sh has valid shell syntax`; uninstall removes the link.
+
+## Refusal check
+
+Install a foreign file, for example:
+
+```sh
+mkdir -p "$XDG_CONFIG_HOME/gh"
+printf 'mine\n' >"$XDG_CONFIG_HOME/gh/config.yml"
+just --justfile gh/justfile install
+cat "$XDG_CONFIG_HOME/gh/config.yml"
+```
+
+Observe: `install` exits non-zero with `refusing to replace existing ...`,
+and the file still contains `mine`.

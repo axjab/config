@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, xdg,
-# dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
+# Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
+# jrnl, claude, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -27,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -303,6 +303,82 @@ check 'dtop doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: dtop is not on PATH" && has "no problems found"'
 rj dtop -- uninstall
 check 'dtop uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/dtop/config.yml ]]'
+
+# --- gh (config-only) --------------------------------------------------------
+fresh debian
+rj gh -- install
+check 'gh install: links config.yml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/gh/config.yml") == "$REPO/gh/config.yml" ]] && no_pkg_calls'
+rj gh -- doctor
+check 'gh doctor: warns when binary absent, link ok, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: gh is not on PATH" && has "no problems found"'
+rj gh GH_CONFIG_DIR=/elsewhere -- doctor
+check 'gh doctor: GH_CONFIG_DIR elsewhere fails' \
+    '[[ $code -ne 0 ]] && has "GH_CONFIG_DIR=/elsewhere"'
+rj gh -- uninstall
+check 'gh uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/gh/config.yml ]]'
+fresh debian
+mkdir -p "$home/.config/gh" && echo mine >"$home/.config/gh/config.yml"
+rj gh -- install
+check 'gh install: refuses foreign config.yml' \
+    '[[ $code -ne 0 && $(cat "$home/.config/gh/config.yml") == mine ]]'
+
+# --- glow (config-only) ------------------------------------------------------
+fresh debian
+rj glow -- install
+check 'glow install: links .yml to glow.yml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/glow/glow.yml") == "$REPO/glow/.yml" ]] && no_pkg_calls'
+rj glow -- doctor
+check 'glow doctor: warns when binary absent, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: glow is not on PATH" && has "no problems found"'
+rj glow -- uninstall
+check 'glow uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/glow/glow.yml ]]'
+fresh debian
+mkdir -p "$home/.config/glow" && echo mine >"$home/.config/glow/glow.yml"
+rj glow -- install
+check 'glow install: refuses foreign glow.yml' \
+    '[[ $code -ne 0 && $(cat "$home/.config/glow/glow.yml") == mine ]]'
+
+# --- jrnl (config-only) ------------------------------------------------------
+fresh debian
+rj jrnl -- install
+check 'jrnl install: links jrnl.yaml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/jrnl/jrnl.yaml") == "$REPO/jrnl/jrnl.yaml" ]] && no_pkg_calls'
+rj jrnl -- doctor
+check 'jrnl doctor: warns when binary absent, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: jrnl is not on PATH" && has "no problems found"'
+rj jrnl -- uninstall
+check 'jrnl uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/jrnl/jrnl.yaml ]]'
+fresh debian
+mkdir -p "$home/.config/jrnl" && echo mine >"$home/.config/jrnl/jrnl.yaml"
+rj jrnl -- install
+check 'jrnl install: refuses foreign jrnl.yaml' \
+    '[[ $code -ne 0 && $(cat "$home/.config/jrnl/jrnl.yaml") == mine ]]'
+
+# --- claude (config-only) ----------------------------------------------------
+fresh debian
+rj claude -- install
+check 'claude install: links statusline.sh without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.claude/statusline.sh") == "$REPO/claude/statusline.sh" ]] && no_pkg_calls'
+rj claude -- doctor
+check 'claude doctor: warns when binary absent, syntax and link ok' \
+    '[[ $code -eq 0 ]] && has "warn: claude is not on PATH" && has "syntax ok in" && has "no problems found"'
+rj claude -- uninstall
+check 'claude uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.claude/statusline.sh ]]'
+fresh debian
+mkdir -p "$home/.claude" && echo mine >"$home/.claude/statusline.sh"
+rj claude -- install
+check 'claude install: refuses foreign statusline.sh' \
+    '[[ $code -ne 0 && $(cat "$home/.claude/statusline.sh") == mine ]]'
+cp -R "$REPO/claude" "$tmp/claude-ok"
+cp -R "$REPO/claude" "$tmp/claude-bad"
+fresh debian
+rj_path "$tmp/claude-ok/justfile" VISUAL="$ed_append" EDITOR="$ed_append" -- edit
+check 'claude edit: editor runs and syntax check passes' \
+    '[[ $code -eq 0 && $(grep -cx "# edited" "$tmp/claude-ok/statusline.sh") -eq 1 ]] && has "valid shell syntax"'
+rj_path "$tmp/claude-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
+check 'claude edit: syntax error fails and keeps the edit' \
+    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/claude-bad/statusline.sh") -eq 1 ]] && has "syntax error"'
 
 # --- xdg (config-only) -------------------------------------------------------
 fresh debian
