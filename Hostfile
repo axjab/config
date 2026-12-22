@@ -126,6 +126,5 @@ Host service nats			at firelink
 Host service pocketbase		at majula
 Host service uptime-kuma	at majula
 Process env.tmpl to ~/.env
-Link qmk        				to ~/.config/qmk
 Link taskdog/cli.toml		to ~/.config/taskdog/cli.toml
 Link timewarrior			  to ~/.config/timewarrior

@@ -18,7 +18,6 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 1. `next` Convert the remaining Hostfile `Link` lines, one directory per commit, removing each line from [../Hostfile](../Hostfile) as its directory takes over.
    - `timewarrior` (skipped for now).
    - `taskdog` (`taskdog/cli.toml` is gitignored and missing; `cli-home.toml` and `cli-thales.toml` are tracked).
-   - `qmk` (broken submodule / empty directory).
 2. `planned` `edit`: `just edit <dir>`, starting with aliases and env, with validation after editing (for example a shell syntax check).
 
 ## Planned, each needing a design discussion first
@@ -39,6 +38,5 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `planned` [../env.tmpl](../env.tmpl) sets `HELIX_RUNTIME=/data/helix`, which contradicts the helix directory's `~/.config/helix/runtime`.
 - `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
 - `planned` Leftover files: `bash/rc.old`, `claude/statusline.sh.bak`, `starship/old.toml`, the binaries in `zzz/`.
-- `planned` Broken submodules: `qmk` is not checked out; `keyboards` is listed in [../.gitmodules](../.gitmodules) but missing.
 - `planned` Helix `gotmpl` grammar: its source repository is gone. Skip it with `use-grammars`, or point it at a working fork (untested).
 - `planned` `tools/run` builds only with Go 1.24 or newer; a fresh host without Go gets the plain output.
