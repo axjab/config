@@ -11,7 +11,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` One package question per run from each directory's `packages` recipe, `DOTFILES_YES`, the shared package lock, per-directory logs in `~/.local/state/dotfiles/logs` (`370f7d5`, `e581398`, `809f001`).
 - `done` `tools/run`: Bubble Tea status view and directory picker in the Charm palette, with an animated progress bar; bare `pull` and `install` open the picker; `pull` never asks the package question (`9513f88`, `8371637`, `9771538`, `953d4f0`, `2535e72`).
 - `done` Docs brought up to date: [../README.md](../README.md) states what is built; [architecture.md](architecture.md) records the `packages` recipe, `DOTFILES_YES`, the package lock, the log and state paths, `tools/run` and the picker (commit "Docs: record what the root justfile does today").
-- `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only).
+- `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only), `nb` (config only).
 
 ## Next
 
