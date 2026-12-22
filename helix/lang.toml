@@ -1,6 +1,6 @@
-[[language]]
-name = "caddyfile"
-file-types = [ "caddy", "Caddyfile" ]
+# [[language]]
+# name = "caddyfile"  # error
+# file-types = [ "caddy", "Caddyfile" ]
 
 [[language]]
 name = "env"
