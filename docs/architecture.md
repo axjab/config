@@ -17,7 +17,7 @@ A component is a directory containing the files and behavior needed to manage on
 For example:
 
 ```text
-environment/
+config/
 ├── justfile
 ├── aliases/
 │   └── justfile
@@ -301,7 +301,7 @@ A user must be able to clone the repository, enter a component directory, and op
 After rejecting the dispatcher, an intermediate design used conventional executable files inside each directory:
 
 ```text
-environment/
+config/
 ├── pull
 ├── install
 ├── uninstall

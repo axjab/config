@@ -2,7 +2,7 @@
 
 Personal configuration and host-environment tooling, organized around independently operable components.
 
-This repository is currently named **dotfiles**, but its scope has grown beyond traditional dotfiles: it contains user configuration, package definitions, host setup, scripts, and system-level integration. Alternative repository names and descriptions are collected in [docs/repo-names.md](docs/repo-names.md).
+This repository is named **config** (formerly **dotfiles**). Its scope includes user configuration, package definitions, host setup, scripts, and system-level integration. The naming decision and earlier candidates are recorded in [docs/repo-names.md](docs/repo-names.md).
 
 > **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`). Two directories use it so far, `helix` and `tldr`. Everything else is still deployed by the legacy Hostfile and `.dsl/` tooling and moves over one directory at a time. Progress is tracked in [docs/roadmap.md](docs/roadmap.md).
 
@@ -18,7 +18,7 @@ This repository is currently named **dotfiles**, but its scope has grown beyond 
 ## Intended layout
 
 ```text
-environment/
+config/
 ├── justfile
 ├── aliases/
 │   └── justfile

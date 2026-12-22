@@ -15,17 +15,16 @@ The repository has grown beyond traditional dotfiles. It contains user configura
 | **setup** | Reusable configuration and setup components for personal Linux systems. |
 | **config** | Personal configuration, deployment recipes, and host integration tools. |
 
-## Recommendation
+## Decision
 
-**`environment`** is the strongest general-purpose name.
+**`config`** was chosen as the repository name. It immediately communicates the repository's purpose on GitHub, stays short to type (`~/src/config`), and matches existing conventions (`~/.config`, `git config`).
 
-It is short, broad enough to cover configuration, dependencies, and host integration, and does not overstate the repository as a full provisioning system. Its main drawback is that it is generic and may be less distinctive in search results.
+GitHub description:
 
-If a more descriptive name is preferred, use **`host-environment`**. It makes the cross-host purpose explicit while still covering more than dotfiles.
+- `config`: “Personal configuration, deployment recipes, and host integration tools.”
 
-Possible GitHub descriptions:
+The local checkout has been renamed to `config`. Existing runtime identifiers (`DOTFILES_YES`, `dotfiles-packages.lock`, `~/.local/state/dotfiles/`) and the `tools/run` badge/module still use `dotfiles` until renamed separately; the Git remote still needs to be updated once renamed on GitHub.
 
-- `environment`: “Personal environment configuration and tools for deploying, maintaining, and synchronizing a user's setup across hosts.”
-- `host-environment`: “Modular user configuration and host-environment tooling, independently managed through Justfiles.”
+### Earlier recommendation
 
-These are naming proposals only. The repository has not been renamed.
+Earlier notes favored **`environment`** (or **`host-environment`** for cross-host specificity) as a broader label covering configuration, dependencies, and host integration. Those candidates are kept in the table above for reference.
