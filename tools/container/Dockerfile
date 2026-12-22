@@ -15,6 +15,19 @@ RUN apt-get update \
     && useradd --create-home --shell /bin/bash --groups sudo tester \
     && echo 'tester:test' | chpasswd
 
+# Pre-built grammars: fetching and compiling every Helix grammar takes many
+# minutes, so it is done once here (and cached) instead of on every
+# `just install helix`. hx is installed only for this step and removed
+# again, so install still installs it through apt; finding the sources
+# already fetched and every grammar newer than its sources, install's
+# `hx --grammar build` has nothing to do. A few grammar repositories are not
+# public: their fetch fails without prompting, as in the helix component.
+RUN DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends hx \
+    && runuser -u tester -- env HOME=/home/tester GIT_TERMINAL_PROMPT=0 sh -c \
+        'hx --grammar fetch </dev/null; hx --grammar build </dev/null; true' \
+    && ls /home/tester/.config/helix/runtime/grammars/*.so >/dev/null \
+    && apt-get purge -y --autoremove hx
+
 USER tester
 WORKDIR /src
 CMD ["bash"]

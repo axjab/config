@@ -65,6 +65,10 @@ done
 check 'the image creates user tester with sudo' 'grep -q "useradd .*--groups sudo tester" "$DOCKERFILE"'
 check "tester's password is test" 'grep -qF "tester:test'"'"' | chpasswd" "$DOCKERFILE"'
 check 'no NOPASSWD sudo' '! grep -q NOPASSWD "$DOCKERFILE"'
+check 'the image pre-builds grammars into tester'"'"'s runtime directory' \
+    'grep -q "hx --grammar fetch" "$DOCKERFILE" && grep -q "hx --grammar build" "$DOCKERFILE" && grep -q "/home/tester/.config/helix/runtime/grammars" "$DOCKERFILE"'
+check 'grammar fetch cannot prompt for a login' 'grep -q "GIT_TERMINAL_PROMPT=0" "$DOCKERFILE"'
+check 'hx is removed again, so install still installs it' 'grep -q "apt-get purge -y --autoremove hx" "$DOCKERFILE"'
 check 'the shell runs as tester in /src' 'grep -q "^USER tester$" "$DOCKERFILE" && grep -q "^WORKDIR /src$" "$DOCKERFILE"'
 
 exit $status
