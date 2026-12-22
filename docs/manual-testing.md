@@ -110,6 +110,21 @@ Observe: `starship` prints `ok: ... has valid TOML syntax`; `gh` prints
 `python3` has no `yaml` module; `bat` notes that no format validation is
 configured; `bash` lists its source files and opens no editor.
 
+## apt
+
+```sh
+just --justfile apt/justfile doctor
+just --justfile apt/justfile packages
+just pull apt
+just install apt
+```
+
+Observe on a configured Debian 13 host: `doctor` lists each source's signing
+key and `no problems found`; `packages` prints nothing; `pull` and `install`
+print `ok: repositories are already configured`. On a new Debian 13 host,
+`pull` prints the installer's SHA-256 and `install` asks for sudo, adds the
+repositories and runs `apt-get update`.
+
 ## Refusal check
 
 Install a foreign file, for example:

@@ -3,6 +3,20 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — apt component
+
+- Added [../apt/justfile](../apt/justfile): `pull` downloads the installer
+  from `https://apt.alj.cx/install`, `install` runs it. The repository list
+  stays in `pkgcli`; nothing is duplicated here.
+- `install` skips a configured host, because the installer refuses files that
+  differ from its own (here `gopass.sources`, now owned by a package).
+- `uninstall` is not implemented and changes nothing.
+- On a new host, run `just install apt` before `just install .`: directories
+  install in parallel, so others may look for packages too early.
+- The real download was not tested: `apt.alj.cx` timed out from this host.
+- Fixed the malformed `edit a` assertion in `tests/test_root.sh`, which could
+  never pass.
+
 ## 2026-12-22 — legacy directory cleanup
 
 - Removed the unused `charm`, `prompt` and `scripts` directories. `timewarrior`

@@ -1,0 +1,130 @@
+# APT repositories, configured by the installer published at apt.alj.cx.
+#
+# The repository list and signing keys are maintained in the separate pkgcli
+# repository, which generates the installer. Nothing is duplicated here.
+# Debian 13 amd64 only; elsewhere pull and install do nothing.
+#   pull      download and syntax-check the installer (network)
+#   install   run the pulled installer, which adds third-party repositories
+#             and keys through sudo, then runs apt-get update (network)
+#   uninstall not implemented: explains what to check first
+#   packages  list the repositories step, so the root asks before running it
+#   edit      say where the repository list is maintained
+#   doctor    check the apt.alj.cx source and every signing key (read-only)
+#
+# The installer is not pinned: pull trusts HTTPS and prints its SHA-256.
+# It refuses files that differ from its own, so install skips a configured host.
+# In an aggregate install, directories run in parallel: on a new host run
+# `just install apt` first, so the others can find their packages.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+url := "https://apt.alj.cx/install"
+installer := env("XDG_CACHE_HOME", env("HOME") / ".cache") / "dotfiles" / "apt" / "install.sh"
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+# Overridden only by the tests.
+etc := env("DOTFILES_ETC", "/etc")
+
+# Shell helpers shared by the recipes.
+lib := '''
+supported() {
+    [[ -r $etc/os-release ]] && command -v dpkg >/dev/null || return 1
+    [[ $(. "$etc/os-release"; echo "${ID:-}:${VERSION_ID:-}") == debian:13 && $(dpkg --print-architecture) == amd64 ]]
+}
+# Print the Signed-By file paths of a .sources file.
+keys_of() { sed -n 's/^Signed-By:[[:space:]]*\(\/.*\)$/\1/p' "$1"; }
+# Installed key paths are absolute; map /etc to the directory under test.
+key_ok() { local key=$1; [[ $key != /etc/* ]] || key=$etc/${key#/etc/}; [[ -s $key ]]; }
+configured() {
+    local f=$etc/apt/sources.list.d/pkg.sources key
+    [[ -f $f ]] && grep -qE '^URIs:[[:space:]]*https://apt\.alj\.cx/?[[:space:]]*$' "$f" || return 1
+    key=$(keys_of "$f")
+    [[ -n $key ]] && key_ok "$key"
+}
+'''
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Download the repository installer
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    etc={{ quote(etc) }} installer={{ quote(installer) }}
+    {{ lib }}
+    if ! supported; then echo "skipped: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
+    if configured; then echo "ok: repositories are already configured"; exit 0; fi
+    mkdir -p -- "$(dirname -- "$installer")"
+    new=$(mktemp -- "$installer.XXXXXX")
+    trap 'rm -f -- "$new"' EXIT
+    curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 30 \
+        --output "$new" {{ quote(url) }}
+    # An error page must never be kept as something to run.
+    if [[ $(head -c 9 -- "$new") != '#!/bin/sh' ]] || ! sh -n "$new" 2>/dev/null; then
+        echo "{{ url }} did not return a shell script" >&2
+        exit 1
+    fi
+    mv -- "$new" "$installer"
+    echo "pulled: $installer (sha256 $(sha256sum <"$installer" | cut -d' ' -f1))"
+
+# Configure the repositories with the pulled installer
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    etc={{ quote(etc) }} installer={{ quote(installer) }}
+    {{ lib }}
+    if ! supported; then echo "skipped: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
+    if configured; then echo "ok: repositories are already configured"; exit 0; fi
+    [[ -f $installer ]] || { echo "missing $installer; run 'just pull apt' first" >&2; exit 1; }
+    echo "Adding third-party APT repositories and signing keys with $installer"
+    flock {{ quote(pkg_lock) }} sh "$installer"
+
+# Not implemented: repositories may still serve installed packages
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    echo "left alone: APT repositories in {{ etc }}/apt/sources.list.d"
+    echo "note: removing them is not implemented; installed packages would stop getting updates"
+
+# List the repositories step when it is still needed (read-only)
+packages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    etc={{ quote(etc) }}
+    {{ lib }}
+    if supported && ! configured; then echo apt-repositories; fi
+
+# Say where the repository list is maintained
+edit:
+    @echo "The repository list is maintained in the pkgcli repository: edit repos/*.sh there, run ./do/compile, and publish install.sh."
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    etc={{ quote(etc) }}
+    {{ lib }}
+    if ! supported; then echo "skipped: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
+    if configured; then
+        ok "apt.alj.cx is configured"
+    else
+        fail "apt.alj.cx is not configured; run 'just install apt'"
+    fi
+    for f in "$etc"/apt/sources.list.d/*.sources; do
+        [[ -f $f ]] || continue
+        while read -r key; do
+            if key_ok "$key"; then
+                ok "${f##*/}: signing key $key"
+            else
+                fail "${f##*/}: signing key $key is missing or empty"
+            fi
+        done < <(keys_of "$f" | sort -u)
+    done
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

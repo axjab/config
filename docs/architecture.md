@@ -144,7 +144,7 @@ This records the implemented behavior of the root `justfile` (tested by `tests/t
 
 **Choosing directories.** A bare `just pull` or `just install` on a terminal asks which directories to run: in the `tools/run` picker when it is built, otherwise as a numbered prompt. An empty answer or cancelling changes nothing. With no terminal, a bare `pull` or `install` is the same as `.`.
 
-**The `packages` recipe and one question.** A directory that installs system packages defines a read-only `packages` recipe. It prints the packages that `install` would add on this host, nothing when none are missing. Before `pull` or `install`, the root collects them from every chosen directory and lists them.
+**The `packages` recipe and one question.** A directory that installs system packages defines a read-only `packages` recipe. It prints the packages that `install` would add on this host, nothing when none are missing. `apt` prints `apt-repositories` instead of a package name, so the root also asks before adding repositories. Before `pull` or `install`, the root collects them from every chosen directory and lists them.
 - `install` asks once for all of them when run as `.` or via the bare numbered prompt (the picker already confirms them). Naming a single directory explicitly (for example `just install helix`) prints the packages and skips the question.
 - `pull` only downloads, so it lists the packages without asking.
 

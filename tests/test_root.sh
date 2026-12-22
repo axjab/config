@@ -338,7 +338,7 @@ tree=
 # --- edit: one named directory, streamed -----------------------------------
 : >"$log"; rm -rf "$state"
 run edit a
-check 'edit a: streams the recipe output' '[[ $code -eq 0 && has "a edit" ]] && logged "a edit"'
+check 'edit a: streams the recipe output' '[[ $code -eq 0 ]] && has "a edit" && logged "a edit"'
 run edit .
 check 'edit .: refused because editing is interactive' \
     '[[ $code -eq 1 && $out == "edit takes one directory, not '"'"'.'"'"'" ]]'

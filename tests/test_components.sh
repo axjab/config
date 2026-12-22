@@ -767,4 +767,68 @@ for spec in bash:rc ghostty:config helix:config.toml niri:config.kdl xdg:dirs ya
         '[[ $code -eq 0 ]] && has "  $REPO/$dir/$file" && has "installed:"'
 done
 
+# --- apt (repositories through the published installer) -----------------------
+cat >"$tmp/apt-installer" <<'EOS'
+#!/bin/sh
+echo "installer ran" >>"$CALLS"
+mkdir -p "$DOTFILES_ETC/apt/sources.list.d" "$DOTFILES_ETC/apt/keyrings"
+printf 'URIs: https://apt.alj.cx\nSigned-By: /etc/apt/keyrings/pkg-archive.asc\n' >"$DOTFILES_ETC/apt/sources.list.d/pkg.sources"
+echo key >"$DOTFILES_ETC/apt/keyrings/pkg-archive.asc"
+EOS
+echo '<html>error page</html>' >"$tmp/apt-error-page"
+fresh_apt() { # os-id version
+    fresh debian
+    aptetc=$home/etc
+    mkdir -p "$aptetc"
+    printf 'ID=%s\nVERSION_ID=%s\n' "$1" "$2" >"$aptetc/os-release"
+    printf '#!/bin/sh\necho amd64\n' >"$home/bin/dpkg"
+    cat >"$home/bin/curl" <<'EOS'
+#!/bin/sh
+echo "curl" >>"$CALLS"
+while [ "$1" != --output ]; do shift; done
+cp "$CURL_BODY" "$2"
+EOS
+    chmod +x "$home/bin/dpkg" "$home/bin/curl"
+}
+rj_apt() { rj apt XDG_CACHE_HOME="$home/.cache" XDG_RUNTIME_DIR="$home" DOTFILES_ETC="$aptetc" CURL_BODY="${body:-$tmp/apt-installer}" -- "$@"; }
+aptscript=.cache/dotfiles/apt/install.sh
+fresh_apt debian 13
+rj_apt packages
+check 'apt packages: lists the repositories step when missing' '[[ $code -eq 0 && $out == apt-repositories ]]'
+rj_apt install
+check 'apt install: needs a pulled installer' '[[ $code -ne 0 ]] && has "just pull apt" && ! logged "installer ran"'
+rj_apt doctor
+check 'apt doctor: fails when not configured' '[[ $code -ne 0 ]] && has "not configured"'
+body=$tmp/apt-error-page rj_apt pull
+check 'apt pull: rejects an error page and keeps nothing' \
+    '[[ $code -ne 0 && -z $(ls "$home/.cache/dotfiles/apt") ]] && has "did not return a shell script"'
+rj_apt pull
+check 'apt pull: keeps the installer without running it' \
+    '[[ $code -eq 0 ]] && cmp -s "$tmp/apt-installer" "$home/$aptscript" && has "sha256" && ! logged "installer ran"'
+rj_apt install
+check 'apt install: runs the pulled installer' '[[ $code -eq 0 ]] && logged "installer ran"'
+rj_apt install
+check 'apt install again: skips a configured host' \
+    '[[ $code -eq 0 && $(grep -c "installer ran" "$home/calls.log") -eq 1 ]] && has "already configured"'
+rj_apt packages
+check 'apt packages: empty once configured' '[[ $code -eq 0 && -z $out ]]'
+rj_apt doctor
+check 'apt doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+rj_apt uninstall
+check 'apt uninstall: leaves the repositories alone' \
+    '[[ $code -eq 0 && -f $aptetc/apt/sources.list.d/pkg.sources ]] && has "not implemented"'
+printf 'URIs: https://example.org\nSigned-By: /etc/apt/keyrings/gone.asc\n' >"$aptetc/apt/sources.list.d/other.sources"
+rj_apt doctor
+check 'apt doctor: flags a missing signing key' '[[ $code -ne 0 ]] && has "FAIL: other.sources: signing key /etc/apt/keyrings/gone.asc"'
+for os_id in "arch rolling" "debian 12"; do
+    fresh_apt $os_id
+    rj_apt packages
+    check "apt packages: empty on $os_id" '[[ $code -eq 0 && -z $out ]]'
+    rj_apt pull; c1=$code
+    rj_apt install; c2=$code
+    rj_apt doctor
+    check "apt: pull, install and doctor skip $os_id" \
+        '[[ $c1$c2$code == 000 && ! -s $home/calls.log ]] && has "skipped"'
+done
+
 exit $status
