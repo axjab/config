@@ -1,0 +1,97 @@
+# GnuPG agent configuration component.
+#
+# Config only: manages ~/.gnupg/gpg-agent.conf without installing or
+# removing gnupg packages. Creates ~/.gnupg with mode 700 when missing;
+# does not modify permissions on an existing directory.
+#   install   link gpg-agent.conf into ~/.gnupg
+#   uninstall remove the link
+#   doctor    check gpg-agent, permissions, pinentry, and the link (read-only)
+#
+# `gnupg/config` is not listed in the Hostfile and is not linked here.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+gnupg_dir := env("HOME") / ".gnupg"
+config := gnupg_dir / "gpg-agent.conf"
+src := justfile_directory() / "gpg-agent.conf"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link gpg-agent.conf
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    gnupg_dir={{ quote(gnupg_dir) }} config={{ quote(config) }} src={{ quote(src) }}
+    # Check before changing anything: refuse early if the target is taken.
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        [[ -d $gnupg_dir ]] || install -d -m 700 -- "$gnupg_dir"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the gpg-agent.conf link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    gnupg_dir={{ quote(gnupg_dir) }} config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v gpg-agent); then
+        ok "gpg-agent at $cmd"
+    else
+        warn "gpg-agent is not on PATH"
+    fi
+    if [[ -n ${GNUPGHOME:-} && $GNUPGHOME != "$gnupg_dir" ]]; then
+        fail "GNUPGHOME=$GNUPGHOME: gpg reads that instead of $gnupg_dir"
+    fi
+    if [[ -d $gnupg_dir ]]; then
+        mode=$(stat -c '%a' -- "$gnupg_dir")
+        if [[ $mode == 700 ]]; then
+            ok "$gnupg_dir permissions are 700"
+        else
+            fail "$gnupg_dir permissions are $mode (expected 700; run 'chmod 700 $gnupg_dir')"
+        fi
+    else
+        fail "$gnupg_dir is missing; run 'just install'"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if pinentry=$(awk '$1 == "pinentry-program" { print $2; exit }' "$src"); then
+        if [[ -n $pinentry && ! -x $pinentry ]]; then
+            warn "pinentry-program $pinentry is not installed or executable"
+        elif [[ -n $pinentry ]]; then
+            ok "pinentry-program $pinentry is executable"
+        fi
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
