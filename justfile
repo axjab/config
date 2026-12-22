@@ -6,6 +6,26 @@ help:
     @echo 'Usage: just <recipe> [component], e.g. just doctor helix'
     @just --justfile {{ quote(justfile()) }} --list
 
+# Container engine and image for `just shell`; ENGINE=podman also works.
+engine := env("ENGINE", "docker")
+image := "dotfiles-test"
+
+# Throwaway Debian 13 shell
+shell:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    # Build output is shown: the first build downloads Debian and installs
+    # packages, which takes minutes; later builds come from the cache.
+    echo 'Building the test image (the first build takes a few minutes)...'
+    {{ quote(engine) }} build -t {{ quote(image) }} tools/container || exit
+    echo 'Repo is read-only at /src; sudo password: test'
+    {{ quote(engine) }} run --rm -it --hostname dotfiles-test \
+        -v {{ quote(justfile_directory()) }}:/src:ro {{ quote(image) }}
+    # The shell's exit code is that of your last command; only 125-127 mean
+    # the engine itself failed.
+    code=$?
+    case $code in 125|126|127) exit $code ;; esac
+
 # Fetch prerequisites
 pull component="": (_forward "pull" component)
 
