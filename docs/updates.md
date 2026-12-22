@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — ble component
+
+- Added config-only `ble` component: links `ble/rc` to `~/.blerc`, warns in
+  `doctor` if ble.sh is not installed, and adds `edit` with bash syntax check.
+- Removed the stale `gotmpl` loose end from the roadmap: `helix/lang.toml`
+  already points at the working `ngalaiko/tree-sitter-go-template` fork and
+  `tools/container/Dockerfile` repeats the override.
+- Drafted ble tests in `tests/test_components.sh` and manual checks in
+  `docs/manual-testing.md`. All ble cases pass; only the three pre-existing
+  fake-`pacman` Arch failures remain in the component suite.
+
 ## 2026-12-22 — loose ends cleanup
 
 - Aligned `HELIX_RUNTIME` in [env/env.tmpl](../env/env.tmpl) with the helix
@@ -33,5 +44,5 @@ open questions. Newest first.
 - Git lifecycle (commit after operations + background publisher).
 - `connect`, `update`, `sync`, `purge`, `add`/`new`, `rm`, `daemon`, `kindle`,
   and the optional CLI shortcut.
-- Remaining legacy config directories (`ble`, `ly`, `prompt`, `charm`, `server`)
-  are not yet mapped into the component model.
+- Remaining legacy config directories (`ly`, `prompt`, `charm`, `server`) are
+  not yet mapped into the component model.

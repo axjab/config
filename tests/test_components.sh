@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
-# jrnl, claude, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
+# jrnl, claude, ble, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -379,6 +379,30 @@ check 'claude edit: editor runs and syntax check passes' \
 rj_path "$tmp/claude-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
 check 'claude edit: syntax error fails and keeps the edit' \
     '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/claude-bad/statusline.sh") -eq 1 ]] && has "syntax error"'
+
+# --- ble (config-only) -------------------------------------------------------
+fresh debian
+rj ble -- install
+check 'ble install: links ~/.blerc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.blerc") == "$REPO/ble/rc" ]] && no_pkg_calls'
+rj ble -- doctor
+check 'ble doctor: warns when ble.sh absent, syntax and link ok' \
+    '[[ $code -eq 0 ]] && has "warn: ble.sh is not installed" && has "syntax ok in" && has "no problems found"'
+rj ble -- uninstall
+check 'ble uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.blerc ]]'
+fresh debian
+echo mine >"$home/.blerc"
+rj ble -- install
+check 'ble install: refuses foreign ~/.blerc' '[[ $code -ne 0 && $(cat "$home/.blerc") == mine ]]'
+cp -R "$REPO/ble" "$tmp/ble-ok"
+cp -R "$REPO/ble" "$tmp/ble-bad"
+fresh debian
+rj_path "$tmp/ble-ok/justfile" VISUAL="$ed_append" EDITOR="$ed_append" -- edit
+check 'ble edit: editor runs and syntax check passes' \
+    '[[ $code -eq 0 && $(grep -cx "# edited" "$tmp/ble-ok/rc") -eq 1 ]] && has "valid shell syntax"'
+rj_path "$tmp/ble-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
+check 'ble edit: syntax error fails and keeps the edit' \
+    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/ble-bad/rc") -eq 1 ]] && has "syntax error"'
 
 # --- xdg (config-only) -------------------------------------------------------
 fresh debian

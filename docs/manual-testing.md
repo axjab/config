@@ -65,6 +65,21 @@ shell syntax, the link, and `no problems found` (warning if `claude` is not
 on PATH); `edit` with `VISUAL=true` opens nothing and prints
 `ok: .../statusline.sh has valid shell syntax`; uninstall removes the link.
 
+## ble
+
+```sh
+just --justfile ble/justfile install
+readlink "$HOME/.blerc"
+just --justfile ble/justfile doctor
+VISUAL=true just --justfile ble/justfile edit
+just --justfile ble/justfile uninstall
+```
+
+Observe: the symlink points to `ble/rc`; `doctor` reports shell syntax, the
+link, `no problems found`, and warns if ble.sh is not installed at
+`~/.local/share/blesh/ble.sh`; `edit` with `VISUAL=true` validates the syntax;
+uninstall removes the link.
+
 ## Refusal check
 
 Install a foreign file, for example:
