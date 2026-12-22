@@ -14,6 +14,13 @@ open questions. Newest first.
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
 
+## 2026-12-22 — connect
+
+- Added `just connect` ([../tools/connect.sh](../tools/connect.sh)), a
+  read-only check of the internet, `alj.cx`, `firelink` and `majula`.
+- On this host only the internet check passes: `alj.cx` does not answer and the two
+  hosts do not resolve. The success path is covered by offline tests only.
+
 ## 2026-12-22 — install order
 
 - An aggregate `install` now finishes directories that have a `first` recipe

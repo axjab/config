@@ -13,6 +13,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` Docs brought up to date: [../README.md](../README.md) states what is built; [architecture.md](architecture.md) records the `packages` recipe, `DOTFILES_YES`, the package lock, the log and state paths, `tools/run` and the picker (commit "Docs: record what the root justfile does today").
 - `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only), `nb` (config only), `git` (config only), `gnupg` (config only), `ssh` (config only), `niri` (config only), `bash` (config only), `taskdog` (`pipx`: `taskdog-ui`, `taskdog-mcp`), `aliases` (config only; `bash/rc` imports `~/.aliases`), `env` (`env.tmpl` rendered to `~/.env` via `gopass process`), `gh`, `glow`, `jrnl` (config only), `claude` (config only; statusline.sh), `ble` (config only; rc linked to `~/.blerc`), `herdr` (config only; config.toml linked into `~/.config/herdr`, validated with `herdr config check`), `apt` (runs the installer published at `https://apt.alj.cx/install`; no uninstall), `hostdr` (host-doctor cloned into `/opt/host-doctor`, linked into `~/.local/bin`), `hosts` (service names in `/etc/hosts`, moved from the Hostfile).
 - `done` `edit`: `just edit <dir>` forwards to one component's `edit` recipe (no `.` aggregate); every active component implements it, validating shell, TOML, JSON, git config or ssh config syntax where applicable; multi-file components (`bash`, `ghostty`, `helix`, `niri`, `xdg`, `yazi`) list their managed sources instead of guessing a target (commit "Add edit forwarding and aliases/env components"; extended to all components).
+- `done` `connect`: read-only check of the internet, `alj.cx`, `firelink` and `majula` (`tools/connect.sh`).
 
 ## Next
 
@@ -21,7 +22,6 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 ## Planned, each needing a design discussion first
 
 - `needs decision` Git lifecycle: commit managed changes after an operation and publish them through one background worker per repository (open decision 6 in [architecture.md](architecture.md)).
-- `needs decision` `connect`
 - `needs decision` `update`
 - `needs decision` `sync`
 - `needs decision` `purge`: deep clean, for example the helix grammars `uninstall` keeps.

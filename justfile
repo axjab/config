@@ -24,6 +24,10 @@ doctor dir="": (_forward "doctor" dir)
 # Edit one component's config (validation happens in the component)
 edit dir="": (_forward "edit" dir)
 
+# Check the internet, alj.cx, firelink and majula (read-only)
+connect:
+    @bash {{ quote(justfile_directory() / "tools" / "connect.sh") }}
+
 # tools/run is the live status view for pull and install, built into the
 # gitignored .cache/bin. The first build downloads its Charm modules.
 

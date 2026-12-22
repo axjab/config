@@ -157,6 +157,17 @@ prints the address of `firelink`; `doctor` then finds no problems. Uninstall
 removes only lines tagged `# env:service`, so the final `diff` lists exactly
 those.
 
+## connect
+
+```sh
+just connect; echo "exit=$?"
+```
+
+Observe: one `ok:` or `FAIL:` line each for the internet, `alj.cx`, `firelink`
+and `majula`. With all four reachable it ends with `everything is reachable`
+and `exit=0`. Disconnect Tailscale and run it again: the two hosts fail, it
+suggests `hostdr`, and exits 1.
+
 ## Refusal check
 
 Install a foreign file, for example:
