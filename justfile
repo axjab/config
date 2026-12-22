@@ -6,6 +6,31 @@ help:
     @echo 'Usage: just <recipe> <dir|.>  (pull, install: no dir to choose)'
     @just --justfile {{ quote(justfile()) }} --list
 
+# How many directories `.` runs at once.
+jobs := env("JOBS", "5")
+
+# Fetch prerequisites (no dir: choose)
+pull dir="": (_forward "pull" dir)
+
+# Apply to this user (no dir: choose)
+install dir="": (_forward "install" dir)
+
+# Reverse an install
+uninstall dir="": (_forward "uninstall" dir)
+
+# Diagnose (read-only)
+doctor dir="": (_forward "doctor" dir)
+
+# Edit one component's config (validation happens in the component)
+edit dir="": (_forward "edit" dir)
+
+# tools/run is the live status view for pull and install, built into the
+# gitignored .cache/bin. The first build downloads its Charm modules.
+
+# Build the live status view (needs Go)
+build:
+    cd tools/run && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o ../../.cache/bin/run .
+
 # Container engine and image for `just shell`; ENGINE=podman also works.
 engine := env("ENGINE", "docker")
 image := "dotfiles-test"
@@ -25,31 +50,6 @@ shell:
     # the engine itself failed.
     code=$?
     case $code in 125|126|127) exit $code ;; esac
-
-# tools/run is the live status view for pull and install, built into the
-# gitignored .cache/bin. The first build downloads its Charm modules.
-
-# Build the live status view (needs Go)
-build:
-    cd tools/run && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -o ../../.cache/bin/run .
-
-# How many directories `.` runs at once.
-jobs := env("JOBS", "5")
-
-# Fetch prerequisites (no dir: choose)
-pull dir="": (_forward "pull" dir)
-
-# Apply to this user (no dir: choose)
-install dir="": (_forward "install" dir)
-
-# Reverse an install
-uninstall dir="": (_forward "uninstall" dir)
-
-# Diagnose (read-only)
-doctor dir="": (_forward "doctor" dir)
-
-# Edit one component's config (validation happens in the component)
-edit dir="": (_forward "edit" dir)
 
 # Run one recipe in one directory's justfile, or with `.` in every directory
 # that has it, in parallel. edit (with a directory) forwards to that
