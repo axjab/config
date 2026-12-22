@@ -3,6 +3,22 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — ICM entry router
+
+- Rewrote [../AGENTS.md](../AGENTS.md) as a small routing entry file with a
+  request-to-destination table and no payload.
+- Added [../CONTEXT.md](../CONTEXT.md) for the component shelf and deliberate
+  ICM deviations, plus [workflow.md](workflow.md),
+  [component-requests.md](component-requests.md), the
+  [config-component template](../_templates/config-component/justfile), and
+  [../_tools/links.py](../_tools/links.py).
+- Added `CLAUDE.md` and `GEMINI.md` one-line pointers to `AGENTS.md`.
+- Routed prompts identified so far: component population, roadmap work,
+  workflow policy, root/justfile behavior, architecture decisions, status
+  updates, manual test suites, docs/naming, and plain questions/investigations.
+- Verified `python3 -I _tools/links.py` passes and the template justfile
+  parses (`just --summary`).
+
 ## 2026-12-22 — herdr validation
 
 - `herdr` `edit` and `doctor` now use `herdr config check` when the binary is

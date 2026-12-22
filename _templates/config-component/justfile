@@ -1,0 +1,93 @@
+# CONFIG-ONLY COMPONENT TEMPLATE
+#
+# Copy this directory to <component>/ and replace COMPONENT and CONFIG_FILE
+# before use. If the file lives outside ~/.config/<component>, adapt the paths.
+# Config only: links CONFIG_FILE into ~/.config/COMPONENT/CONFIG_FILE.
+#   install   link the config file, refusing foreign targets
+#   uninstall remove the link
+#   edit      open the config file (placeholder: add format validation)
+#   doctor    check the binary and link (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+component := "COMPONENT"
+config_file := "CONFIG_FILE"
+config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / component / config_file
+src := justfile_directory() / config_file
+self := "just --justfile " + quote(justfile())
+
+# List recipes
+help:
+    @{{ self }} --list
+
+# Link CONFIG_FILE into ~/.config/COMPONENT
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the config link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Edit CONFIG_FILE (placeholder: configure validation for this file format)
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    echo "note: no format validation is configured for this template; add one to edit and doctor"
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }} component={{ quote(component) }}
+    if cmd=$(command -v "$component"); then
+        ok "$component at $cmd"
+    else
+        warn "$component is not on PATH"
+    fi
+    if [[ -f $src ]]; then
+        ok "$src exists"
+    else
+        fail "$src is missing"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

@@ -1,0 +1,35 @@
+# config - component shelf
+
+One job: manage personal host configuration as independently operable component directories. The repeating unit is a component, not a numbered pipeline; this repository is a shelf of components under a thin root Justfile coordinator.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `<component>/` | one component's files and its `justfile` interface |
+| root `justfile` | coordinator: forward one component or discover an aggregate |
+| [docs/](docs/) | factory: architecture, roadmap, updates, workflow, manual checks, history |
+| [`_templates/`](_templates/) | blank starters; a new config component copies `_templates/config-component/` |
+| [tests/](tests/) | automated checks for the root and components |
+| [tools/](tools/) | optional Go status view and throwaway container |
+| [`_tools/`](_tools/) | workspace scripts such as `links.py` |
+
+Legacy `Hostfile`, `.dsl/`, and old shelves remain as reference; do not delete or migrate them as a side effect of unrelated work.
+
+## Component contract
+
+Each active component:
+
+- owns its files and its `justfile`;
+- defines only the lifecycle recipes it needs (`pull`, `install`, `uninstall`, `doctor`, `edit`, `sync`);
+- supports invocation without required arguments when selected by an aggregate;
+- states its purpose and recipes in the `justfile` header;
+- checks itself through `doctor` and the drafted tests in [tests/](tests/).
+
+Status lives in [docs/roadmap.md](docs/roadmap.md), with the newest user communication in [docs/updates.md](docs/updates.md).
+
+## Deliberate ICM deviations
+
+- No numbered stage folders: the work is a component shelf, not a pipeline.
+- Component contracts live in each `justfile` header rather than a separate `CONTEXT.md` per component until one outgrows a screen.
+- `docs/` is the factory; there is no `_shared`. Copyable starters live in `_templates/`.

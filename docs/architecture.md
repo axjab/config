@@ -4,7 +4,7 @@
 
 This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall`, `doctor` and `edit` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
 
-The repository still contains legacy Hostfile and `.dsl/` machinery for the directories not yet converted. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL.
+The repository still contains legacy Hostfile and `.dsl/` machinery for the directories not yet converted. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL. Do not delete or migrate legacy material as a side effect of unrelated work; make migration explicit and incremental.
 
 The repository's purpose is to deploy personal configuration into the current user's environment. It is not primarily a software package installer and should not be confused with provisioning an entire machine.
 
@@ -271,14 +271,18 @@ The goal is to publish managed repository changes automatically; the implementat
 
 ## Safety and implementation constraints
 
-- No silent installs or configuration changes.
+- No silent installs or configuration changes; ask before consequential changes unless the user explicitly authorized that exact change.
+- Explain what a command changes, whether it persists, and how to reverse it when relevant.
 - Diagnostics should be read-only; repairs should be explicit.
 - Explain commands that change authentication, services, mounts, networking, or container behavior before applying them.
 - Prefer one verifiable step at a time for risky host changes.
-- Components must not require access to unrelated private directories or credentials.
+- Do not overwrite user data or stage unrelated working-tree changes.
+- Protect credentials and private host details; never add secrets to tracked files.
+- Components must not require access to unrelated private directories or deployment credentials.
 - Keep deployment credentials out of agent-readable configuration.
 - Do not bind host services to all external interfaces by default.
 - Keep component logic local; share only genuinely common primitives.
+- Keep the design small and understandable; avoid overengineering, duplicated orchestration layers, and speculative infrastructure.
 - Prefer a small number of understandable shell commands over a custom framework.
 - Preserve the distinction between user configuration deployment and whole-host provisioning.
 

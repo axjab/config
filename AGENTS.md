@@ -1,77 +1,40 @@
-# Agent instructions
+# config
 
-## Repository purpose
+Personal configuration and host-environment tooling: independently operable component directories, each with its own Justfile. The root Justfile only coordinates. Start with [CONTEXT.md](CONTEXT.md).
 
-This repository manages personal configuration and related host-environment tooling. Its intended outcome is to deploy configuration into the current user's environment; it is not simply a package installer or an automatic whole-host provisioning framework.
+## Where things live
 
-Read [README.md](README.md) and [docs/architecture.md](docs/architecture.md) before making architectural changes.
+| Path | Role |
+|---|---|
+| [CONTEXT.md](CONTEXT.md) | repository map and deliberate ICM deviations |
+| `<component>/justfile` | component behavior and local contract; read its header first |
+| [docs/architecture.md](docs/architecture.md) | architecture, command semantics, safety constraints, decisions |
+| [docs/roadmap.md](docs/roadmap.md) | done, next, planned, and decisions needed, in order |
+| [docs/updates.md](docs/updates.md) | running communication log for the user; update at every milestone |
+| [docs/workflow.md](docs/workflow.md) | coding/testing modes, manual checks, documentation rules |
+| [docs/component-requests.md](docs/component-requests.md) | contract for populating or converting a component |
+| [`_templates/config-component/`](_templates/config-component/) | starter copied for a new config-only component |
+| [docs/manual-testing.md](docs/manual-testing.md) | copy-paste manual checks and observable expectations |
+| [tests/](tests/) | offline tests for the root and components |
+| [tools/](tools/) | optional status UI and container tooling |
+| [`_tools/`](_tools/) | routing check scripts such as `links.py` |
 
-## Architecture direction
+## Route by request
 
-- A component directory is the unit of operation and owns its own files and behavior.
-- When the user asks to populate a component from their host configuration, read the host files into the component and write its justfile without waiting for a separate request.
-- If a component subcommand's behavior is unknown while drafting its justfile, add an informative placeholder recipe instead of guessing or omitting it.
-- Each component should be directly operable from inside its directory.
-- Each component's Justfile is its local interface.
-- The root Justfile is only a thin coordinator: forward a named recipe or discover child Justfiles that implement an operation.
-- Components opt into operations by defining recipes such as `pull`, `install`, `uninstall`, `doctor`, `edit`, and `sync`.
-- Aggregate operations should discover recipes dynamically. Do not maintain a central list of component names.
-- Just is the command runner. Do not introduce a custom DSL, mandatory central CLI, manifest/registry, framework, or Just module/import architecture without an explicit request.
-- Do not revive rejected designs: central dispatcher/mandatory CLI, executable-per-operation files as a second interface, or statically declared Just modules/imports for component discovery. See the decision history in `docs/architecture.md`.
-- An optional CLI may be a thin alias to existing component recipes; it must not own business logic.
+| If the user asks to | Read / edit | Finish with |
+|---|---|---|
+| populate a component from host config or write its justfile | [component requests](docs/component-requests.md), [template](_templates/config-component/justfile), target `<component>/` | host files, justfile, drafted tests, [updates](docs/updates.md) |
+| continue roadmap work or implement a milestone | [roadmap](docs/roadmap.md), relevant component | code and drafted tests; run at checkpoint; update roadmap and updates |
+| change workflow, testing policy, or AGENTS | [workflow](docs/workflow.md) | update workflow; keep this file a router |
+| reorder or fix Justfile/root help behavior | root `justfile`, [tests/test_root.sh](tests/test_root.sh), [architecture](docs/architecture.md#what-the-root-justfile-does-today) | behavior, test, and updates entry |
+| make or record an architecture decision | [architecture](docs/architecture.md), [roadmap](docs/roadmap.md) | record decision and status |
+| ask for status or "keep me updated" | [updates](docs/updates.md) | newest-first entry with commits and open questions |
+| ask for a manual test suite or validation | [manual testing](docs/manual-testing.md), [workflow](docs/workflow.md) | concrete commands and observable outcomes |
+| rename or discuss repository naming | [repo names](docs/repo-names.md) | update only if the decision changes |
+| ask a question or investigate ("are you able", "is this necessary", "why") | relevant contract or source | answer with evidence; edit only if asked |
 
-## Current tree versus target design
+## Rules
 
-The current repository still contains legacy Hostfile and `.dsl/` machinery. The Justfile-based architecture is a target design documented in `docs/architecture.md`, not necessarily implemented yet.
-
-Do not assume the legacy implementation must be preserved or wrapped. Do not delete or migrate it as a side effect of unrelated work. When asked to implement the new design, make the migration explicit and incremental.
-
-## Operational semantics
-
-- `pull` fetches prerequisites; it does not install or configure them. `pull .` aggregates component prerequisites; it does not update the root repository checkout.
-- `install` applies a component to the current user's environment.
-- `uninstall` reverses component installation carefully.
-- `doctor` diagnoses and reports; it does not silently repair.
-- `sync` discovers and synchronizes components that define `sync`.
-- `connect` checks connectivity and reports useful diagnostics.
-- `update` must keep repository updates and system package upgrades distinguishable.
-- `kindle` concerns host enrollment/bootstrap, not ordinary component installation.
-
-A component need not implement every operation. Aggregate execution should skip components that do not define the requested public recipe. Components selected for aggregate execution should support invocation without required arguments.
-
-## Safety requirements
-
-- Never silently install packages, change configuration, enable services, alter authentication, mount filesystems, or change network/container behavior.
-- Ask before making consequential changes unless the user explicitly authorized that exact change.
-- Explain what a command changes, whether it persists, and how to reverse it when relevant.
-- Keep diagnostics read-only; make repairs explicit.
-- Do not overwrite user data or stage unrelated working-tree changes.
-- Do not create empty Git commits.
-- Managed repository changes should be validated, committed without unrelated working-tree changes, and queued for background publication. Host-only operations do not get empty commits. The hook/worker mechanism remains undecided.
-- Do not run concurrent Git mutations against the same working tree. A single serialized worker should own commit/push operations for a repository.
-- Do not claim a background push succeeded until it has actually succeeded.
-- Protect credentials and private host details. Never add secrets to tracked files.
-- Avoid granting agents access to unrelated human home directories or deployment credentials.
-
-## Engineering preferences
-
-- Keep the design small and understandable.
-- Prefer direct shell and Just recipes over custom abstractions.
-- Avoid overengineering, duplicated orchestration layers, and speculative infrastructure.
-- Explain non-obvious commands and test the exact behavior being changed.
-- Validate Just syntax against the installed Just version.
-- For concurrency, preserve child exit statuses and bound parallelism. Be explicit about interleaved output and shared-resource conflicts.
-- Do not claim the proposed architecture is implemented until the corresponding files and behavior exist and have been tested.
-
-## Work modes
-
-Work proceeds in two modes, separated by a milestone checkpoint.
-
-- **Coding mode:** Implement a milestone: one coherent vertical slice with explicit acceptance criteria and a bounded blast radius, not a feature count. Draft tests as actual test files or concrete deterministic cases, including edge and failure cases, but do not run the test suite repeatedly. Very fast static checks (syntax or typecheck, roughly under a second) may run after edits to catch errors early; they are not test runs.
-- **Testing mode:** Pause feature work at the checkpoint. Finalize the drafted tests and run the narrowest relevant tests once. Fix failures, rerunning only the failing test after each fix, then rerun the milestone batch once at the end. Run the full suite only when shared or core contracts changed. Do not begin the next milestone until testing mode passes or remaining failures are reported explicitly. Prepare a manual test suite for the user with concrete commands and observable expected outcomes, validated through observation.
-
-Choose milestones large enough to avoid repeated runs but small enough that failures stay attributable. Keep drafted tests executable and deterministic so testing mode does not reconstruct intent.
-
-## Documentation
-
-Keep README.md concise and oriented toward the repository's purpose and current status. Put detailed architecture and lifecycle semantics in `docs/architecture.md`. Track what is built and what is next in `docs/roadmap.md`, updated in the same commit that finishes, starts, adds or drops an item. Keep alternative repository names and paired descriptions in `docs/repo-names.md`. Update documentation when an architectural decision changes. Keep [docs/updates.md](docs/updates.md) as the running communication log for the user: current status, completed commits, next steps, and open questions.
+- Keep this file a router: put payload in its destination and link to it.
+- Read [README.md](README.md) and [docs/architecture.md](docs/architecture.md) before architectural changes.
+- Update [docs/updates.md](docs/updates.md) whenever a milestone lands or the user asks to be kept up to date.
