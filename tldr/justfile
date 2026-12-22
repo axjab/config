@@ -17,6 +17,10 @@ src := justfile_directory() / "config.toml"
 # never run apt or pacman at the same time or prompt at once.
 pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
 
+# DOTFILES_YES=1 is set by the root justfile after its single confirmation
+# for every directory's packages; it skips the package manager's own question.
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
 # List recipes
 help:
     @just --justfile {{ quote(justfile()) }} --list
@@ -30,9 +34,9 @@ pull:
     else
         echo "Downloading without installing: tealdeer"
         if command -v apt-get >/dev/null; then
-            flock {{ quote(pkg_lock) }} sudo apt-get install --download-only tealdeer
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only tealdeer
         else
-            flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed tealdeer
+            flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} tealdeer
         fi
         echo "tldr is not installed yet: 'just install' fetches the pages after installing it"
     fi
@@ -50,9 +54,9 @@ install:
     if ! command -v tldr >/dev/null; then
         echo "Installing: tealdeer"
         if command -v apt-get >/dev/null; then
-            flock {{ quote(pkg_lock) }} sudo apt-get install tealdeer
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} tealdeer
         else
-            flock {{ quote(pkg_lock) }} sudo pacman -S --needed tealdeer
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} tealdeer
         fi
     fi
     if [[ ! -d {{ quote(pages) }} ]]; then
@@ -96,6 +100,10 @@ uninstall:
     if command -v tldr >/dev/null; then
         echo "warn: tldr is still on PATH at $(command -v tldr) (not from the tealdeer package); remove it yourself"
     fi
+
+# List packages install would add (read-only)
+packages:
+    @command -v tldr >/dev/null || echo tealdeer
 
 # Diagnose (read-only)
 doctor:

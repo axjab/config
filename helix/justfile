@@ -29,6 +29,10 @@ sources := runtime_dir / "grammars" / "sources"
 # Package-manager calls wait on this lock, so directories installing in
 # parallel never run apt or pacman at the same time or prompt at once.
 pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+# DOTFILES_YES=1 is set by the root justfile after its single confirmation
+# for every directory's packages; it skips the package manager's own question.
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
 # Packages that `install` itself installed, so `uninstall` removes only those.
 state_dir := env("XDG_STATE_HOME", env("HOME") / ".local" / "state") / "dotfiles" / "helix"
 src := justfile_directory()
@@ -46,9 +50,9 @@ pull:
     if [[ -n $missing ]]; then
         echo "Downloading without installing: $missing"
         if command -v apt-get >/dev/null; then
-            flock {{ quote(pkg_lock) }} sudo apt-get install --download-only $missing
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only $missing
         else
-            flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed $missing
+            flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} $missing
         fi
     fi
     if ! command -v hx >/dev/null; then
@@ -78,9 +82,9 @@ install:
     if [[ -n $missing ]]; then
         echo "Installing: $missing"
         if command -v apt-get >/dev/null; then
-            flock {{ quote(pkg_lock) }} sudo apt-get install $missing
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} $missing
         else
-            flock {{ quote(pkg_lock) }} sudo pacman -S --needed $missing
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} $missing
         fi
         state={{ quote(state_dir) }}
         mkdir -p -- "$state"
@@ -157,6 +161,10 @@ uninstall:
     if command -v hx >/dev/null; then
         echo "warn: hx is still on PATH at $(command -v hx) (not from $editor); remove it yourself"
     fi
+
+# List packages install would add (read-only)
+packages:
+    @echo $({{ self }} _missing-packages)
 
 # Diagnose (read-only)
 doctor:
