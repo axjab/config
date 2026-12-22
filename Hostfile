@@ -125,5 +125,4 @@ Host service wiki			at localhost
 Host service nats			at firelink
 Host service pocketbase		at majula
 Host service uptime-kuma	at majula
-Process env.tmpl to ~/.env
 Link timewarrior			  to ~/.config/timewarrior

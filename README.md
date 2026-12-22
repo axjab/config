@@ -4,7 +4,7 @@ Personal configuration and host-environment tooling, organized around independen
 
 This repository is named **config** (formerly **dotfiles**). Its scope includes user configuration, package definitions, host setup, scripts, and system-level integration. The naming decision and earlier candidates are recorded in [docs/repo-names.md](docs/repo-names.md).
 
-> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`). Two directories use it so far, `helix` and `tldr`. Everything else is still deployed by the legacy Hostfile and `.dsl/` tooling and moves over one directory at a time. Progress is tracked in [docs/roadmap.md](docs/roadmap.md).
+> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`), and `edit` for one directory. Most directories now have their own justfile; the rest still use the legacy Hostfile and `.dsl/` tooling and move over one directory at a time. Progress is tracked in [docs/roadmap.md](docs/roadmap.md).
 
 ## Design principles
 
@@ -63,9 +63,10 @@ What works today:
 - From the root: `just install helix` forwards to `helix/justfile`.
 - From the root: `just install .` runs `install` in every directory that has it, five at a time (`JOBS=N` to change), asking once for all the packages they need (`DOTFILES_YES=1` agrees in advance).
 - From the root: a bare `just pull` or `just install` lets you choose the directories.
+- From the root: `just edit aliases` or `just edit env` opens that component's file in your editor and checks shell syntax after you save. `edit` takes one directory; it has no `.` aggregate.
 - `just build` (needs Go 1.24+) builds an optional live status view and picker; without it the output is plain text. `just shell` opens a throwaway Debian 13 container for trying things out.
 
-`edit`, `sync` and the other operations in the table above are not built yet.
+`sync` and the other operations in the table above are not built yet.
 
 Just is a command runner, not a configuration-management framework. Components own their recipes. The root only coordinates. The architecture guide also records why the central CLI, executable-per-operation interface, and Just module/import approach were rejected, so future changes do not accidentally reintroduce them. See [docs/architecture.md](docs/architecture.md) for discovery, concurrency, Git lifecycle, safety rules, and unresolved decisions.
 

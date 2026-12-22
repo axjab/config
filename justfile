@@ -48,8 +48,12 @@ uninstall dir="": (_forward "uninstall" dir)
 # Diagnose (read-only)
 doctor dir="": (_forward "doctor" dir)
 
+# Edit one component's config (validation happens in the component)
+edit dir="": (_forward "edit" dir)
+
 # Run one recipe in one directory's justfile, or with `.` in every directory
-# that has it, in parallel.
+# that has it, in parallel. edit (with a directory) forwards to that
+# component; it never aggregates because editing is interactive.
 #
 # pull and install with no directory let you choose directories (all, or
 # some) in a picker that also lists the packages each would add. Before
@@ -81,12 +85,19 @@ _forward op dir:
     pick=
     if [[ -z $name ]]; then
         if [[ $op != pull && $op != install ]]; then
-            echo "usage: just $op <dir|.>  (dirs: $(dirs))" >&2
+            scope='<dir|.>'
+            [[ $op == edit ]] && scope='<dir>'
+            echo "usage: just $op $scope  (dirs: $(dirs))" >&2
             exit 1
         fi
         # No directory: choose from all of them (below), when there is a
         # terminal to ask on; otherwise the same as `.`.
         pick=1 name=.
+    fi
+    # Editing is interactive; only forward to one named component.
+    if [[ $op == edit && $name == . ]]; then
+        echo "edit takes one directory, not '.'" >&2
+        exit 1
     fi
     if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
         echo "JOBS must be a positive number, not '$jobs'" >&2

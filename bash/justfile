@@ -1,6 +1,7 @@
 # Bash shell configuration component.
 #
 # Config only: links this directory to ~/.bash and `rc` to ~/.bashrc.
+# Aliases live in the aliases component (~/.aliases, imported by rc).
 # `bash/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
 # justfile inside ~/.bash does not affect shell startup.
 #   install   link this directory to ~/.bash and rc to ~/.bashrc
@@ -68,6 +69,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
     fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} home={{ quote(home) }}
     if cmd=$(command -v bash); then
@@ -89,6 +91,11 @@ doctor:
             fail "$t is missing; run 'just install'"
         fi
     done
+    if [[ -f $home/.aliases ]]; then
+        ok "$home/.aliases exists"
+    else
+        warn "$home/.aliases is missing; run 'just install aliases'"
+    fi
     for script in "$from/rc" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
         [[ -f $script ]] || continue
         if ! bash -n -- "$script" 2>/dev/null; then

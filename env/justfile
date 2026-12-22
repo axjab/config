@@ -1,0 +1,157 @@
+# Environment file component.
+#
+# Renders env.tmpl with `gopass process` and installs it as ~/.env with
+# mode 600. Template placeholders look like {{ getpw "..." }}.
+#   install   render env.tmpl and write ~/.env (back up a changed one)
+#   uninstall remove ~/.env only if it still matches the rendered template
+#   edit      edit env.tmpl, then check shell syntax after replacing placeholders
+#   doctor    check gopass, template syntax, and ~/.env (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("HOME") / ".env"
+src := justfile_directory() / "env.tmpl"
+bundled_gopass := justfile_directory() / ".." / ".bin" / "gopass"
+self := "just --justfile " + quote(justfile())
+
+# List recipes
+help:
+    @{{ self }} --list
+
+# Check env.tmpl shell syntax with placeholders replaced (read-only)
+[no-exit-message]
+_check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    tmp=$(mktemp)
+    trap 'rm -f -- "$tmp"' EXIT
+    sed -E 's/\{\{[^}]*\}\}/placeholder/g' "$src" >"$tmp"
+    bash -n -- "$tmp"
+
+# Render env.tmpl and write ~/.env
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
+    if command -v gopass >/dev/null; then
+        gopass=$(command -v gopass)
+    elif [[ -x $bundled ]]; then
+        gopass=$bundled
+    else
+        echo "gopass is not on PATH and $bundled is missing; run 'just install gopass'" >&2
+        exit 1
+    fi
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    tmp=$(mktemp)
+    trap 'rm -f -- "$tmp"' EXIT
+    if ! "$gopass" process "$src" >"$tmp"; then
+        echo "gopass process failed for $src" >&2
+        exit 1
+    fi
+    if [[ ! -s $tmp ]]; then
+        echo "gopass process produced empty output for $src" >&2
+        exit 1
+    fi
+    if ! bash -n -- "$tmp"; then
+        echo "rendered template is not valid shell; not installing" >&2
+        exit 1
+    fi
+    if [[ -f $config ]] && cmp -s -- "$tmp" "$config"; then
+        echo "ok: $config is up to date"
+        exit 0
+    fi
+    if [[ -e $config || -L $config ]]; then
+        backup="$config.$(date +%Y%m%d-%H%M%S).bak"
+        cp -a -- "$config" "$backup"
+        echo "backup: $backup"
+    fi
+    install -m 600 -- "$tmp" "$config"
+    echo "wrote: $config"
+
+# Remove ~/.env if it still matches the rendered template
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
+    if [[ ! -e $config && ! -L $config ]]; then
+        echo "ok: $config does not exist"
+        exit 0
+    fi
+    gopass=
+    if command -v gopass >/dev/null; then
+        gopass=$(command -v gopass)
+    elif [[ -x $bundled ]]; then
+        gopass=$bundled
+    fi
+    if [[ -n $gopass && -f $src ]]; then
+        tmp=$(mktemp)
+        trap 'rm -f -- "$tmp"' EXIT
+        if "$gopass" process "$src" >"$tmp" 2>/dev/null && [[ -s $tmp ]] && cmp -s -- "$tmp" "$config"; then
+            rm -- "$config"
+            echo "removed: $config"
+            exit 0
+        fi
+    fi
+    echo "left alone: $config (not verified as rendered from $src; remove it yourself)"
+
+# Edit env.tmpl and check shell syntax after editing
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if ! {{ self }} _check; then
+        echo "syntax error in $src (file left as edited)" >&2
+        exit 1
+    fi
+    echo "ok: $src has valid shell syntax"
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
+    if cmd=$(command -v gopass); then
+        ok "gopass at $cmd"
+    elif [[ -x $bundled ]]; then
+        ok "gopass at $bundled"
+    else
+        fail "gopass is not on PATH; run 'just install gopass'"
+    fi
+    if [[ -f $src ]]; then
+        if {{ self }} _check 2>/dev/null; then
+            ok "$src has valid shell syntax"
+        else
+            fail "syntax error in $src"
+        fi
+    else
+        fail "$src is missing"
+    fi
+    if [[ -f $config ]]; then
+        mode=$(stat -c %a -- "$config")
+        if (( 8#$mode & 0077 )); then
+            fail "$config permissions are $mode (should be 600)"
+        else
+            ok "$config permissions are $mode"
+        fi
+        if bash -n -- "$config" 2>/dev/null; then
+            ok "$config has valid shell syntax"
+        else
+            fail "syntax error in $config"
+        fi
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

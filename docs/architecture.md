@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall` and `doctor` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
+This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall`, `doctor` and `edit` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
 
 The repository still contains legacy Hostfile and `.dsl/` machinery for the directories not yet converted. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL.
 
@@ -134,7 +134,7 @@ Only parallelize independent work. Serialize operations that mutate shared resou
 
 This records the implemented behavior of the root `justfile` (tested by `tests/test_root.sh`, against Just 1.60). Read the recipe comments for the details.
 
-**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Ops: `pull`, `install`, `uninstall`, `doctor`. A bare `just doctor` or `just uninstall` prints a one-line usage.
+**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Ops: `pull`, `install`, `uninstall`, `doctor`, `edit`. `edit` only takes one named directory: there is no `.` aggregate because editor sessions are interactive. A bare `just doctor`, `just uninstall` or `just edit` prints a one-line usage.
 
 **Concurrency.** Directories run in parallel in a plain bash loop that starts one job per directory, up to `JOBS` at a time (default 5) with `wait -n`. Each failing directory is recorded, and the aggregate fails naming them. No GNU Parallel or `xargs` is needed.
 
@@ -214,7 +214,7 @@ Create a new component directory and provide a small wizard or starter structure
 
 ### `edit`
 
-Run component-specific editing behavior. Examples include quickly editing aliases or environment configuration. The root may forward `just edit aliases`; the component decides what that means.
+Run component-specific editing behavior. Examples include quickly editing aliases or environment configuration. The root forwards `just edit <dir>` directly to that component's `edit` recipe with the terminal attached; the component decides what to edit and validates the result (for example with `bash -n` after the editor exits). `aliases` and `env` implement it today.
 
 ### `rm`
 

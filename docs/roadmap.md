@@ -11,13 +11,13 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` One package question per run from each directory's `packages` recipe, `DOTFILES_YES`, the shared package lock, per-directory logs in `~/.local/state/dotfiles/logs` (`370f7d5`, `e581398`, `809f001`).
 - `done` `tools/run`: Bubble Tea status view and directory picker in the Charm palette, with an animated progress bar; bare `pull` and `install` open the picker; `pull` never asks the package question (`9513f88`, `8371637`, `9771538`, `953d4f0`, `2535e72`).
 - `done` Docs brought up to date: [../README.md](../README.md) states what is built; [architecture.md](architecture.md) records the `packages` recipe, `DOTFILES_YES`, the package lock, the log and state paths, `tools/run` and the picker (commit "Docs: record what the root justfile does today").
-- `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only), `nb` (config only), `git` (config only), `gnupg` (config only), `ssh` (config only), `niri` (config only), `bash` (config only), `taskdog` (`pipx`: `taskdog-ui`, `taskdog-mcp`).
+- `done` Directories converted: `helix` (packages, grammars, runtime directory; `b399050`, `cef44ca`, `780c3a5`), `tldr` (tealdeer; `8991c7b`), `bat` (user config in `~/.config/bat/config`, `bat`/`batcat`; `1956d71`), `yazi`, `starship`, `ghostty` (config only), `chroncal` (config only), `dtop` (config only), `gopass`, `xdg` (config only), `dux` (config only), `nb` (config only), `git` (config only), `gnupg` (config only), `ssh` (config only), `niri` (config only), `bash` (config only), `taskdog` (`pipx`: `taskdog-ui`, `taskdog-mcp`), `aliases` (config only; `bash/rc` imports `~/.aliases`), `env` (`env.tmpl` rendered to `~/.env` via `gopass process`).
+- `done` `edit`: `just edit <dir>` forwards to one component's `edit` recipe (no `.` aggregate); `aliases` and `env` implement it and validate shell syntax after editing (commit "Add edit forwarding and aliases/env components").
 
 ## Next
 
 1. `next` Convert the remaining Hostfile `Link` lines, one directory per commit, removing each line from [../Hostfile](../Hostfile) as its directory takes over.
    - `timewarrior` (skipped for now).
-2. `planned` `edit`: `just edit <dir>`, starting with aliases and env, with validation after editing (for example a shell syntax check).
 
 ## Planned, each needing a design discussion first
 
@@ -34,7 +34,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Loose ends
 
-- `planned` [../env.tmpl](../env.tmpl) sets `HELIX_RUNTIME=/data/helix`, which contradicts the helix directory's `~/.config/helix/runtime`.
+- `planned` [../env/env.tmpl](../env/env.tmpl) sets `HELIX_RUNTIME=/data/helix`, which contradicts the helix directory's `~/.config/helix/runtime`.
 - `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
 - `planned` Leftover files: `bash/rc.old`, `claude/statusline.sh.bak`, `starship/old.toml`, the binaries in `zzz/`.
 - `planned` Helix `gotmpl` grammar: its source repository is gone. Skip it with `use-grammars`, or point it at a working fork (untested).

@@ -26,7 +26,7 @@ source $__dsl_loader
 set -a
 import ~/.env   # ---> import!: EXIT on failure
 set +a
-import 01-aliases
+import ~/.aliases
 import 02-shell
 import 03-lesspipe
 import 04-dircolors

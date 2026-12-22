@@ -1,0 +1,90 @@
+# Aliases component.
+#
+# Config only: links aliases.sh to ~/.aliases, which bash/rc imports.
+#   install   link aliases.sh to ~/.aliases
+#   uninstall remove the link
+#   edit      edit aliases.sh, then check bash syntax
+#   doctor    check the link and syntax (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("HOME") / ".aliases"
+src := justfile_directory() / "aliases.sh"
+self := "just --justfile " + quote(justfile())
+
+# List recipes
+help:
+    @{{ self }} --list
+
+# Link aliases.sh to ~/.aliases
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the ~/.aliases link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Edit aliases.sh and check bash syntax after editing
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if ! bash -n -- "$src"; then
+        echo "syntax error in $src (file left as edited)" >&2
+        exit 1
+    fi
+    echo "ok: $src has valid shell syntax"
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if [[ -f $src ]]; then
+        if bash -n -- "$src" 2>/dev/null; then
+            ok "syntax ok in $src"
+        else
+            fail "syntax error in $src"
+        fi
+    else
+        fail "$src is missing"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

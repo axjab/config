@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, xdg,
-# dux, nb, git, gnupg, ssh, niri, bash and taskdog.
+# dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -36,10 +36,23 @@ if node=$(command -v node); then ln -sf "$node" "$sys/node"; fi
 # --- fakes -------------------------------------------------------------------
 fakes=$tmp/fakes
 mkdir -p "$fakes/common" "$fakes/deb" "$fakes/arch" "$fakes/bins"
-for tool in yazi starship gopass ghostty chroncal dtop; do
+for tool in yazi starship ghostty chroncal dtop; do
     printf '#!/bin/sh\necho "%s 99.0 (fake)"\n' "$tool" >"$fakes/bins/$tool"
     chmod +x "$fakes/bins/$tool"
 done
+cat >"$fakes/bins/gopass" <<'EOF'
+#!/bin/sh
+case $1 in
+process)
+    echo "gopass process $2" >>"$CALLS"
+    sed -E 's/\{\{ *getpw *"([^"]+)" *\}\}/secret-\1/g' "$2"
+    ;;
+*)
+    echo "gopass 99.0 (fake)"
+    ;;
+esac
+EOF
+chmod +x "$fakes/bins/gopass"
 cat >"$fakes/bins/pipx" <<'EOF'
 #!/bin/sh
 echo "pipx $*" >>"$CALLS"
@@ -125,6 +138,18 @@ esac
 EOF
 chmod +x "$fakes/common/"* "$fakes/deb/"* "$fakes/arch/"*
 
+ed_append=$tmp/editor-append
+cat >"$ed_append" <<'EOF'
+#!/bin/sh
+printf '\n# edited\n' >>"$1"
+EOF
+ed_break=$tmp/editor-break
+cat >"$ed_break" <<'EOF'
+#!/bin/sh
+printf '\nif then\n' >>"$1"
+EOF
+chmod +x "$ed_append" "$ed_break"
+
 fresh() {
     os=$1
     home=$(mktemp -d "$tmp/home.XXXXXX")
@@ -138,16 +163,20 @@ path_for() {
     arch)   echo "$home/bin:$fakes/common:$fakes/arch:$sys" ;;
     esac
 }
-rj() {
-    local dir=$1; shift
+rj_path() {
+    local file=$1; shift
     local -a vars=()
     while [[ $1 != -- ]]; do vars+=("$1"); shift; done
     shift
     out=$(env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" \
         CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_BINS="$fakes/bins" \
-        "${vars[@]}" "$JUST" --justfile "$REPO/$dir/justfile" "$@" 2>&1)
+        "${vars[@]}" "$JUST" --justfile "$file" "$@" 2>&1)
     code=$?
+}
+rj() {
+    local dir=$1; shift
+    rj_path "$REPO/$dir/justfile" "$@"
 }
 
 # --- yazi --------------------------------------------------------------------
@@ -414,6 +443,7 @@ check 'bash install: links ~/.bash and ~/.bashrc without pkg calls' \
 rj bash -- doctor
 check 'bash doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
+check 'bash doctor: warns when aliases is not installed' 'has "aliases is missing"'
 rj bash -- uninstall
 check 'bash uninstall: removes both links' \
     '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.bashrc ]]'
@@ -425,6 +455,84 @@ check 'bash install: refuses foreign ~/.bashrc without linking ~/.bash' \
 rj bash -- uninstall
 check 'bash uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
+
+# --- aliases (config-only) ---------------------------------------------------
+fresh debian
+rj aliases -- install
+check 'aliases install: links ~/.aliases without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]] && no_pkg_calls'
+rj aliases -- doctor
+check 'aliases doctor: link and syntax ok' \
+    '[[ $code -eq 0 ]] && has "links to $REPO/aliases/aliases.sh" && has "syntax ok" && has "no problems found"'
+rj aliases -- uninstall
+check 'aliases uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.aliases ]]'
+fresh debian
+echo mine >"$home/.aliases"
+rj aliases -- install
+check 'aliases install: refuses foreign ~/.aliases' '[[ $code -ne 0 && $(cat "$home/.aliases") == mine ]]'
+rj aliases -- uninstall
+check 'aliases uninstall: leaves foreign ~/.aliases alone' \
+    '[[ $code -eq 0 && $(cat "$home/.aliases") == mine ]] && has "left alone"'
+cp -R "$REPO/aliases" "$tmp/aliases-ok"
+cp -R "$REPO/aliases" "$tmp/aliases-bad"
+fresh debian
+rj_path "$tmp/aliases-ok/justfile" VISUAL="$ed_append" EDITOR="$ed_append" -- edit
+check 'aliases edit: editor runs and syntax check passes' \
+    '[[ $code -eq 0 && $(grep -cx "# edited" "$tmp/aliases-ok/aliases.sh") -eq 1 ]] && has "valid shell syntax"'
+rj_path "$tmp/aliases-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
+check 'aliases edit: syntax error fails and keeps the edit' \
+    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/aliases-bad/aliases.sh") -eq 1 ]] && has "syntax error"'
+
+# --- env (template rendered with gopass) -------------------------------------
+cp -R "$REPO/env" "$tmp/env-ok"
+cp -R "$REPO/env" "$tmp/env-bad"
+cp -R "$REPO/env" "$tmp/env-edit-bad"
+fresh debian
+cp "$fakes/bins/gopass" "$home/bin/gopass"
+rj env -- doctor
+check 'env doctor: missing ~/.env fails' \
+    '[[ $code -ne 0 ]] && has "FAIL: $home/.env is missing; run '"'"'just install'"'"'"'
+rj env -- install
+check 'env install: renders secret placeholders, writes mode 600' \
+    '[[ $code -eq 0 && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && grep -q "ARTIFACTORY_AUTH=secret-thales/artifactory" "$home/.env" && ! grep -q "{{" "$home/.env" && logged "gopass process $REPO/env/env.tmpl"'
+rj env -- doctor
+check 'env doctor after install: no problems' \
+    '[[ $code -eq 0 ]] && has "ok:   $home/.env permissions are 600" && has "no problems found"'
+rj env -- install
+check 'env install again: unchanged, no backup' \
+    '[[ $code -eq 0 ]] && has "up to date" && ! ls "$home"/.env.*.bak >/dev/null 2>&1'
+chmod 644 "$home/.env"
+rj env -- doctor
+check 'env doctor: flags insecure ~/.env permissions' \
+    '[[ $code -ne 0 ]] && has "permissions are 644"'
+chmod 600 "$home/.env"
+rj env -- uninstall
+check 'env uninstall: removes unchanged rendered ~/.env' \
+    '[[ $code -eq 0 && ! -e $home/.env ]] && has "removed: $home/.env"'
+echo mine >"$home/.env"
+rj env -- uninstall
+check 'env uninstall: leaves edited ~/.env alone' \
+    '[[ $code -eq 0 && $(cat "$home/.env") == mine ]] && has "left alone"'
+fresh debian
+cp "$fakes/bins/gopass" "$home/bin/gopass"
+echo old >"$home/.env"
+rj env -- install
+check 'env install: backs up a changed ~/.env' \
+    '[[ $code -eq 0 ]] && bk=$(ls "$home"/.env.*.bak 2>/dev/null | head -n1) && [[ -n $bk && $(cat "$bk") == old && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && has "backup: $home/.env."'
+printf 'BROKEN="unterminated\n' >"$tmp/env-bad/env.tmpl"
+fresh debian
+cp "$fakes/bins/gopass" "$home/bin/gopass"
+echo keep >"$home/.env"
+rj_path "$tmp/env-bad/justfile" -- install
+check 'env install: invalid rendered output leaves ~/.env untouched' \
+    '[[ $code -ne 0 && $(cat "$home/.env") == keep ]] && has "not valid shell"'
+fresh debian
+rj_path "$tmp/env-ok/justfile" VISUAL=true EDITOR=true -- edit
+check 'env edit: valid template passes validation' \
+    '[[ $code -eq 0 ]] && has "valid shell syntax"'
+rj_path "$tmp/env-edit-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
+check 'env edit: syntax error fails and keeps the edit' \
+    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/env-edit-bad/env.tmpl") -eq 1 ]] && has "syntax error"'
 
 # --- taskdog (pipx) ----------------------------------------------------------
 fresh debian

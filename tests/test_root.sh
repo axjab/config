@@ -41,6 +41,7 @@ for op in pull install uninstall doctor; do
     printf '%s:\n    @echo "b %s"; echo "b %s" >>%q; exit 3\n\n' "$op" "$op" "$op" "$log" >>"$tmp/b/justfile"
     printf '%s:\n    @echo "d %s"; echo "d %s" >>%q\n\n' "$op" "$op" "$op" "$log" >>"$tmp/d/justfile"
 done
+printf 'edit:\n    @echo "a edit"; echo "a edit" >>%q\n\n' "$log" >>"$tmp/a/justfile"
 printf 'install:\n    @echo "c install"; echo "c install" >>%q\n' "$log" >"$tmp/c/justfile"
 printf 'pull:\n    @echo "p pull"; echo "p pull" >>%q; exit 4\n\ninstall:\n    @echo "p install"; echo "p install" >>%q\n' \
     "$log" "$log" >"$tmp/p/justfile"
@@ -333,6 +334,20 @@ check '✗ line shows the last 10 log lines' \
 check '✗ line gives the log path' 'has "  log: $plogs/install-f.log"'
 check 'summary after a failure' 'has "0/1 done in" && has "failed: f"'
 tree=
+
+# --- edit: one named directory, streamed -----------------------------------
+: >"$log"; rm -rf "$state"
+run edit a
+check 'edit a: streams the recipe output' '[[ $code -eq 0 && has "a edit" ]] && logged "a edit"'
+run edit .
+check 'edit .: refused because editing is interactive' \
+    '[[ $code -eq 1 && $out == "edit takes one directory, not '"'"'.'"'"'" ]]'
+run edit
+check 'bare edit prints only the one-line usage' \
+    '[[ $code -eq 1 && $out == "usage: just edit <dir>  (dirs: a b c d p)" ]]'
+run edit c
+check 'dir without edit recipe: one-line error' \
+    '[[ $code -eq 1 && $out == "c has no '"'"'edit'"'"' recipe. It has: install" ]]'
 
 # --- errors and help ---------------------------------------------------------
 mkdir -p "$tmp/.off"
