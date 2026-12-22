@@ -120,9 +120,5 @@ sudo apt upgrade
 #   For decrypted untracked changes, it is up to make sync
 #     to encrypt changes back to repo and upload, or pull and
 #     rerender
-Host service charm			at firelink
-Host service thales-nats	at majula
-Host service wiki			at localhost
-Host service nats			at firelink
-Host service pocketbase		at majula
-Host service uptime-kuma	at majula
+#
+# The Host service entries moved to hosts/services.

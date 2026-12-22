@@ -1,0 +1,53 @@
+# Service names in /etc/hosts, declared in `services`.
+#
+# Only lines tagged `# env:service` are managed (the tag the old Hostfile DSL
+# used). Other lines are never changed; install refuses when one of them gives
+# a declared service another address.
+#   install   resolve each target and write the managed lines (sudo)
+#   uninstall remove the managed lines (sudo)
+#   packages  list hosts-entries when install would change the file
+#   edit      edit services, then check its syntax
+#   doctor    compare /etc/hosts with the declared services (read-only)
+#
+# Addresses are resolved at install time: run install again when a target's
+# address changes. A target that does not resolve keeps its current line.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+src := justfile_directory() / "services"
+script := quote(justfile_directory() / "hosts.sh")
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Write the declared services to /etc/hosts
+install:
+    @bash {{ script }} install
+
+# Remove the managed lines from /etc/hosts
+uninstall:
+    @bash {{ script }} uninstall
+
+# List hosts-entries when install would change the file (read-only)
+packages:
+    @bash {{ script }} pending
+
+# Edit services and check its syntax
+edit:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src={{ quote(src) }}
+    [[ -f $src ]] || { echo "missing $src" >&2; exit 1; }
+    editor=${VISUAL:-${EDITOR:-vi}}
+    read -r -a cmd <<<"$editor"
+    "${cmd[@]}" "$src"
+    if ! bash {{ script }} check; then
+        echo "syntax error in $src (file left as edited)" >&2
+        exit 1
+    fi
+    echo "ok: $src has valid syntax"
+
+# Diagnose (read-only)
+doctor:
+    @bash {{ script }} doctor

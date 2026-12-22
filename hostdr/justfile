@@ -1,0 +1,131 @@
+# host-doctor: the `hostdr` health check, run from a clone in /opt.
+#
+# The clone belongs to the current user, so only creating its directory needs
+# sudo; later pulls do not. hostdr itself needs jq.
+#   pull      clone host-doctor into /opt, or fast-forward the clone (network)
+#   install   link hostdr into ~/.local/bin
+#   uninstall remove the link and keep the clone
+#   packages  list host-doctor until it is cloned, so the root asks first
+#   edit      say where the source is maintained
+#   doctor    check the clone, the link, PATH and jq (read-only; it does not
+#             run hostdr, which contacts external services)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Both overridden only by the tests.
+url := env("DOTFILES_HOSTDR_URL", "https://github.com/axjab/host-doctor")
+dir := env("DOTFILES_OPT", "/opt") / "host-doctor"
+link := env("HOME") / ".local" / "bin" / "hostdr"
+src := dir / "hostdr"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Clone host-doctor, or update the clone
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir={{ quote(dir) }} url={{ quote(url) }}
+    if [[ -e $dir/.git ]]; then
+        origin=$(git -C "$dir" remote get-url origin)
+        if [[ $origin != "$url" ]]; then
+            echo "refusing to update $dir: its origin is $origin, not $url" >&2
+            exit 1
+        fi
+        git -C "$dir" pull --ff-only
+        exit 0
+    fi
+    if [[ -L $dir || ( -e $dir && ! -d $dir ) ]] || [[ -d $dir && -n $(ls -A -- "$dir") ]]; then
+        echo "refusing to replace existing $dir (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ ! -d $dir ]]; then
+        if [[ -w $(dirname -- "$dir") ]]; then
+            mkdir -- "$dir"
+        else
+            sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" -- "$dir"
+        fi
+    fi
+    git clone -- "$url" "$dir"
+
+# Link hostdr into ~/.local/bin
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    link={{ quote(link) }} src={{ quote(src) }}
+    if [[ ! -x $src ]]; then
+        echo "missing $src; run 'just pull hostdr' first" >&2
+        exit 1
+    fi
+    if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
+        echo "ok: $link already links to $src"
+    elif [[ -e $link || -L $link ]]; then
+        echo "refusing to replace existing $link (move it aside first)" >&2
+        exit 1
+    else
+        mkdir -p -- "$(dirname -- "$link")"
+        ln -s -- "$src" "$link"
+        echo "linked: $link -> $src"
+    fi
+
+# Remove the link, keep the clone
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}
+    if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
+        rm -- "$link"
+        echo "removed: $link"
+    elif [[ -e $link || -L $link ]]; then
+        echo "left alone: $link is not a link to $src"
+    fi
+    if [[ -d $dir ]]; then
+        echo "kept: $dir"
+    fi
+
+# List host-doctor until it is cloned (read-only)
+packages:
+    @[[ -e {{ quote(dir / ".git") }} ]] || echo host-doctor
+
+# Say where the source is maintained
+edit:
+    @echo "hostdr is maintained in {{ url }}; change it there, then run 'just pull hostdr'."
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}
+    if [[ -e $dir/.git && -x $src ]]; then
+        ok "host-doctor is cloned in $dir"
+        if [[ -n $(git -C "$dir" status --porcelain 2>/dev/null) ]]; then
+            warn "$dir has local changes"
+        fi
+    else
+        fail "host-doctor is not cloned in $dir; run 'just pull hostdr'"
+    fi
+    if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
+        ok "$link links to $src"
+    elif [[ -e $link || -L $link ]]; then
+        fail "$link exists but is not a link to $src"
+    else
+        fail "$link is missing; run 'just install hostdr'"
+    fi
+    if [[ $(command -v hostdr) != "$link" ]]; then
+        warn "hostdr on PATH is not $link"
+    fi
+    if command -v jq >/dev/null; then
+        ok "jq is available"
+    else
+        fail "hostdr needs jq, which is not installed"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"

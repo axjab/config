@@ -1,0 +1,8 @@
+# Service names for /etc/hosts: SERVICE TARGET
+# TARGET is a hostname, resolved when installing, or an IPv4 address.
+charm        firelink
+thales-nats  majula
+wiki         localhost
+nats         firelink
+pocketbase   majula
+uptime-kuma  majula

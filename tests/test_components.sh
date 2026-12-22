@@ -831,4 +831,129 @@ for os_id in "arch rolling" "debian 12"; do
         '[[ $c1$c2$code == 000 && ! -s $home/calls.log ]] && has "skipped"'
 done
 
+# --- hostdr (clone in /opt) --------------------------------------------------
+upstream=$tmp/host-doctor-upstream
+git_up() { git -C "$upstream" -c user.name=t -c user.email=t@example.org "$@" >/dev/null 2>&1; }
+mkdir "$upstream"
+git_up init
+printf '#!/bin/sh\necho one\n' >"$upstream/hostdr"
+chmod +x "$upstream/hostdr"
+git_up add hostdr
+git_up commit -m one
+rj_hostdr() { rj hostdr DOTFILES_OPT="$home/opt" DOTFILES_HOSTDR_URL="$upstream" -- "$@"; }
+fresh debian
+mkdir "$home/opt"
+rj_hostdr packages
+check 'hostdr packages: listed until cloned' '[[ $code -eq 0 && $out == host-doctor ]]'
+rj_hostdr install
+check 'hostdr install: needs the clone' '[[ $code -ne 0 && ! -L $home/.local/bin/hostdr ]] && has "just pull hostdr"'
+rj_hostdr pull
+check 'hostdr pull: clones without sudo into a writable parent' \
+    '[[ $code -eq 0 && -x $home/opt/host-doctor/hostdr && ! -s $home/calls.log ]]'
+rj_hostdr packages
+check 'hostdr packages: empty once cloned' '[[ $code -eq 0 && -z $out ]]'
+rj_hostdr install
+check 'hostdr install: links into ~/.local/bin' \
+    '[[ $code -eq 0 && $(readlink "$home/.local/bin/hostdr") == "$home/opt/host-doctor/hostdr" ]]'
+rj_hostdr doctor
+check 'hostdr doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+printf '#!/bin/sh\necho two\n' >"$upstream/hostdr"
+git_up commit -am two
+rj_hostdr pull
+check 'hostdr pull again: updates the clone' '[[ $code -eq 0 && $("$home/.local/bin/hostdr") == two ]]'
+git -C "$home/opt/host-doctor" remote set-url origin https://example.org/other
+rj_hostdr pull
+check 'hostdr pull: refuses a clone of something else' '[[ $code -ne 0 ]] && has "refusing to update"'
+rj_hostdr uninstall
+check 'hostdr uninstall: removes the link, keeps the clone' \
+    '[[ $code -eq 0 && ! -L $home/.local/bin/hostdr && -d $home/opt/host-doctor/.git ]] && has "kept:"'
+fresh debian
+mkdir -p "$home/opt/host-doctor" "$home/.local/bin"
+echo mine >"$home/opt/host-doctor/file"
+rj_hostdr pull
+check 'hostdr pull: refuses a foreign directory' '[[ $code -ne 0 && $(cat "$home/opt/host-doctor/file") == mine ]]'
+rm -r "$home/opt/host-doctor"
+rj_hostdr pull
+echo mine >"$home/.local/bin/hostdr"
+rj_hostdr install
+check 'hostdr install: refuses a foreign hostdr' '[[ $code -ne 0 && $(cat "$home/.local/bin/hostdr") == mine ]]'
+if [[ $(id -u) -ne 0 ]]; then
+    fresh debian
+    mkdir "$home/opt"
+    chmod 555 "$home/opt"
+    rj_hostdr pull
+    check 'hostdr pull: creates the directory through sudo, owned by the user' \
+        'logged "sudo install -d -m 0755 -o $(id -u) -g $(id -g) -- $home/opt/host-doctor"'
+    chmod 755 "$home/opt"
+fi
+
+# --- hosts (managed lines in a copy of /etc/hosts) ---------------------------
+hosts_dir=$tmp/hosts-component
+cp -R "$REPO/hosts" "$hosts_dir"
+printf 'charm firelink\nnats firelink # comment\nwiki localhost\n' >"$hosts_dir/services"
+fresh_hosts() {
+    fresh debian
+    printf '127.0.0.1\tlocalhost\n10.0.0.9\tother other-alias # mine\n' >"$home/hosts"
+    cp "$home/hosts" "$home/hosts.orig"
+    echo 100.64.0.1 >"$home/firelink"
+    cat >"$home/bin/getent" <<'EOS'
+#!/bin/sh
+case $2 in
+localhost) echo "127.0.0.1 STREAM localhost" ;;
+firelink) [ -s "$HOME/firelink" ] || exit 2; echo "$(cat "$HOME/firelink") STREAM firelink" ;;
+*) exit 2 ;;
+esac
+EOS
+    chmod +x "$home/bin/getent"
+}
+rj_hosts() { rj_path "$hosts_dir/justfile" DOTFILES_HOSTS_FILE="$home/hosts" "${vars_hosts[@]}" -- "$@"; }
+vars_hosts=(VISUAL=true)
+host_line() { grep -qxF -- "$1"$'\t'"$2"$'\t# env:service' "$home/hosts"; }
+fresh_hosts
+rj_hosts packages
+check 'hosts packages: pending before install, file untouched' \
+    '[[ $code -eq 0 && $out == hosts-entries ]] && cmp -s "$home/hosts" "$home/hosts.orig"'
+rj_hosts doctor
+check 'hosts doctor: fails before install' '[[ $code -ne 0 ]] && has "FAIL: charm"'
+rj_hosts install
+check 'hosts install: adds the services and keeps other lines' \
+    '[[ $code -eq 0 && $(head -n2 "$home/hosts") == "$(cat "$home/hosts.orig")" ]] && host_line 100.64.0.1 charm && host_line 100.64.0.1 nats && host_line 127.0.0.1 wiki'
+check 'hosts install: backs up the previous file' 'cmp -s "$home/hosts.orig" "$home/.local/state/dotfiles/hosts/hosts.bak"'
+: >"$home/calls.log"
+rj_hosts install
+check 'hosts install again: no change, no sudo' '[[ $code -eq 0 && ! -s $home/calls.log ]] && has "up to date"'
+rj_hosts packages
+check 'hosts packages: empty once installed' '[[ $code -eq 0 && -z $out ]]'
+rj_hosts doctor
+check 'hosts doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+echo 100.64.0.2 >"$home/firelink"
+rj_hosts doctor
+check 'hosts doctor: reports a changed address' '[[ $code -ne 0 ]] && has "FAIL: charm is 100.64.0.1, but firelink is 100.64.0.2"'
+rj_hosts install
+check 'hosts install: replaces a changed address' \
+    '[[ $code -eq 0 ]] && host_line 100.64.0.2 charm && ! grep -q 100.64.0.1 "$home/hosts"'
+: >"$home/firelink"
+rj_hosts install
+check 'hosts install: an unresolved target warns and keeps its line' \
+    '[[ $code -eq 0 ]] && has "warn: charm: cannot resolve firelink" && host_line 100.64.0.2 charm'
+rj_hosts uninstall
+check 'hosts uninstall: restores the other lines exactly' '[[ $code -eq 0 ]] && cmp -s "$home/hosts" "$home/hosts.orig"'
+fresh_hosts
+printf '10.1.1.1\tCharm\n' >>"$home/hosts"
+cp "$home/hosts" "$home/hosts.orig"
+rj_hosts install
+check 'hosts install: refuses a conflicting unmanaged line' \
+    '[[ $code -ne 0 && ! -s $home/calls.log ]] && has "says 10.1.1.1" && cmp -s "$home/hosts" "$home/hosts.orig"'
+fresh_hosts
+printf '100.64.0.1\tcharm\n' >>"$home/hosts"
+rj_hosts install
+check 'hosts install: accepts a matching unmanaged line without a duplicate' \
+    '[[ $code -eq 0 && $(grep -c charm "$home/hosts") -eq 1 ]]'
+rj_hosts edit
+check 'hosts edit: valid file passes' '[[ $code -eq 0 ]] && has "valid syntax"'
+vars_hosts=(VISUAL="$ed_break")
+printf 'one two three\n' >>"$hosts_dir/services"
+rj_hosts edit
+check 'hosts edit: invalid line fails' '[[ $code -ne 0 ]] && has "expected SERVICE TARGET"'
+
 exit $status

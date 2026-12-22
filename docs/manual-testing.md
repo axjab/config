@@ -125,6 +125,38 @@ print `ok: repositories are already configured`. On a new Debian 13 host,
 `pull` prints the installer's SHA-256 and `install` asks for sudo, adds the
 repositories and runs `apt-get update`.
 
+## hostdr
+
+```sh
+just pull hostdr
+just install hostdr
+just doctor hostdr
+hostdr
+just uninstall hostdr
+```
+
+Observe: the first `pull` asks for sudo and clones into `/opt/host-doctor`,
+owned by you; a second `pull` updates it without sudo. `hostdr` prints its
+health report. Uninstall removes the link and keeps the clone.
+
+## hosts
+
+Run this on a host where `firelink` and `majula` resolve.
+
+```sh
+just doctor hosts
+just install hosts
+getent hosts charm
+just doctor hosts
+just uninstall hosts
+diff /etc/hosts ~/.local/state/dotfiles/hosts/hosts.bak
+```
+
+Observe: `install` shows the lines it changes and asks for sudo; `getent`
+prints the address of `firelink`; `doctor` then finds no problems. Uninstall
+removes only lines tagged `# env:service`, so the final `diff` lists exactly
+those.
+
 ## Refusal check
 
 Install a foreign file, for example:

@@ -14,6 +14,18 @@ open questions. Newest first.
   refuses to overwrite a non-empty non-git directory or a non-native `just`.
 - It does not run `just install`; it prints those next steps.
 
+## 2026-12-22 — hostdr and hosts components
+
+- Added [../hostdr/justfile](../hostdr/justfile): `pull` clones host-doctor
+  into `/opt/host-doctor`, `install` links `hostdr` into `~/.local/bin`.
+- Added [../hosts/justfile](../hosts/justfile): the six `Host service` entries
+  moved from the Hostfile to [../hosts/services](../hosts/services).
+- `hosts` manages only lines tagged `# env:service`, refuses conflicting lines
+  and saves the previous file. A name that does not resolve is a warning.
+- All component tests pass. Neither component is installed on this host:
+  `firelink` and `majula` do not resolve here.
+- `bootstrap` is left as a placeholder. Open question: `u2f_mappings`.
+
 ## 2026-12-22 — apt component
 
 - Added [../apt/justfile](../apt/justfile): `pull` downloads the installer
