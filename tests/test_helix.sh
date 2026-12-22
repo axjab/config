@@ -429,7 +429,7 @@ check 'root: doctor . runs helix doctor' 'has "== helix" && has "ok:   helix" &&
 run -- --justfile "$REPO/justfile" doctor nope
 check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: helix" && ! has "_forward"'
 run -- --justfile "$REPO/justfile" doctor
-check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir>  (dirs: helix)" ]]'
+check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir|.>  (dirs: "*helix*")" && $out != *$'"'"'\n'"'"'* ]]'
 run -- --justfile "$REPO/justfile" doctor bash
 check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'bash'"'"' has no justfile yet"'
 
