@@ -78,6 +78,18 @@ EOF
 cat >"$fakes/deb/apt-get" <<'EOF'
 #!/bin/sh
 echo "apt-get $*" >>"$CALLS"
+if [ "$1" = remove ]; then
+    # FAKE_REMOVE_FAIL=1 stands for a failed or declined removal.
+    [ -z "${FAKE_REMOVE_FAIL:-}" ] || exit 1
+    shift
+    for p in "$@"; do
+        case $p in -*) continue ;; esac
+        grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
+        mv "$FAKE_DB.new" "$FAKE_DB"
+        [ "$p" != hx ] || rm -f "$HOME/bin/hx"
+    done
+    exit 0
+fi
 [ "$1" = install ] || exit 100
 shift
 case " $* " in *" --download-only "*) exit 0 ;; esac
@@ -94,6 +106,14 @@ echo "pacman $*" >>"$CALLS"
 case $1 in
 -Q) shift; for p in "$@"; do grep -qx -- "$p" "$FAKE_DB" 2>/dev/null || exit 1; done ;;
 -Sw) exit 0 ;;
+-R)
+    [ -z "${FAKE_REMOVE_FAIL:-}" ] || exit 1
+    shift
+    for p in "$@"; do
+        grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
+        mv "$FAKE_DB.new" "$FAKE_DB"
+        [ "$p" != helix ] || rm -f "$HOME/bin/hx"
+    done ;;
 -S)
     [ -z "${FAKE_PKG_FAIL:-}" ] || exit 1
     shift
@@ -137,7 +157,7 @@ run() {
     while [[ $1 != -- ]]; do vars+=("$1"); shift; done
     shift
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-        PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
+        XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
         FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
         "${vars[@]}" "$JUST" "$@" 2>&1)
     code=$?
@@ -315,7 +335,76 @@ echo mine >"$cfg/languages.toml"
 hj -- uninstall
 check 'uninstall: removes our link' '[[ $code -eq 0 && ! -e $cfg/config.toml && ! -L $cfg/config.toml ]]'
 check 'uninstall: leaves other files alone' '[[ $(cat "$cfg/languages.toml") == mine ]] && has "left alone: $cfg/languages.toml"'
-check 'uninstall: keeps runtime grammars and packages' '[[ -d $cfg/runtime/grammars ]] && no_pkg_calls'
+check 'uninstall: keeps runtime grammars' '[[ -d $cfg/runtime/grammars ]]'
+check 'uninstall: says grammars are kept' 'has "kept: grammars in $cfg/runtime/grammars"'
+check 'uninstall: no state file still removes the editor only' \
+    'logged "sudo apt-get remove hx" && [[ $(grep -c "^apt-get remove" "$home/calls.log") -eq 1 ]]'
+check 'uninstall: preinstalled build tools are never removed' \
+    'grep -qx git "$home/installed" && grep -qx g++ "$home/installed" && grep -qx ca-certificates "$home/installed"'
+check 'uninstall: hx is gone, no warning' '[[ ! -e $home/bin/hx ]] && ! has "warn: hx is still on PATH"'
+
+# Nothing installed: no package calls.
+fresh debian
+hj -- uninstall
+check 'uninstall: nothing installed prints ok and makes no package call' \
+    '[[ $code -eq 0 ]] && has "ok: hx is not installed" && ! logged_re "^(sudo|apt-get|pacman) "'
+
+# hx on PATH but not from the package: warn, do not touch it.
+fresh debian
+cp "$fakes/hx" "$home/bin/hx"
+hj -- uninstall
+check 'uninstall: warns about an hx not from the package' \
+    '[[ $code -eq 0 && -x $home/bin/hx ]] && has "warn: hx is still on PATH at $home/bin/hx (not from hx); remove it yourself" && ! logged_re "^sudo "'
+
+# --- package state: install records, uninstall removes only those ----------
+state() { echo "$home/.local/state/dotfiles/helix/packages"; }
+# Debian with git preinstalled: install adds hx, g++, ca-certificates.
+fresh debian git
+hj -- install
+check 'state: install records only packages it installed' \
+    '[[ $code -eq 0 && $(cat "$(state)") == $(printf "%s\n" ca-certificates g++ hx) ]]'
+hj -- install
+check 'state: repeated install does not duplicate' \
+    '[[ $code -eq 0 && $(cat "$(state)") == $(printf "%s\n" ca-certificates g++ hx) ]]'
+mkdir -p "$cfg/runtime/grammars/sources/rust" && : >"$cfg/runtime/grammars/rust.so"
+: >"$home/calls.log"
+hj -- uninstall
+rm_line=$(grep '^apt-get remove' "$home/calls.log")
+check 'uninstall: removes exactly the recorded packages' \
+    '[[ $code -eq 0 && $(tr " " "\n" <<<"${rm_line#apt-get remove }" | sort | tr "\n" " ") == "ca-certificates g++ hx " ]]'
+check 'uninstall: removal goes through sudo without -y' 'logged_re "^sudo apt-get remove " && ! grep -q -- "-y" <<<"$rm_line"'
+check 'uninstall: never removes a preinstalled build tool' '! grep -qw git <<<"$rm_line" && grep -qx git "$home/installed"'
+check 'uninstall: lists the editor once' '[[ $(grep -o -w hx <<<"$rm_line" | wc -l) -eq 1 ]]'
+check 'uninstall: deletes the state file' '[[ ! -e $(state) ]]'
+check 'uninstall: grammars and sources survive' '[[ -f $cfg/runtime/grammars/rust.so && -d $cfg/runtime/grammars/sources/rust ]]'
+check 'uninstall: removes the config links' '[[ ! -L $cfg/config.toml && ! -L $cfg/languages.toml ]]'
+
+# A recorded package that is no longer installed is skipped.
+fresh debian git
+hj -- install
+grep -vx g++ "$home/installed" >"$home/installed.new"; mv "$home/installed.new" "$home/installed"
+: >"$home/calls.log"
+hj -- uninstall
+rm_line=$(grep '^apt-get remove' "$home/calls.log")
+check 'uninstall: skips a recorded package no longer installed' \
+    '[[ $code -eq 0 ]] && ! grep -qw "g++" <<<"$rm_line" && grep -qw hx <<<"$rm_line" && [[ ! -e $(state) ]]'
+
+# A failed or declined removal keeps the state file and fails.
+fresh debian git
+hj -- install
+before=$(cat "$(state)")
+hj FAKE_REMOVE_FAIL=1 -- uninstall
+check 'uninstall: failed removal fails and keeps the state file' \
+    '[[ $code -ne 0 && -f $(state) && $(cat "$(state)") == "$before" ]]'
+
+# Arch: pacman -R removes what install added.
+fresh arch
+: >"$rt/grammars/rust.so"
+hj -- install
+check 'state: arch install records helix' '[[ $code -eq 0 && $(cat "$(state)") == helix ]]'
+: >"$home/calls.log"
+hj -- uninstall
+check 'uninstall: arch uses pacman -R' '[[ $code -eq 0 ]] && logged "sudo pacman -R helix" && ! logged_re "^apt-get" && [[ ! -e $(state) ]]'
 
 # --- root forwarding -----------------------------------------------------------
 debian_all

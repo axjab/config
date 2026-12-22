@@ -13,6 +13,9 @@
 #            grammar sources if hx is already installed (network)
 #   install  install missing packages, fetch grammar sources if pull could
 #            not, build grammars, link config (offline once pull has run)
+#   uninstall remove the links and the hx package, plus build tools only if
+#            install added them (recorded in ~/.local/state/dotfiles/helix);
+#            grammars are kept for a future purge
 #   doctor   check hx, its runtime directories, grammars, theme and links
 #
 # Config files are linked individually (not the whole directory) so the
@@ -23,6 +26,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 config_dir := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "helix"
 runtime_dir := config_dir / "runtime"
 sources := runtime_dir / "grammars" / "sources"
+# Packages that `install` itself installed, so `uninstall` removes only those.
+state_dir := env("XDG_STATE_HOME", env("HOME") / ".local" / "state") / "dotfiles" / "helix"
 src := justfile_directory()
 self := "just --justfile " + quote(justfile())
 
@@ -74,6 +79,10 @@ install:
         else
             sudo pacman -S --needed $missing
         fi
+        state={{ quote(state_dir) }}
+        mkdir -p -- "$state"
+        printf '%s\n' $missing >>"$state/packages"
+        sort -u -o "$state/packages" "$state/packages"
     fi
 
     if [[ -n $({{ self }} _package-has-grammars) ]]; then
@@ -97,7 +106,7 @@ install:
         fi
     done
 
-# Remove config links
+# Remove config links and the hx package
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -112,7 +121,39 @@ uninstall:
     }
     unlink_ours config.toml config.toml
     unlink_ours lang.toml languages.toml
-    echo "grammars in {{ runtime_dir }}/grammars were kept; delete that directory to remove them"
+    # Grammars are kept on purpose: deep cleaning is for a future `just purge`.
+    echo "kept: grammars in {{ runtime_dir }}/grammars"
+
+    # The editor package is this component's own, so it is always offered
+    # for removal. Build tools (git, g++, ca-certificates) are shared with
+    # other software: only those install itself added are removed.
+    state={{ quote(state_dir) }}
+    if command -v apt-get >/dev/null; then editor=hx; else editor=helix; fi
+    missing=" $({{ self }} _missing-packages) "
+    pkgs=()
+    [[ $missing != *" $editor "* ]] && pkgs+=("$editor")
+    if [[ -s $state/packages ]]; then
+        while read -r p; do
+            [[ -n $p && $p != "$editor" && $missing != *" $p "* ]] && pkgs+=("$p")
+        done <"$state/packages"
+    fi
+    if (( ${#pkgs[@]} )); then
+        echo "Removing packages: ${pkgs[*]}"
+        if command -v apt-get >/dev/null; then
+            sudo apt-get remove "${pkgs[@]}"
+        else
+            sudo pacman -R "${pkgs[@]}"
+        fi
+    else
+        echo "ok: $editor is not installed"
+    fi
+    # Reached only if removal succeeded (or nothing was left to remove).
+    rm -f -- "$state/packages"
+    rmdir -- "$state" 2>/dev/null || true
+    hash -r
+    if command -v hx >/dev/null; then
+        echo "warn: hx is still on PATH at $(command -v hx) (not from $editor); remove it yourself"
+    fi
 
 # Diagnose (read-only)
 doctor:
