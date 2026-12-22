@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — repository install script
+
+- Added [../install.sh](../install.sh): clones `https://github.com/axjab/dotfiles.git`
+  into the current directory (override with `TARGET_DIR`), then installs the
+  official native `just` 1.60.0 binary into `~/.local/bin` (override with
+  `JUST_BIN_DIR`), verifying the release SHA-256. It asks for confirmation
+  first when stdin is a terminal; piped/non-interactive runs proceed directly.
+- It skips an existing git clone and an existing native `just` 1.60.0, and
+  refuses to overwrite a non-empty non-git directory or a non-native `just`.
+- It does not run `just install`; it prints those next steps.
+
 ## 2026-12-22 — apt component
 
 - Added [../apt/justfile](../apt/justfile): `pull` downloads the installer
