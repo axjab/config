@@ -4,10 +4,10 @@ My host configuration, broken into small self-contained directories. Each one
 knows how to install itself, check itself, and remove itself; the root
 `justfile` just points `just` at the right directory.
 
-The goal is simple: make setting up a machine — another laptop, an Arch box,
-or a headless server — close to brain-dead easy. Clone it, run
-`just install .`, and the pieces apply themselves. Components handle their own
-Debian/Arch differences, so the same checkout travels from host to host.
+The goal is simple: make setting up a machine (another laptop, an Arch box, or
+a headless server) close to brain-dead easy. Clone it, run `just install .`,
+and the pieces apply themselves. Components handle their own Debian/Arch
+differences, so the same checkout travels from host to host.
 
 ## Set up a new host
 
@@ -56,13 +56,13 @@ opens a throwaway Debian 13 container.
 
 ## What's in here
 
-- `<component>/` — files and `justfile` for one concern; a directory becomes a
+- `<component>/`: files and `justfile` for one concern; a directory becomes a
   component by having a `justfile`.
-- `justfile` — points `just` at one component, or discovers the components that
+- `justfile`: points `just` at one component, or discovers the components that
   implement an operation.
-- `docs/` — [architecture](docs/architecture.md),
+- `docs/`: [architecture](docs/architecture.md),
   [roadmap](docs/roadmap.md), [updates](docs/updates.md), and working rules.
-- `tests/` — offline tests; `tools/` — optional status view and container.
+- `tests/`: offline tests; `tools/`: optional status view and container.
 - Legacy `Hostfile` and `.dsl/` remain for unconverted shelves.
 
 Agent routing and repository rules live in [AGENTS.md](AGENTS.md).
