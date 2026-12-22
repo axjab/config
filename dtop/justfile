@@ -1,0 +1,75 @@
+# dtop container monitor component.
+#
+# Config only: dtop is not in Debian 13 apt, so this directory only
+# manages the user configuration link and doctor warns if dtop is not on
+# PATH.
+#   install   link config.yml into ~/.config/dtop
+#   uninstall remove the link
+#   doctor    check dtop and the link (read-only)
+#
+# Only `config.yml` is linked so this justfile stays out of ~/.config/dtop.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "dtop" / "config.yml"
+src := justfile_directory() / "config.yml"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link config
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
+        echo "refusing to replace existing $config (move it aside first)" >&2
+        exit 1
+    fi
+    if [[ -L $config ]]; then
+        echo "ok: $config already links to $src"
+    else
+        mkdir -p -- "$(dirname -- "$config")"
+        ln -s -- "$src" "$config"
+        echo "linked: $config -> $src"
+    fi
+
+# Remove the config link
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    config={{ quote(config) }} src={{ quote(src) }}
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        rm -- "$config"
+        echo "removed: $config"
+    elif [[ -e $config || -L $config ]]; then
+        echo "left alone: $config is not a link to $src"
+    fi
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    config={{ quote(config) }} src={{ quote(src) }}
+    if cmd=$(command -v dtop); then
+        ok "dtop at $cmd"
+    else
+        warn "dtop is not on PATH (not packaged in Debian 13 apt)"
+    fi
+    if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
+        ok "$config links to $src"
+    elif [[ -e $config || -L $config ]]; then
+        fail "$config exists but is not a link to $src"
+    else
+        fail "$config is missing; run 'just install'"
+    fi
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
