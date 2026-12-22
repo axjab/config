@@ -3,6 +3,14 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — status and help cleanup
+
+- Corrected the root help usage line to describe optional directories, one-dir
+  `edit`, and the bare `pull`/`install` picker.
+- Clarified README status and moved the remaining legacy-directory decision to
+  the roadmap's Next item: `timewarrior`, `ly`, `prompt`, `charm`, `server`.
+- Verified the updated help text directly (`just` output and check).
+
 ## 2026-12-22 — herdr component
 
 - Populated [herdr/config.toml](../herdr/config.toml) from the host's

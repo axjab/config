@@ -4,7 +4,7 @@ Personal configuration and host-environment tooling, organized around independen
 
 This repository is named **config** (formerly **dotfiles**). Its scope includes user configuration, package definitions, host setup, scripts, and system-level integration. The naming decision and earlier candidates are recorded in [docs/repo-names.md](docs/repo-names.md).
 
-> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`), and `edit` for one directory. Most directories now have their own justfile; the rest still use the legacy Hostfile and `.dsl/` tooling and move over one directory at a time. Progress is tracked in [docs/roadmap.md](docs/roadmap.md).
+> **Status:** The root `justfile` coordinator is built: `pull`, `install`, `uninstall` and `doctor` for one directory or every directory (`.`), and `edit` for one directory. Active configuration directories have their own justfiles; legacy Hostfile and `.dsl/` material remains for host notes and unconverted shelves. Progress is tracked in [docs/roadmap.md](docs/roadmap.md) and recent work in [docs/updates.md](docs/updates.md).
 
 ## Design principles
 

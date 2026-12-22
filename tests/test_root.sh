@@ -374,7 +374,7 @@ check 'dir without the recipe: one-line error' \
 run doctor b
 check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b doctor" && ! has "_forward"'
 run
-check 'help shows the usage line' 'has "Usage: just <recipe> <dir|.>" && has "Available recipes:"'
+check 'help shows the usage line' 'has "Usage: just <recipe> [dir|.]" && has "Available recipes:"'
 
 # --- build preflight (no Go or old Go) --------------------------------------
 mkdir -p "$tmp/bin-nogo" "$tmp/bin-oldgo"

@@ -3,7 +3,7 @@
 
 # List recipes
 help:
-    @echo 'Usage: just <recipe> <dir|.>  (pull, install: no dir to choose)'
+    @echo 'Usage: just <recipe> [dir|.]  (edit: one dir; bare pull/install: choose)'
     @just --justfile {{ quote(justfile()) }} --list --unsorted
 
 # How many directories `.` runs at once.

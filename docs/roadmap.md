@@ -16,8 +16,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 
 ## Next
 
-1. `next` Convert the remaining Hostfile `Link` lines, one directory per commit, removing each line from [../Hostfile](../Hostfile) as its directory takes over.
-   - `timewarrior` (skipped for now).
+1. `next` Resolve the remaining legacy directories with the owner: `timewarrior` (currently skipped; the working tree removes its Hostfile link), `ly`, `prompt`, `charm`, and `server`. Decide per directory whether to convert, archive, or drop it.
 
 ## Planned, each needing a design discussion first
 
@@ -31,6 +30,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `needs decision` `daemon`
 - `needs decision` `kindle`
 - `needs decision` the optional CLI shortcut
+- `needs decision` Remaining legacy directories: `timewarrior`, `ly`, `prompt`, `charm`, `server`.
 
 ## Loose ends
 
