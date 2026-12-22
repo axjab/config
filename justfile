@@ -42,17 +42,21 @@ uninstall dir="": (_forward "uninstall" dir)
 doctor dir="": (_forward "doctor" dir)
 
 # Run one recipe in one directory's justfile, or with `.` in every directory
-# that has it, in parallel. install first runs the directory's pull if it has
-# one that has not succeeded yet through this justfile.
+# that has it, in parallel.
+#
+# pull and install first list every package the directories need (their
+# `packages` recipes), ask once, and run `sudo -v` once; the jobs then run
+# with DOTFILES_YES=1 and their output goes to one log file each, so the
+# terminal shows one line per finished directory.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
 _forward op dir:
     #!/usr/bin/env bash
     set -euo pipefail
     op={{ quote(op) }} name={{ quote(dir) }} jobs={{ quote(jobs) }}
+    self={{ quote(justfile()) }}
     name=${name%/}
-    # A successful pull is recorded here, so install pulls only once.
-    state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+    logs=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/logs
     # Candidates are the immediate child directories that have a justfile.
     dirs() {
         local f out=
@@ -60,24 +64,6 @@ _forward op dir:
         echo "${out# }"
     }
     has() { [[ " $(just --justfile "$1/justfile" --summary) " == *" $2 "* ]]; }
-    # One recipe in one directory; a successful pull is recorded.
-    run() {
-        just --justfile "$1/justfile" "$2" || return
-        if [[ $2 == pull ]]; then
-            mkdir -p -- "$state/$1" && touch -- "$state/$1/pulled"
-        fi
-    }
-    # Everything op means for one directory.
-    job() {
-        local d=$1
-        if [[ $op == install && ! -e $state/$d/pulled ]] && has "$d" pull; then
-            echo "== $d: pull (not pulled yet)"
-            run "$d" pull || { echo "== $d: pull FAILED"; return 1; }
-        fi
-        echo "== $d: $op"
-        run "$d" "$op" || { echo "== $d: $op FAILED"; return 1; }
-        echo "== $d: $op done"
-    }
 
     # The argument is optional only so that a bare `just doctor` gets this
     # one-line usage instead of just's arity error plus its own usage block.
@@ -85,54 +71,142 @@ _forward op dir:
         echo "usage: just $op <dir|.>  (dirs: $(dirs))" >&2
         exit 1
     fi
+    if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
+        echo "JOBS must be a positive number, not '$jobs'" >&2
+        exit 1
+    fi
 
+    targets=()
     if [[ $name == . ]]; then
-        if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
-            echo "JOBS must be a positive number, not '$jobs'" >&2
-            exit 1
-        fi
-        targets=()
         for d in $(dirs); do has "$d" "$op" && targets+=("$d"); done
         if (( ${#targets[@]} == 0 )); then
             echo "no directory has a '$op' recipe" >&2
             exit 1
         fi
-        # Up to $jobs directories at once. Their output interleaves; each
-        # line starting with == says which directory started or finished.
-        # Package-manager prompts do not overlap: every directory's apt and
-        # pacman calls wait on one shared lock. Jobs get the terminal as
-        # stdin explicitly (background jobs would otherwise get /dev/null).
+    else
+        if [[ ! -d $name ]]; then
+            echo "no directory '$name'. Directories with a justfile: $(dirs)" >&2
+            exit 1
+        fi
+        if [[ ! -f $name/justfile ]]; then
+            echo "'$name' has no justfile yet. Directories with a justfile: $(dirs)" >&2
+            exit 1
+        fi
+        if ! has "$name" "$op"; then
+            echo "$name has no '$op' recipe. It has: $(just --justfile "$name/justfile" --summary)" >&2
+            exit 1
+        fi
+        targets=("$name")
+    fi
+
+    # doctor and uninstall show their output as it comes: doctor's output is
+    # the point, and uninstall lets the package manager ask.
+    if [[ $op != pull && $op != install ]]; then
+        if (( ${#targets[@]} == 1 )); then
+            exec just --justfile "$self" _job "$op" "${targets[0]}"
+        fi
         fails=$(mktemp -d)
         trap 'rm -rf -- "$fails"' EXIT
         exec 3<&0
         running=0
         for d in "${targets[@]}"; do
-            if (( running >= jobs )); then
-                wait -n || true
-                running=$((running - 1))
-            fi
-            { job "$d" || touch -- "$fails/$d"; } <&3 &
+            if (( running >= jobs )); then wait -n || true; running=$((running - 1)); fi
+            { just --justfile "$self" _job "$op" "$d" || touch -- "$fails/$d"; } <&3 &
             running=$((running + 1))
         done
         wait
         failed=$(cd "$fails" && ls)
-        if [[ -n $failed ]]; then
-            echo "just $op . failed in:" $failed >&2
-            exit 1
-        fi
+        [[ -z $failed ]] || { echo "just $op . failed in:" $failed >&2; exit 1; }
         exit 0
     fi
 
-    if [[ ! -d $name ]]; then
-        echo "no directory '$name'. Directories with a justfile: $(dirs)" >&2
+    # One question for every package the directories need.
+    plan=() total=0
+    for d in "${targets[@]}"; do
+        has "$d" packages || continue
+        pkgs=$(just --justfile "$d/justfile" packages)
+        [[ -n $pkgs ]] || continue
+        plan+=("$(printf '%-8s needs: %s' "$d" "$pkgs")")
+        total=$((total + $(wc -w <<<"$pkgs")))
+    done
+    if (( total )); then
+        printf '%s\n' "${plan[@]}"
+        if [[ ${DOTFILES_YES:-} != 1 ]]; then
+            if [[ $op == pull ]]; then q="Download these $total packages (not installing them)?"; else q="Install these $total packages?"; fi
+            if ! { exec 4</dev/tty; } 2>/dev/null; then
+                echo "$q No terminal to ask on; rerun with DOTFILES_YES=1 to agree in advance." >&2
+                exit 1
+            fi
+            read -r -u 4 -p "$q [Y/n] " answer
+            exec 4<&-
+            if [[ $answer == [nN]* ]]; then
+                echo "Nothing changed."
+                exit 1
+            fi
+        fi
+        sudo -v
+        export DOTFILES_YES=1
+    fi
+
+    # Each directory's output goes to its own log; the terminal gets one
+    # line per finished directory.
+    mkdir -p -- "$logs"
+    tty=; [[ -t 1 ]] && tty=1
+    paint() { if [[ -n $tty ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi; }
+    took() { if (( $1 >= 60 )); then printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); else printf '%ds' "$1"; fi; }
+    unit() {
+        local d=$1 log="$logs/$op-$1.log" t0=$SECONDS out warns
+        if just --justfile "$self" _job "$op" "$d" >"$log" 2>&1 </dev/null; then
+            warns=$(grep -c '^warn:' "$log" || true)
+            if (( warns )); then
+                out="$(paint 33 '!') $(printf '%-8s %-8s %s' "$d" "$op" "$(took $((SECONDS - t0)))")  $(grep -m1 '^warn:' "$log")"
+            else
+                out="$(paint 32 '✓') $(printf '%-8s %-8s %s' "$d" "$op" "$(took $((SECONDS - t0)))")"
+            fi
+            printf '%s\n' "$out"
+        else
+            out="$(paint 31 '✗') $(printf '%-8s %-8s failed after %s' "$d" "$op" "$(took $((SECONDS - t0)))")"
+            printf '%s\n%s\n  log: %s\n' "$out" "$(tail -n 10 "$log" | sed 's/^/    /')" "$log"
+            return 1
+        fi
+    }
+    echo "Running $op in: ${targets[*]} (logs: $logs)"
+    t0=$SECONDS
+    fails=$(mktemp -d)
+    trap 'rm -rf -- "$fails"' EXIT
+    running=0
+    for d in "${targets[@]}"; do
+        if (( running >= jobs )); then wait -n || true; running=$((running - 1)); fi
+        { unit "$d" || touch -- "$fails/$d"; } &
+        running=$((running + 1))
+    done
+    wait
+    failed=$(cd "$fails" && ls)
+    n=${#targets[@]}
+    if [[ -n $failed ]]; then
+        echo "$(( n - $(wc -w <<<"$failed") ))/$n done in $(took $((SECONDS - t0))); failed:" $failed >&2
         exit 1
     fi
-    if [[ ! -f $name/justfile ]]; then
-        echo "'$name' has no justfile yet. Directories with a justfile: $(dirs)" >&2
-        exit 1
+    echo "$n/$n done in $(took $((SECONDS - t0)))"
+
+# Everything op means for one directory: install first runs the directory's
+# pull if it has one that has not succeeded yet through this justfile.
+[no-exit-message]
+_job op dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    op={{ quote(op) }} d={{ quote(dir) }}
+    # A successful pull is recorded here, so install pulls only once.
+    state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+    has() { [[ " $(just --justfile "$1/justfile" --summary) " == *" $2 "* ]]; }
+    run() {
+        just --justfile "$d/justfile" "$1" || return
+        if [[ $1 == pull ]]; then
+            mkdir -p -- "$state/$d" && touch -- "$state/$d/pulled"
+        fi
+    }
+    if [[ $op == install && ! -e $state/$d/pulled ]] && has "$d" pull; then
+        echo "== $d: pull (not pulled yet)"
+        run pull || { echo "== $d: pull FAILED"; exit 1; }
     fi
-    if ! has "$name" "$op"; then
-        echo "$name has no '$op' recipe. It has: $(just --justfile "$name/justfile" --summary)" >&2
-        exit 1
-    fi
-    job "$name"
+    run "$op"
