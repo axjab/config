@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop and xdg.
+#
+# Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
+# real user config is touched. PATH is built from scratch with fakes for
+# sudo, apt-get, dpkg-query, pacman and the component binaries; nothing is
+# installed or downloaded.
+set -u
+
+REPO=$(cd -- "$(dirname -- "$0")/.." && pwd)
+JUST=${JUST:-$(command -v just)} || { echo "FAIL just is not installed"; exit 1; }
+base=${TMPDIR:-/tmp}
+tmp=$(mktemp -d "$base/test_components.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT
+status=0
+out= code=0
+
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; printf '%s\n' "$out" | sed 's/^/    /'; [[ -f ${home:-}/calls.log ]] && sed 's/^/    log: /' "$home/calls.log"; status=1; }
+has() { printf '%s\n' "$out" | grep -qF -- "$1"; }
+logged() { grep -qxF -- "$1" "$home/calls.log"; }
+no_pkg_calls() { ! grep -qE '^(sudo|apt-get|pacman) ' "$home/calls.log"; }
+check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+
+# --- PATH without real package managers or tested tools ----------------------
+sys=$tmp/sys
+mkdir -p "$sys"
+for f in /usr/bin/*; do
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    ln -s "$f" "$sys/${f##*/}"
+done
+ln -sf "$JUST" "$sys/just"
+if node=$(command -v node); then ln -sf "$node" "$sys/node"; fi
+
+# --- fakes -------------------------------------------------------------------
+fakes=$tmp/fakes
+mkdir -p "$fakes/common" "$fakes/deb" "$fakes/arch" "$fakes/bins"
+for tool in yazi starship gopass ghostty chroncal dtop; do
+    printf '#!/bin/sh\necho "%s 99.0 (fake)"\n' "$tool" >"$fakes/bins/$tool"
+    chmod +x "$fakes/bins/$tool"
+done
+cat >"$fakes/common/sudo" <<'EOF'
+#!/bin/sh
+echo "sudo $*" >>"$CALLS"
+[ "$1" != -v ] || exit 0
+exec "$@"
+EOF
+cat >"$fakes/deb/dpkg-query" <<'EOF'
+#!/bin/sh
+pkg=$(eval echo "\${$#}")
+grep -qx -- "$pkg" "$FAKE_DB" 2>/dev/null || exit 1
+printf 'install ok installed'
+EOF
+cat >"$fakes/deb/apt-get" <<'EOF'
+#!/bin/sh
+echo "apt-get $*" >>"$CALLS"
+if [ "$1" = remove ]; then
+    shift
+    for p in "$@"; do
+        case $p in -*) continue ;; esac
+        grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
+        mv "$FAKE_DB.new" "$FAKE_DB"
+        rm -f "$HOME/bin/$p"
+    done
+    exit 0
+fi
+[ "$1" = install ] || exit 1
+shift
+for a in "$@"; do [ "$a" = --download-only ] && exit 0; done
+for p in "$@"; do
+    case $p in -*) continue ;; esac
+    echo "$p" >>"$FAKE_DB"
+    [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p"
+done
+EOF
+cat >"$fakes/arch/pacman" <<'EOF'
+#!/bin/sh
+echo "pacman $*" >>"$CALLS"
+case $1 in
+-Q) grep -qx -- "$2" "$FAKE_DB" 2>/dev/null ;;
+-Sw) exit 0 ;;
+-R)
+    shift
+    for p in "$@"; do
+        case $p in -*) continue ;; esac
+        grep -vx -- "$p" "$FAKE_DB" >"$FAKE_DB.new" || :
+        mv "$FAKE_DB.new" "$FAKE_DB"
+        rm -f "$HOME/bin/$p"
+    done ;;
+-S)
+    shift
+    for p in "$@"; do
+        case $p in -*) continue ;; esac
+        echo "$p" >>"$FAKE_DB"
+        [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p"
+    done ;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "$fakes/common/"* "$fakes/deb/"* "$fakes/arch/"*
+
+fresh() {
+    os=$1
+    home=$(mktemp -d "$tmp/home.XXXXXX")
+    mkdir -p "$home/bin" "$home/.config"
+    : >"$home/calls.log"
+    : >"$home/installed"
+}
+path_for() {
+    case $os in
+    debian) echo "$home/bin:$fakes/common:$fakes/deb:$sys" ;;
+    arch)   echo "$home/bin:$fakes/common:$fakes/arch:$sys" ;;
+    esac
+}
+rj() {
+    local dir=$1; shift
+    local -a vars=()
+    while [[ $1 != -- ]]; do vars+=("$1"); shift; done
+    shift
+    out=$(env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+        XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" \
+        CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_BINS="$fakes/bins" \
+        "${vars[@]}" "$JUST" --justfile "$REPO/$dir/justfile" "$@" 2>&1)
+    code=$?
+}
+
+# --- yazi --------------------------------------------------------------------
+fresh debian
+rj yazi -- packages
+check 'yazi packages: yazi when missing' '[[ $code -eq 0 && $out == yazi ]] && no_pkg_calls'
+rj yazi DOTFILES_YES=1 -- pull
+check 'yazi pull: downloads only with -y' '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only yazi" && [[ ! -e $home/bin/yazi && ! -e $home/.config/yazi ]]'
+fresh debian
+rj yazi DOTFILES_YES=1 -- install
+check 'yazi install: apt-get -y yazi and links all 4 files' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/yazi/keymap.toml") == "$REPO/yazi/keymap.toml" && $(readlink "$home/.config/yazi/yazi.toml") == "$REPO/yazi/yazi.toml" && $(readlink "$home/.config/yazi/theme.toml") == "$REPO/yazi/theme.toml" && $(readlink "$home/.config/yazi/vfs.toml") == "$REPO/yazi/vfs.toml" && ! -e $home/.config/yazi/justfile ]] && logged "sudo apt-get install -y yazi"'
+rj yazi -- install
+check 'yazi install again: no package call, links kept' '[[ $code -eq 0 ]] && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
+rj yazi -- doctor
+check 'yazi doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   yazi 99.0 (fake)" && has "no problems found"'
+rj yazi YAZI_CONFIG_HOME=/elsewhere -- doctor
+check 'yazi doctor: YAZI_CONFIG_HOME elsewhere fails' '[[ $code -ne 0 ]] && has "YAZI_CONFIG_HOME=/elsewhere"'
+rj yazi -- uninstall
+check 'yazi uninstall: removes links and package' \
+    '[[ $code -eq 0 && ! -L $home/.config/yazi/yazi.toml && ! -e $home/bin/yazi ]] && logged "sudo apt-get remove yazi"'
+fresh debian
+mkdir -p "$home/.config/yazi" && echo mine >"$home/.config/yazi/vfs.toml"
+rj yazi -- install
+check 'yazi install: refuses foreign file before any link or package call' \
+    '[[ $code -ne 0 && ! -L $home/.config/yazi/keymap.toml && $(cat "$home/.config/yazi/vfs.toml") == mine ]] && no_pkg_calls'
+rj yazi -- uninstall
+check 'yazi uninstall: leaves foreign file alone' '[[ $code -eq 0 && $(cat "$home/.config/yazi/vfs.toml") == mine ]] && has "left alone"'
+fresh arch
+rj yazi DOTFILES_YES=1 -- install
+check 'yazi arch install: pacman --noconfirm' '[[ $code -eq 0 && -x $home/bin/yazi ]] && logged "sudo pacman -S --needed --noconfirm yazi"'
+
+# --- starship ----------------------------------------------------------------
+fresh debian
+rj starship -- packages
+check 'starship packages: starship when missing' '[[ $code -eq 0 && $out == starship ]] && no_pkg_calls'
+rj starship DOTFILES_YES=1 -- pull
+check 'starship pull: downloads only with -y' '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only starship" && [[ ! -e $home/bin/starship ]]'
+fresh debian
+rj starship DOTFILES_YES=1 -- install
+check 'starship install: apt-get -y starship and links starship.toml' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/starship.toml") == "$REPO/starship/config" ]] && logged "sudo apt-get install -y starship"'
+rj starship -- doctor
+check 'starship doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   starship 99.0 (fake)" && has "no problems found"'
+rj starship STARSHIP_CONFIG=/elsewhere -- doctor
+check 'starship doctor: STARSHIP_CONFIG elsewhere fails' '[[ $code -ne 0 ]] && has "STARSHIP_CONFIG=/elsewhere"'
+rj starship -- uninstall
+check 'starship uninstall: removes link and package' \
+    '[[ $code -eq 0 && ! -L $home/.config/starship.toml && ! -e $home/bin/starship ]] && logged "sudo apt-get remove starship"'
+fresh debian
+echo mine >"$home/.config/starship.toml"
+rj starship -- install
+check 'starship install: refuses foreign file before package call' \
+    '[[ $code -ne 0 && $(cat "$home/.config/starship.toml") == mine ]] && no_pkg_calls'
+fresh arch
+rj starship DOTFILES_YES=1 -- install
+check 'starship arch install: pacman --noconfirm' '[[ $code -eq 0 && -x $home/bin/starship ]] && logged "sudo pacman -S --needed --noconfirm starship"'
+
+# --- gopass ------------------------------------------------------------------
+fresh debian
+rj gopass -- packages
+check 'gopass packages: gopass when missing' '[[ $code -eq 0 && $out == gopass ]] && no_pkg_calls'
+rj gopass DOTFILES_YES=1 -- pull
+check 'gopass pull: downloads only with -y' '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only gopass" && [[ ! -e $home/bin/gopass ]]'
+fresh debian
+rj gopass DOTFILES_YES=1 -- install
+check 'gopass install: apt-get -y gopass and links config only' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/gopass/config") == "$REPO/gopass/config" && ! -e $home/.config/gopass/reset-gopass.sh ]] && logged "sudo apt-get install -y gopass"'
+rj gopass -- doctor
+check 'gopass doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   gopass 99.0 (fake)" && has "no problems found"'
+rj gopass GOPASS_CONFIG=/elsewhere -- doctor
+check 'gopass doctor: GOPASS_CONFIG elsewhere fails' '[[ $code -ne 0 ]] && has "GOPASS_CONFIG=/elsewhere"'
+rj gopass -- uninstall
+check 'gopass uninstall: removes link and package' \
+    '[[ $code -eq 0 && ! -L $home/.config/gopass/config && ! -e $home/bin/gopass ]] && logged "sudo apt-get remove gopass"'
+fresh debian
+mkdir -p "$home/.config/gopass" && echo mine >"$home/.config/gopass/config"
+rj gopass -- install
+check 'gopass install: refuses foreign file before package call' \
+    '[[ $code -ne 0 && $(cat "$home/.config/gopass/config") == mine ]] && no_pkg_calls'
+fresh arch
+rj gopass DOTFILES_YES=1 -- install
+check 'gopass arch install: pacman --noconfirm' '[[ $code -eq 0 && -x $home/bin/gopass ]] && logged "sudo pacman -S --needed --noconfirm gopass"'
+
+# --- ghostty (config-only) ---------------------------------------------------
+fresh debian
+rj ghostty -- install
+check 'ghostty install: links config and themes without justfile or pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/ghostty/config") == "$REPO/ghostty/config" && $(readlink "$home/.config/ghostty/themes") == "$REPO/ghostty/themes" && ! -e $home/.config/ghostty/justfile ]] && no_pkg_calls'
+rj ghostty -- doctor
+check 'ghostty doctor: warns when binary absent, still exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: ghostty is not on PATH" && has "no problems found"'
+cp "$fakes/bins/ghostty" "$home/bin/ghostty"
+rj ghostty -- doctor
+check 'ghostty doctor: ok when binary present' '[[ $code -eq 0 ]] && has "ok:   ghostty 99.0 (fake)"'
+rj ghostty -- uninstall
+check 'ghostty uninstall: removes both links' '[[ $code -eq 0 && ! -L $home/.config/ghostty/config && ! -L $home/.config/ghostty/themes ]]'
+fresh debian
+mkdir -p "$home/.config/ghostty" && echo mine >"$home/.config/ghostty/themes"
+rj ghostty -- install
+check 'ghostty install: refuses foreign target without partial link' \
+    '[[ $code -ne 0 && ! -L $home/.config/ghostty/config && $(cat "$home/.config/ghostty/themes") == mine ]]'
+
+# --- chroncal (config-only) --------------------------------------------------
+fresh debian
+rj chroncal -- install
+check 'chroncal install: links config.toml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/chroncal/config.toml") == "$REPO/chroncal/config.toml" && ! -e $home/.config/chroncal/justfile ]] && no_pkg_calls'
+rj chroncal -- doctor
+check 'chroncal doctor: warns when binary absent, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: chroncal is not on PATH" && has "no problems found"'
+rj chroncal -- uninstall
+check 'chroncal uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/chroncal/config.toml ]]'
+rj chroncal -- doctor
+check 'chroncal doctor after uninstall: fails missing link' '[[ $code -ne 0 ]] && has "1 problem(s) found"'
+
+# --- dtop (config-only) ------------------------------------------------------
+fresh debian
+rj dtop -- install
+check 'dtop install: links config.yml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/dtop/config.yml") == "$REPO/dtop/config.yml" && ! -e $home/.config/dtop/justfile ]] && no_pkg_calls'
+rj dtop -- doctor
+check 'dtop doctor: warns when binary absent, exits 0' \
+    '[[ $code -eq 0 ]] && has "warn: dtop is not on PATH" && has "no problems found"'
+rj dtop -- uninstall
+check 'dtop uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/dtop/config.yml ]]'
+
+# --- xdg (config-only) -------------------------------------------------------
+fresh debian
+rj xdg -- install
+check 'xdg install: links dirs and portals.conf without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/user-dirs.dirs") == "$REPO/xdg/dirs" && $(readlink "$home/.config/xdg-desktop-portal/niri-portals.conf") == "$REPO/xdg/portals.conf" ]] && no_pkg_calls'
+rj xdg -- doctor
+check 'xdg doctor: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+rj xdg -- uninstall
+check 'xdg uninstall: removes both links' \
+    '[[ $code -eq 0 && ! -L $home/.config/user-dirs.dirs && ! -L $home/.config/xdg-desktop-portal/niri-portals.conf ]]'
+fresh debian
+mkdir -p "$home/.config/xdg-desktop-portal" && echo mine >"$home/.config/xdg-desktop-portal/niri-portals.conf"
+rj xdg -- install
+check 'xdg install: refuses foreign portals.conf without linking user-dirs.dirs' \
+    '[[ $code -ne 0 && ! -L $home/.config/user-dirs.dirs && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]]'
+rj xdg -- uninstall
+check 'xdg uninstall: leaves foreign portals.conf alone' \
+    '[[ $code -eq 0 && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]] && has "left alone"'
+
+exit $status
