@@ -12,7 +12,7 @@ open questions. Newest first.
 - `server` stays as it is until we discuss its design.
 - `apt`, `bootstrap`, `hostdr`, `hosts` and `u2f_mappings` stay as
   placeholders; populating them is the next roadmap item.
-- Open question: convert, archive, or drop `ly`?
+- Archived `ly` as `zzz/ly.tar` and removed the directory.
 
 ## 2026-12-22 — edit recipes: tests and validation fix
 

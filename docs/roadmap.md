@@ -17,7 +17,6 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 ## Next
 
 1. `next` Populate the placeholder directories `apt`, `bootstrap`, `hostdr`, `hosts` and `u2f_mappings`. They are kept on purpose; follow [component-requests.md](component-requests.md) for each.
-2. `needs decision` `ly`: convert, archive, or drop it.
 
 ## Planned, each needing a design discussion first
 
@@ -36,5 +35,5 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 ## Loose ends
 
 - `needs decision` [last-session.md](last-session.md) contains private host details (location, GPG fingerprint); removing them from history means a rewrite.
-- `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `timewarrior.tar`, and `yubikeys.yml` backups: keep, archive, or remove them.
+- `needs decision` [../zzz/](../zzz/) contains `aichat.tar`, `ly.tar`, `timewarrior.tar`, and `yubikeys.yml` backups: keep, archive, or remove them.
 - `planned` A fresh host without Go 1.24+ gets the plain output; `just build` now explains the requirement clearly.
