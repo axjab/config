@@ -35,7 +35,9 @@ From the repository root:
 ```sh
 just install <component>   # one component, e.g. `just install helix`
 just install .             # every component that implements install
-just pull .                # fetch prerequisites only
+just pull .                # update this repository, then fetch prerequisites
+just push                  # publish this repository's commits
+just sync                  # pull ., then push
 just doctor <component>    # read-only checks
 just uninstall <component> # reverse an install
 just edit <component>      # edit a component's managed config

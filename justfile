@@ -9,8 +9,33 @@ help:
 # How many directories `.` runs at once.
 jobs := env("JOBS", "5")
 
-# Fetch prerequisites (no dir: choose)
-pull dir="": (_forward "pull" dir)
+# Update this repository, then fetch prerequisites (no dir: choose)
+[no-exit-message]
+pull dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    code=0
+    # A copy without .git has nothing to update. If the update fails, the
+    # components are still pulled, but the result is a failure.
+    if [[ -e .git ]]; then bash tools/repo.sh pull || code=1; fi
+    # A new just process, because the update may have changed this file.
+    just --justfile {{ quote(justfile()) }} _forward pull {{ quote(dir) }} || code=$?
+    exit "$code"
+
+# Publish this repository's commits upstream (never commits, never forces)
+[no-exit-message]
+push:
+    @bash tools/repo.sh push
+
+# pull . and then push
+[no-exit-message]
+sync:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    code=0
+    just --justfile {{ quote(justfile()) }} pull . || code=1
+    just --justfile {{ quote(justfile()) }} push || code=1
+    exit "$code"
 
 # Apply to this user (no dir: choose)
 install dir="": (_forward "install" dir)

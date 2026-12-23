@@ -194,6 +194,20 @@ Observe: `rm` refuses because `demo` is not committed. In a throwaway clone,
 commit `demo` first: `rm` then asks, and answering `y` leaves `demo.tar` in
 `zzz` and no `demo` directory. Clean up with `rm -r demo`.
 
+## pull, push and sync
+
+```sh
+just pull xdg; just pull bat
+git log --oneline '@{upstream}..HEAD'
+just push
+just sync
+```
+
+Observe: `pull` first reports on the repository; `xdg` then fails because it
+has no `pull` recipe, while `bat` is pulled. `push` publishes exactly the
+commits `git log` listed, or says there is nothing to publish. `sync` pulls
+every component and then pushes.
+
 ## Refusal check
 
 Install a foreign file, for example:

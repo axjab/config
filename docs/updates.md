@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — pull, push and sync
+
+- From the root, `just pull` now updates this repository first, then pulls the
+  chosen components. It only fast-forwards; otherwise it leaves the checkout
+  alone, still pulls the components, and exits 1.
+- Added `just push`, which publishes existing commits and never forces, and
+  `just sync`, which runs `pull .` and then `push`. Neither commits anything.
+- This replaces the planned `update` and an earlier decision that `pull` never
+  touches the checkout.
+- Open question: should `sync` also cover component data, such as `gopass`?
+
 ## 2026-12-22 — repository install script
 
 - Added [../install.sh](../install.sh): clones `https://github.com/axjab/config.git`

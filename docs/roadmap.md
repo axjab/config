@@ -16,6 +16,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` `connect`: read-only check of the internet, `alj.cx`, `firelink` and `majula` (`tools/connect.sh`).
 - `done` `add` (alias `new`): create a config-only component from the template (`tools/add.sh`).
 - `done` `rm`: uninstall a component, archive it in `zzz/` and delete it (`tools/rm.sh`).
+- `done` `pull` also updates this repository; `push` publishes its commits; `sync` does both (`tools/repo.sh`). Replaces the planned `update`.
 
 ## Next
 
@@ -24,8 +25,7 @@ Nothing is ready to start: every remaining item below needs a decision first.
 ## Planned, each needing a design discussion first
 
 - `needs decision` Git lifecycle: commit managed changes after an operation and publish them through one background worker per repository (open decision 6 in [architecture.md](architecture.md)).
-- `needs decision` `update`
-- `needs decision` `sync`
+- `needs decision` `sync` for component data, such as `gopass`.
 - `needs decision` `purge`: deep clean, for example the helix grammars `uninstall` keeps.
 - `needs decision` `daemon`
 - `needs decision` `kindle`

@@ -82,8 +82,9 @@ This is illustrative syntax. Validate the final Justfile against the installed J
 The root should support aggregate operations such as:
 
 - `just install .` — install all eligible components.
-- `just pull .` — pull dependencies for all eligible components.
-- `just sync` — run every child component that defines `sync`.
+- `just pull .` — update this repository, then pull dependencies for all eligible components.
+- `just push` — publish this repository's commits.
+- `just sync` — `pull .`, then `push`.
 - `just doctor` — run diagnostics for components that define `doctor`.
 
 The key requirement is **discovery, not a maintained list**. A root operation should inspect immediate child directories for `justfile` files, ask each Justfile which public recipes it provides (for example, using `just --summary`), and run only those that implement the requested operation.
@@ -185,7 +186,7 @@ Examples include downloading or refreshing package metadata, bootstrap assets, a
 
 `pull` should make later installation possible offline when the required material has already been fetched. It is not synonymous with `install`.
 
-`just pull .` means pull the prerequisites for all components that implement `pull`. It does **not** mean update this repository's own Git checkout. Updating the manager repository is a separate, explicit operation; do not conflate dependency acquisition with fetching or rebasing the source checkout.
+From the root, `pull` first updates this repository's checkout and then pulls the prerequisites of the chosen components (`tools/repo.sh pull`). It fetches and fast-forwards only. If upstream is unreachable, the branches have diverged, or an incoming file has local changes, the checkout stays as it is, the components are still pulled, and the run exits 1. Because linked configuration points into the checkout, an update takes effect immediately for linked files; `pull` names the components that changed. `pull` inside a component directory, and the `pull` that `install` runs for itself, do not touch the checkout.
 
 ### `install`
 
@@ -230,17 +231,15 @@ Provide a deliberate component removal workflow. Depending on the component, thi
 
 `just rm <name>` runs `tools/rm.sh`. After confirmation on a terminal it runs the component's `uninstall`, archives the directory as `zzz/<name>.tar`, compares the archive with the directory and only then deletes it. It refuses uncommitted or ignored files, an existing archive, and anything that is not a component. It commits nothing.
 
-### `update`
+### `push`
 
-Coordinate repository updates and, where explicitly requested, system updates. Keep these scopes distinguishable. Connecting, pulling Git changes, committing local changes, pushing changes, and running package-manager upgrades are different operations and should not be bundled invisibly.
-
-The precise policy for system upgrades and Git update direction remains to be decided. In particular, repository self-updates, component dependency pulls, local commits, remote pushes, and OS package upgrades are separate actions even if a future high-level workflow coordinates them.
+Publish this repository's existing commits to the upstream branch (`tools/repo.sh push`). It lists them, never commits, and never forces: when upstream has other commits, the push is refused.
 
 ### `sync`
 
-Synchronize component data and repositories with their remotes. The intended direction includes fetching remote changes and publishing local changes that belong to the managed repository.
+`just sync` is `just pull .` followed by `just push`. The push is attempted even if the pull failed, which is safe because it cannot overwrite upstream. It creates no commits. Synchronizing component data, such as a `gopass` store, is not covered yet and remains an open decision.
 
-A root `just sync` should discover all child Justfiles that define `sync`, then run those components concurrently when safe. Components without `sync` are not part of the operation.
+OS package upgrades belong to none of these operations.
 
 Git operations that share a working tree must be serialized. A single worker should own commit/push operations for a given repository rather than allowing every concurrent component to race.
 
@@ -369,7 +368,7 @@ The non-negotiable safety boundary is that unrelated working-tree changes must n
 
 ### 7. Dependency pull versus repository update
 
-`pull .` was defined as acquiring prerequisites for all components that implement `pull`. It is not a command to update the root repository's own checkout. Updating the source repository, pulling component dependencies, and upgrading system packages are distinct actions and must remain distinguishable.
+`pull .` was first defined as acquiring prerequisites only, not as updating the repository's own checkout, and a separate `update` was planned. The user replaced this on 2026-12-22: `pull` is everything incoming (the checkout and component prerequisites), `push` is outgoing, and `sync` is both. There is no `update`. Upgrading system packages remains a distinct action.
 
 ## Open decisions
 
@@ -379,7 +378,7 @@ These were raised but not finalized:
 2. Whether aggregate discovery should support opt-in deeper nesting. Today it inspects immediate child directories only.
 3. Output mode for `doctor` and `uninstall` with `.`: they currently stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
-5. Exact meaning and direction of `update`.
+5. Whether and how `sync` covers component data, such as `gopass`.
 6. Git commit policy, background queue/worker design, conflict handling, and offline retry.
 7. Exact daemon behavior and whether it reconciles automatically or only reports state.
 8. Exact host enrollment contract with Hosts of Embers.
