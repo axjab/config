@@ -5,7 +5,7 @@
 #   pull      download the package without installing it (network)
 #   install   install the package, link config (offline once pull has run)
 #   uninstall remove the config links and the yazi package
-#   edit      list the managed config sources (multiple files)
+#   edit      choose a file, edit it, then check it
 #   doctor    check the command and the config links (read-only)
 #
 # Config files are linked individually (not the whole directory) so this
@@ -108,16 +108,12 @@ uninstall:
 packages:
     @command -v yazi >/dev/null || echo yazi
 
-# Edit yazi configuration; multiple files, so list their sources
-edit:
+# Choose a config file, edit it and check its TOML syntax
+edit file="":
     #!/usr/bin/env bash
     set -euo pipefail
-    from={{ quote(src) }} to={{ quote(config_dir) }}
-    echo "yazi has multiple config files; edit the source directly:"
-    for name in {{ files }}; do
-        if [[ -f $from/$name ]]; then printf '  %s\n' "$from/$name"; fi
-    done
-    echo "installed: $to/<file> -> $from/<file> for each listed file"
+    from={{ quote(src) }}
+    bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} $(printf 'toml:%s ' {{ files }})
 
 # Diagnose (read-only)
 doctor:

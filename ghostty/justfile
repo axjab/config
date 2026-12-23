@@ -5,7 +5,7 @@
 # on PATH.
 #   install   link config and themes into ~/.config/ghostty
 #   uninstall remove the links
-#   edit      list the managed config and theme sources (multiple files)
+#   edit      choose a file, edit it, then check it
 #   doctor    check ghostty and the links (read-only)
 #
 # `config` and `themes` are linked individually (not the whole directory)
@@ -60,16 +60,14 @@ uninstall:
         fi
     done
 
-# Edit ghostty configuration; multiple files, so list their sources
-edit:
+# Choose the config or a theme, edit it and check it
+edit file="":
     #!/usr/bin/env bash
     set -euo pipefail
-    from={{ quote(src) }} to={{ quote(config_dir) }}
-    echo "ghostty has a config file and a themes directory; edit the source directly:"
-    for f in "$from/config" "$from"/themes/*; do
-        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
-    done
-    echo "installed: $to/config -> $from/config, $to/themes -> $from/themes"
+    from={{ quote(src) }}
+    cd -- "$from"
+    bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
+        ghostty:config $(printf 'ghostty:%s ' themes/*)
 
 # Diagnose (read-only)
 doctor:

@@ -205,6 +205,16 @@ Observe: after you change and save the file, the diff appears with
 `Commit this? [Y/n]`. Enter commits only that file; `n` keeps the edit
 uncommitted. Without a change it says there is nothing to commit.
 
+```sh
+just edit helix
+just edit helix lang.toml
+just edit niri config.kdl
+```
+
+Observe: the first lists two files and asks for a number or name; an empty
+answer changes nothing. The second opens `lang.toml` directly. `niri` and
+`ghostty` files are checked by the program itself when it is installed.
+
 ## pull, push and sync
 
 ```sh

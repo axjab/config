@@ -60,13 +60,13 @@ uninstall dir="": (_forward "uninstall" dir)
 # Diagnose (read-only)
 doctor dir="": (_forward "doctor" dir)
 
-# Edit one component's config, then offer to commit the change
+# Edit one component's config (some have several files), then offer to commit
 [no-exit-message]
-edit dir="":
+edit dir="" file="":
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ -e .git ]]; then exec bash tools/edit.sh {{ quote(dir) }}; fi
-    exec just --justfile {{ quote(justfile()) }} _forward edit {{ quote(dir) }}
+    if [[ -e .git ]]; then exec bash tools/edit.sh {{ quote(dir) }} {{ quote(file) }}; fi
+    exec just --justfile {{ quote(justfile()) }} _forward edit {{ quote(dir) }} {{ quote(file) }}
 
 # Check the internet, alj.cx, firelink and majula (read-only)
 connect:
@@ -179,7 +179,7 @@ shell:
 # DOTFILES_YES=1, and their output goes to one log file each.
 # Errors explain themselves, so just's own "recipe failed" line is suppressed.
 [no-exit-message]
-_forward op dir:
+_forward op dir arg="":
     #!/usr/bin/env bash
     set -euo pipefail
     op={{ quote(op) }} name={{ quote(dir) }} jobs={{ quote(jobs) }}
@@ -245,7 +245,7 @@ _forward op dir:
     # the point, and uninstall lets the package manager ask.
     if [[ $op != pull && $op != install ]]; then
         if (( ${#targets[@]} == 1 )); then
-            exec just --justfile "$self" _job "$op" "${targets[0]}"
+            exec just --justfile "$self" _job "$op" "${targets[0]}" {{ quote(arg) }}
         fi
         fails=$(mktemp -d)
         trap 'rm -rf -- "$fails"' EXIT
@@ -429,15 +429,15 @@ _forward op dir:
 # Everything op means for one directory: install first runs the directory's
 # pull if it has one that has not succeeded yet through this justfile.
 [no-exit-message]
-_job op dir:
+_job op dir arg="":
     #!/usr/bin/env bash
     set -euo pipefail
-    op={{ quote(op) }} d={{ quote(dir) }}
+    op={{ quote(op) }} d={{ quote(dir) }} arg={{ quote(arg) }}
     # A successful pull is recorded here, so install pulls only once.
     state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
     has() { [[ " $(just --justfile "$1/justfile" --summary) " == *" $2 "* ]]; }
     run() {
-        just --justfile "$d/justfile" "$1" || return
+        just --justfile "$d/justfile" "$1" ${arg:+"$arg"} || return
         if [[ $1 == pull ]]; then
             mkdir -p -- "$state/$d" && touch -- "$state/$d/pulled"
         fi

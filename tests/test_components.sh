@@ -706,6 +706,8 @@ edit_copy() {
     rm -rf "$tmp/edit"
     mkdir -p "$tmp/edit"
     cp -R "$REPO/$1" "$tmp/edit/$1"
+    mkdir "$tmp/edit/tools"
+    cp "$REPO/tools/edit-files.sh" "$tmp/edit/tools/"
     fresh debian
 }
 edit_checked() { # dir file valid-label error-label needs
@@ -759,13 +761,61 @@ for spec in bat:config gnupg:gpg-agent.conf gopass:config; do
     check "$dir edit: opens the source and reports no validator" \
         '[[ $code -eq 0 ]] && has "no format validation" && grep -qx "# edited" "$tmp/edit/$dir/$file"'
 done
-for spec in bash:rc ghostty:config helix:config.toml niri:config.kdl xdg:dirs yazi:yazi.toml; do
-    dir=${spec%%:*} file=${spec#*:}
-    fresh debian
-    rj "$dir" VISUAL=false EDITOR=false -- edit
-    check "$dir edit: lists sources without opening an editor" \
-        '[[ $code -eq 0 ]] && has "  $REPO/$dir/$file" && has "installed:"'
+# Components with several files. rj_tty types TEXT on a terminal; rj_notty has none.
+multi_env() {
+    env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$(path_for)" CALLS="$home/calls.log" \
+        VISUAL="$visual" EDITOR=false "$@"
+}
+rj_notty() {
+    out=$(multi_env setsid -w "$JUST" --justfile "$tmp/edit/$dir/justfile" "$@" 2>&1 </dev/null)
+    code=$?
+}
+rj_tty() {
+    local text=$1; shift
+    out=$( (sleep 1; printf '%s\n' "$text"; sleep 1) | multi_env timeout 30 script -qec \
+        "$(printf '%q ' "$JUST" --justfile "$tmp/edit/$dir/justfile" "$@")" /dev/null 2>&1 | tr -d '\r'
+        exit "${PIPESTATUS[1]}")
+    code=$?
+}
+for spec in bash:dsl/03-has.sh:shell ghostty:themes/dankcolors:ghostty helix:lang.toml:TOML \
+    niri:dms/binds.kdl:niri xdg:dirs:shell yazi:theme.toml:TOML; do
+    IFS=: read -r dir file label <<<"$spec"
+    edit_copy "$dir"
+    visual=false
+    rj_notty edit
+    check "$dir edit: without a terminal lists its files and opens nothing" '[[ $code -eq 0 ]] && has ") $file"'
+    rj_notty edit nope
+    check "$dir edit: refuses a file it does not manage" '[[ $code -ne 0 ]] && has "is not one of"'
+    # A fake validator that rejects what ed_break writes.
+    for tool in niri ghostty; do
+        printf '#!/bin/sh\necho "%s $*" >>"$CALLS"\n! grep -rqx "if then" "%s"\n' "$tool" "$tmp/edit/$dir" >"$home/bin/$tool"
+        chmod +x "$home/bin/$tool"
+    done
+    visual=$ed_append
+    [[ $label == niri ]] && visual=true
+    rj_notty edit "$file"
+    check "$dir edit <file>: opens and checks it" '[[ $code -eq 0 ]] && has "$file has valid $label"'
+    visual=$ed_break
+    rj_notty edit "$file"
+    check "$dir edit <file>: an error fails and keeps the edit" \
+        '[[ $code -ne 0 ]] && has "(file left as edited)" && ! has "ok:" && grep -qx "if then" "$tmp/edit/$dir/$file"'
 done
+dir=helix visual=$ed_append
+edit_copy helix
+rj_tty 2 edit
+check 'picker: a number opens that file only' \
+    '[[ $code -eq 0 ]] && grep -qx "# edited" "$tmp/edit/helix/lang.toml" && ! grep -qx "# edited" "$tmp/edit/helix/config.toml"'
+rj_tty config.toml edit
+check 'picker: a name works too' '[[ $code -eq 0 ]] && grep -qx "# edited" "$tmp/edit/helix/config.toml"'
+visual=$ed_break
+rj_tty '' edit
+check 'picker: an empty answer opens nothing' '[[ $code -ne 0 ]] && has "Nothing changed." && ! grep -rqx "if then" "$tmp/edit/helix"'
+rj_tty 9 edit
+check 'picker: a number out of range is refused' '[[ $code -ne 0 ]] && has "is not one of" && ! grep -rqx "if then" "$tmp/edit/helix"'
+dir=niri visual=true
+edit_copy niri
+rj_notty edit config.kdl
+check 'a missing validator is a note, not a success claim' '[[ $code -eq 0 ]] && has "niri unavailable; skipped" && ! has "ok:"'
 
 # --- apt (repositories through the published installer) -----------------------
 cat >"$tmp/apt-installer" <<'EOS'

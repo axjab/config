@@ -76,4 +76,10 @@ export EDIT='echo bad >>config; exit 7'
 answer y a
 check 'a failed check is never committed' '[[ $code -ne 0 && $(commits) -eq 2 ]] && ! has "Commit this?"'
 
+printf 'edit file="":\n    @echo "file=[{{ file }}]"; echo x >>"{{ file }}"\n' >"$repo/b/justfile"
+git -C "$repo" add -A
+git -C "$repo" commit -qm b
+answer y b config
+check 'edit <dir> <file>: passes the file on and commits it' '[[ $code -eq 0 && $(last_files) == b/config ]] && has "file=[config]"'
+
 exit $status

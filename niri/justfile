@@ -5,7 +5,7 @@
 # default.zip out of it).
 #   install   link config.kdl and dms into ~/.config/niri
 #   uninstall remove the links
-#   edit      list the managed config sources (multiple files)
+#   edit      choose a file, edit it, then check it
 #   doctor    check niri, links, and dms/outputs.kdl (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -57,16 +57,14 @@ uninstall:
         fi
     done
 
-# Edit niri configuration; multiple files, so list their sources
-edit:
+# Choose a config file, edit it and check the whole config
+edit file="":
     #!/usr/bin/env bash
     set -euo pipefail
-    from={{ quote(src) }} to={{ quote(config_dir) }}
-    echo "niri has a config and a dms directory; edit the source directly:"
-    for f in "$from/config.kdl" "$from"/dms/*.kdl; do
-        if [[ -f $f ]]; then printf '  %s\n' "$f"; fi
-    done
-    echo "installed: $to/config.kdl -> $from/config.kdl, $to/dms -> $from/dms"
+    from={{ quote(src) }}
+    cd -- "$from"
+    bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
+        niri:config.kdl $(printf 'niri:%s ' dms/*.kdl)
 
 # Diagnose (read-only)
 doctor:

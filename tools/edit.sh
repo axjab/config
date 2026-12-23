@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run a component's edit recipe, then offer to commit what it changed.
+# Run a component's edit recipe, then offer to commit what it changed:
+# edit.sh DIR [FILE]
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -10,7 +11,7 @@ main() {
     dir=${dir%/}
     cd -- "$ROOT"
     earlier=$(list_uncommitted "$dir")
-    run_editor "$dir"
+    run_editor "$dir" "${2:-}"
     if [[ -n $earlier ]]; then
         echo "note: $dir had uncommitted changes before this edit; not committing"
         return
@@ -38,7 +39,7 @@ list_uncommitted() {
 # A failed check leaves the file as edited, so it must not be committed.
 run_editor() {
     local code=0
-    just --justfile "$ROOT/justfile" _forward edit "$1" || code=$?
+    just --justfile "$ROOT/justfile" _forward edit "$1" "$2" || code=$?
     if ((code != 0)); then
         exit "$code"
     fi

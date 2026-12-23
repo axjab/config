@@ -41,6 +41,7 @@ just sync                  # pull ., component syncs such as gopass, then push
 just doctor <component>    # read-only checks
 just uninstall <component> # reverse an install
 just edit <component>      # edit a component's config, then offer to commit it
+just edit helix lang.toml  # name the file when a component has several
 just daemon                # hourly background sync: status, start or stop (draft)
 ```
 

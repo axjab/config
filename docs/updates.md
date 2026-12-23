@@ -3,6 +3,14 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — file picker for edit
+
+- `just edit` on `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` now asks
+  which file to open, or takes it as an argument: `just edit helix lang.toml`.
+- Their files are now checked after editing: shell and TOML syntax, and the
+  `niri` and `ghostty` validators when installed. `portals.conf` has no check.
+- The `niri` and `ghostty` checks were tested with fakes only.
+
 ## 2026-12-22 — daemon draft and placeholders
 
 - Added a draft `daemon` component: an hourly systemd user timer that runs
@@ -19,8 +27,8 @@ open questions. Newest first.
   committing only that component's changed files. It never publishes.
 - It does not commit when the component already had uncommitted changes.
 - Dropped the planned hook, queue and background push worker.
-- Limitation: `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` still list
-  their files instead of opening one, so they never reach this step.
+- `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` reach this step too; see
+  the file picker entry above.
 
 ## 2026-12-22 — pull, push and sync
 
