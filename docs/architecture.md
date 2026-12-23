@@ -84,7 +84,7 @@ The root should support aggregate operations such as:
 - `just install .` — install all eligible components.
 - `just pull .` — update this repository, then pull dependencies for all eligible components.
 - `just push` — publish this repository's commits.
-- `just sync` — `pull .`, then `push`.
+- `just sync` — `pull .`, every component's own `sync`, then `push`.
 - `just doctor` — run diagnostics for components that define `doctor`.
 
 The key requirement is **discovery, not a maintained list**. A root operation should inspect immediate child directories for `justfile` files, ask each Justfile which public recipes it provides (for example, using `just --summary`), and run only those that implement the requested operation.
@@ -237,7 +237,7 @@ Publish this repository's existing commits to the upstream branch (`tools/repo.s
 
 ### `sync`
 
-`just sync` is `just pull .` followed by `just push`. The push is attempted even if the pull failed, which is safe because it cannot overwrite upstream. It creates no commits. Synchronizing component data, such as a `gopass` store, is not covered yet and remains an open decision.
+`just sync` runs `just pull .`, then the `sync` recipe of each component that defines one, then `just push`. `just sync <dir>` runs only that component's recipe. The component decides what its data is and how to exchange it; `gopass` runs `gopass sync`, and skips when gopass or its store is absent. Component syncs run one at a time, because they may ask for a passphrase. A failed step does not stop the later ones, but the run exits 1. Pushing after a failure is safe because it cannot overwrite upstream. `sync` creates no commits in this repository.
 
 OS package upgrades belong to none of these operations.
 
@@ -378,7 +378,7 @@ These were raised but not finalized:
 2. Whether aggregate discovery should support opt-in deeper nesting. Today it inspects immediate child directories only.
 3. Output mode for `doctor` and `uninstall` with `.`: they currently stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
-5. Whether and how `sync` covers component data, such as `gopass`.
+5. Settled: `sync` covers component data as defined by each component's `sync` recipe.
 6. Git commit policy, background queue/worker design, conflict handling, and offline retry.
 7. Exact daemon behavior and whether it reconciles automatically or only reports state.
 8. Exact host enrollment contract with Hosts of Embers.

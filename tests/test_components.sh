@@ -956,4 +956,23 @@ printf 'one two three\n' >>"$hosts_dir/services"
 rj_hosts edit
 check 'hosts edit: invalid line fails' '[[ $code -ne 0 ]] && has "expected SERVICE TARGET"'
 
+# --- gopass sync -------------------------------------------------------------
+fresh debian
+rj gopass -- sync
+check 'gopass sync: skipped when gopass is missing' '[[ $code -eq 0 ]] && has "skipped: gopass is not installed"'
+cat >"$home/bin/gopass" <<'EOS'
+#!/bin/sh
+if [ "$1 $2" = "config mounts.path" ]; then echo "$HOME/vault"; exit 0; fi
+echo "gopass $*" >>"$CALLS"
+exit "${GOPASS_EXIT:-0}"
+EOS
+chmod +x "$home/bin/gopass"
+rj gopass -- sync
+check 'gopass sync: skipped without a store' '[[ $code -eq 0 ]] && has "skipped: no password store" && ! logged "gopass sync"'
+mkdir "$home/vault"
+rj gopass -- sync
+check 'gopass sync: syncs an existing store' '[[ $code -eq 0 ]] && logged "gopass sync"'
+rj gopass GOPASS_EXIT=5 -- sync
+check 'gopass sync: a failure is reported' '[[ $code -ne 0 ]]'
+
 exit $status

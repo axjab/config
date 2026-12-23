@@ -27,14 +27,28 @@ pull dir="":
 push:
     @bash tools/repo.sh push
 
-# pull . and then push
+# pull ., each component's own sync, then push (with a dir: only its sync)
 [no-exit-message]
-sync:
+sync dir="":
     #!/usr/bin/env bash
     set -euo pipefail
+    self={{ quote(justfile()) }} dir={{ quote(dir) }}
+    if [[ -n $dir && $dir != . ]]; then
+        exec just --justfile "$self" _forward sync "$dir"
+    fi
     code=0
-    just --justfile {{ quote(justfile()) }} pull . || code=1
-    just --justfile {{ quote(justfile()) }} push || code=1
+    just --justfile "$self" pull . || code=1
+    # One at a time: a component may ask for a passphrase.
+    for f in */justfile; do
+        d=${f%/justfile}
+        if [[ " $(just --justfile "$f" --summary) " != *' sync '* ]]; then continue; fi
+        echo "== $d: sync"
+        if ! just --justfile "$self" _job sync "$d"; then
+            echo "== $d: sync FAILED" >&2
+            code=1
+        fi
+    done
+    just --justfile "$self" push || code=1
     exit "$code"
 
 # Apply to this user (no dir: choose)

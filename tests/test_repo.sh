@@ -89,6 +89,24 @@ run two sync
 check 'sync: pulls every component and publishes' \
     '[[ $code -eq 0 && $(head_of up) == "$(head_of two)" ]] && called "a pull" && called "b pull" && has "published: 1 commit(s)"'
 
+printf 'sync:\n    @echo "c sync" >>"$CALLS"; exit ${CFAIL:-0}\n' >"$tmp/two/c.new"
+mkdir "$tmp/two/c" && mv "$tmp/two/c.new" "$tmp/two/c/justfile"
+commit two c/config 1
+run two sync
+check 'sync: runs component sync recipes between pull and push' \
+    '[[ $code -eq 0 && $(tail -n1 "$tmp/calls") == "c sync" ]] && called "a pull" && has "== c: sync" && has "published: 1 commit(s)"'
+commit two c/config 2
+CFAIL=3 run two sync
+check 'sync: a failing component is named, the push still runs, exits 1' \
+    '[[ $code -eq 1 && $(head_of up) == "$(head_of two)" ]] && has "== c: sync FAILED"'
+run two sync c
+check 'sync <dir>: only that component' '[[ $code -eq 0 && $(cat "$tmp/calls") == "c sync" ]] && ! has "repository"'
+run two sync a
+check 'sync <dir>: a component without sync is an error' '[[ $code -eq 1 ]] && has "a has no '"'"'sync'"'"' recipe"'
+
+git -C "$tmp/one" pull -q --ff-only
+commit two b/config 3
+run two push
 commit one a/config 4
 mine=$(head_of one) upstream=$(head_of up)
 run one push

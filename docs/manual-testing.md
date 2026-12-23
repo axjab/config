@@ -206,7 +206,8 @@ just sync
 Observe: `pull` first reports on the repository; `xdg` then fails because it
 has no `pull` recipe, while `bat` is pulled. `push` publishes exactly the
 commits `git log` listed, or says there is nothing to publish. `sync` pulls
-every component and then pushes.
+every component, runs `gopass sync`, and then pushes. `just sync gopass` does
+only the password store.
 
 ## Refusal check
 

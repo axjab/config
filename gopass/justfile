@@ -4,6 +4,7 @@
 # on PATH, through sudo apt-get or pacman, which list it and ask first.
 #   pull      download the package without installing it (network)
 #   install   install the package, link config (offline once pull has run)
+#   sync      exchange password store changes with its git remotes (network)
 #   uninstall remove the config link and the gopass package
 #   edit      edit the config file (no format validator)
 #   doctor    check the command and the config link (read-only)
@@ -96,6 +97,22 @@ uninstall:
 # List packages install would add (read-only)
 packages:
     @command -v gopass >/dev/null || echo gopass
+
+# Pull and push the password stores
+sync:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v gopass >/dev/null; then
+        echo "skipped: gopass is not installed"
+        exit 0
+    fi
+    # Without a store, gopass would start its setup dialog.
+    store=$(gopass config mounts.path)
+    if [[ ! -d $store ]]; then
+        echo "skipped: no password store at ${store:-the configured path}"
+        exit 0
+    fi
+    gopass sync
 
 # Edit gopass config
 edit:

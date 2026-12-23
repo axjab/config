@@ -12,7 +12,9 @@ open questions. Newest first.
   `just sync`, which runs `pull .` and then `push`. Neither commits anything.
 - This replaces the planned `update` and an earlier decision that `pull` never
   touches the checkout.
-- Open question: should `sync` also cover component data, such as `gopass`?
+- `sync` also runs each component's own `sync` recipe, between pull and push.
+  `gopass` has the first one: it runs `gopass sync`, or skips when there is no
+  store. `just sync gopass` runs only that.
 
 ## 2026-12-22 — repository install script
 
