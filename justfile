@@ -60,8 +60,13 @@ uninstall dir="": (_forward "uninstall" dir)
 # Diagnose (read-only)
 doctor dir="": (_forward "doctor" dir)
 
-# Edit one component's config (validation happens in the component)
-edit dir="": (_forward "edit" dir)
+# Edit one component's config, then offer to commit the change
+[no-exit-message]
+edit dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -e .git ]]; then exec bash tools/edit.sh {{ quote(dir) }}; fi
+    exec just --justfile {{ quote(justfile()) }} _forward edit {{ quote(dir) }}
 
 # Check the internet, alj.cx, firelink and majula (read-only)
 connect:

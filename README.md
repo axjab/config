@@ -40,7 +40,7 @@ just push                  # publish this repository's commits
 just sync                  # pull ., component syncs such as gopass, then push
 just doctor <component>    # read-only checks
 just uninstall <component> # reverse an install
-just edit <component>      # edit a component's managed config
+just edit <component>      # edit a component's config, then offer to commit it
 ```
 
 A bare `just install` or `just pull` opens the directory picker. `install .`

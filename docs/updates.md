@@ -3,6 +3,15 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — edit offers a commit
+
+- `just edit <dir>` now shows the diff after a valid edit and asks before
+  committing only that component's changed files. It never publishes.
+- It does not commit when the component already had uncommitted changes.
+- Dropped the planned hook, queue and background push worker.
+- Limitation: `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` still list
+  their files instead of opening one, so they never reach this step.
+
 ## 2026-12-22 — pull, push and sync
 
 - From the root, `just pull` now updates this repository first, then pulls the

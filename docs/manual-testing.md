@@ -194,6 +194,17 @@ Observe: `rm` refuses because `demo` is not committed. In a throwaway clone,
 commit `demo` first: `rm` then asks, and answering `y` leaves `demo.tar` in
 `zzz` and no `demo` directory. Clean up with `rm -r demo`.
 
+## edit and commit
+
+```sh
+just edit bat
+git show --stat
+```
+
+Observe: after you change and save the file, the diff appears with
+`Commit this? [Y/n]`. Enter commits only that file; `n` keeps the edit
+uncommitted. Without a change it says there is nothing to commit.
+
 ## pull, push and sync
 
 ```sh

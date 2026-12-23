@@ -251,16 +251,15 @@ Enroll and bootstrap a host. The intended bootstrap path is a script served from
 
 The desired workflow is that managed operations do not leave repository changes disconnected from version control: when an operation changes tracked, managed repository content, those changes should be validated, committed, and queued for background publication. The user should not need to remember a separate manual Git push after every edit.
 
-A representative edit lifecycle is:
+What exists today, for `edit` from the root (`tools/edit.sh`):
 
-1. Run the component's edit workflow.
-2. Validate the resulting configuration where validation is applicable (for example, run a shell syntax check after editing shell configuration).
-3. Identify the exact repository files changed by that operation.
-4. Commit those managed changes with a meaningful message.
-5. Initiate or enqueue background publication.
-6. Return control without waiting for the remote push to finish.
+1. The component's edit recipe opens the file and validates it. A failed check ends here, uncommitted.
+2. If the component had uncommitted changes before the edit, nothing is committed.
+3. Otherwise the diff is shown and `Commit this? [Y/n]` asked. The repository is public, so this is the last look for secrets. Without a terminal, nothing is committed.
+4. Only the tracked files changed in that component are committed. New files are listed, not included.
+5. Publishing is a separate step: `just push` or `just sync`.
 
-The Git integration must work whether the component recipe was invoked directly from its directory or through root-level forwarding. That is why it cannot depend on a mandatory CLI.
+An edit run inside a component directory (`cd bat && just edit`) does not offer a commit.
 
 ### Boundaries and safeguards
 
@@ -272,11 +271,9 @@ The Git integration must work whether the component recipe was invoked directly 
 - If the remote has diverged, report the conflict and preserve local work. Do not force-push or silently overwrite either side.
 - Distinguish clearly between committed, queued, pushed, and still-pending changes. Never report a push as successful before it succeeds.
 
-### Candidate mechanism, not a decision
+### Background worker: dropped
 
-One proposal was for the shared post-commit Git hook to notify a single background worker. This would allow direct component invocations and optional shortcuts to use the same publication path. The hook, queue, worker implementation, retry policy, conflict handling, and exact enqueue trigger are **not settled**. Treat the hook as a candidate, not an architectural requirement.
-
-The goal is to publish managed repository changes automatically; the implementation must remain small and must not turn every host-only operation into an empty Git commit.
+An earlier proposal had a post-commit hook notify a queue and a background worker that pushes. The owner dropped it on 2026-12-22 in favour of `just push` and `just sync`, which the `daemon` component can run on a timer.
 
 ## Safety and implementation constraints
 
@@ -379,7 +376,7 @@ These were raised but not finalized:
 3. Output mode for `doctor` and `uninstall` with `.`: they currently stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
 5. Settled: `sync` covers component data as defined by each component's `sync` recipe.
-6. Git commit policy, background queue/worker design, conflict handling, and offline retry.
+6. Settled for `edit`: ask, then commit only that component. Whether other operations should commit is open.
 7. Exact daemon behavior and whether it reconciles automatically or only reports state.
 8. Exact host enrollment contract with Hosts of Embers.
 
