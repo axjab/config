@@ -50,7 +50,7 @@ The root Justfile provides convenience across components:
 
 Do not add a mandatory central CLI, component registry, manifest, custom dispatcher framework, custom DSL, or Just module/import hierarchy. The user must be able to enter a component directory and operate it directly.
 
-An optional CLI may be added later as a thin shortcut. For example, `environment edit env` could simply invoke the `edit` recipe in the `env` component. It must not contain the business logic or become the only interface.
+An optional CLI may be added later as a thin shortcut. (The owner now wants more than a shortcut: see the `cli` section of [planned.md](planned.md). Until that is discussed, the rules here stand.) For example, `environment edit env` could simply invoke the `edit` recipe in the `env` component. It must not contain the business logic or become the only interface.
 
 ## Justfile model
 
@@ -213,7 +213,7 @@ Run local diagnostics, using `host-doctor` where appropriate. Report findings an
 
 Inspect lifecycle state for managed services or components: whether required material is downloaded, installed, running, and healthy.
 
-A future daemon may perform background synchronization when it is running and connectivity is available. That is future behavior, not a prerequisite for the basic component model.
+The `daemon/` component is a draft of this: a systemd user timer that runs `just sync` every hour. `just daemon [status|start|stop]` controls it. Installing it does not start it, because `sync` publishes to a public repository. It never commits, and a sync that would need to ask something fails instead. The basic component model does not depend on it.
 
 ### `add` / `new`
 
@@ -377,7 +377,7 @@ These were raised but not finalized:
 4. How to handle a component whose recipe requires arguments during aggregate execution.
 5. Settled: `sync` covers component data as defined by each component's `sync` recipe.
 6. Settled for `edit`: ask, then commit only that component. Whether other operations should commit is open.
-7. Exact daemon behavior and whether it reconciles automatically or only reports state.
+7. Daemon behavior beyond the draft timer: how failures are announced, and whether it should run without a login session.
 8. Exact host enrollment contract with Hosts of Embers.
 
 Do not treat open decisions as settled implementation requirements.

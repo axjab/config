@@ -10,6 +10,7 @@ One job: hold stable repository references, contracts, plans, and history. Enter
 | [component-requests.md](component-requests.md) | contract for populating or converting a component from host configuration |
 | [workflow.md](workflow.md) | coding/testing modes, checks, and documentation rules |
 | [roadmap.md](roadmap.md) | what is built, next, planned, and awaiting decisions |
+| [planned.md](planned.md) | commands that exist only as placeholders: intent and open questions |
 | [updates.md](updates.md) | running user communication log; newest first |
 | [manual-testing.md](manual-testing.md) | copy-paste manual checks and observable expectations |
 | [repo-names.md](repo-names.md) | repository naming candidates and decision |

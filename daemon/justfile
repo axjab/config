@@ -1,0 +1,53 @@
+# DRAFT: background `just sync` through a systemd user timer.
+#
+# The timer pulls, runs component syncs and publishes existing commits every
+# hour while you are logged in. It never commits. Installing does not start
+# it: `just daemon start` does, because sync publishes to a public repository.
+#   install   write the units into ~/.config/systemd/user (not started)
+#   uninstall stop the timer and remove the units
+#   start     enable the timer, now and at every login
+#   stop      disable the timer
+#   status    show whether it is installed, running and healthy
+#   edit      list the unit sources (multiple files)
+#   doctor    check the units and the last run (read-only)
+#
+# Known gaps: a sync that needs sudo, a passphrase or a touch of a key fails
+# instead of asking, and a failure is only visible in status, doctor and
+# `journalctl --user -u dotfiles-sync`.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+script := quote(justfile_directory() / "daemon.sh")
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Write the units without starting them
+install:
+    @bash {{ script }} install
+
+# Stop the timer and remove the units
+uninstall:
+    @bash {{ script }} uninstall
+
+# Enable the hourly sync
+start:
+    @bash {{ script }} start
+
+# Disable the hourly sync
+stop:
+    @bash {{ script }} stop
+
+# Show whether it is installed, running and healthy
+status:
+    @bash {{ script }} status
+
+# List the unit sources
+edit:
+    @echo "daemon has two unit files; edit the source, then run 'just install daemon':"
+    @printf '  %s\n' {{ quote(justfile_directory()) }}/dotfiles-sync.{service,timer}
+
+# Diagnose (read-only)
+doctor:
+    @bash {{ script }} doctor

@@ -1,0 +1,11 @@
+# Managed by the daemon component; edit it there and run `just install daemon`.
+[Unit]
+Description=Synchronize the config repository every hour
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

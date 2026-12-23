@@ -3,6 +3,16 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-22 — daemon draft and placeholders
+
+- Added a draft `daemon` component: an hourly systemd user timer that runs
+  `just sync`. `just install daemon` does not start it; `just daemon start`
+  does. Not yet run on a real session, only checked with `systemd-analyze`.
+- Added placeholders for `kindle`, `server`, `purge`, `upgrade` and `cli`. They
+  change nothing and exit 1. Intent and open questions are in
+  [planned.md](planned.md).
+- Recorded the direction for the CLI: a portable extension, not a shortcut.
+
 ## 2026-12-22 — edit offers a commit
 
 - `just edit <dir>` now shows the diff after a valid edit and asks before

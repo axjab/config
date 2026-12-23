@@ -1,0 +1,12 @@
+# Managed by the daemon component; edit it there and run `just install daemon`.
+[Unit]
+Description=Synchronize the config repository and component data
+
+[Service]
+Type=oneshot
+# User services do not read the shell's startup files.
+Environment="PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+# Nobody is there to answer a question, so fail instead of waiting.
+Environment=GIT_TERMINAL_PROMPT=0 SSH_ASKPASS_REQUIRE=never
+ExecStart=/usr/bin/env just --justfile "@ROOT@/justfile" sync
+TimeoutStartSec=15min

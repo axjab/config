@@ -220,6 +220,23 @@ commits `git log` listed, or says there is nothing to publish. `sync` pulls
 every component, runs `gopass sync`, and then pushes. `just sync gopass` does
 only the password store.
 
+## daemon
+
+Run this in a desktop or SSH session with systemd.
+
+```sh
+just install daemon
+just daemon
+just daemon start
+systemctl --user start dotfiles-sync.service; just daemon
+just daemon stop
+just uninstall daemon
+```
+
+Observe: after `install` the status says installed but not running. Starting
+the service runs one real `just sync`, which publishes your commits; the status
+then shows its result. `journalctl --user -u dotfiles-sync` has the output.
+
 ## Refusal check
 
 Install a foreign file, for example:

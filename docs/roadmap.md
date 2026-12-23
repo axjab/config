@@ -18,6 +18,7 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` `rm`: uninstall a component, archive it in `zzz/` and delete it (`tools/rm.sh`).
 - `done` `pull` also updates this repository; `push` publishes its commits; `sync` does both and runs each component's own `sync` recipe in between; `gopass` has one (`tools/repo.sh`). Replaces the planned `update`.
 - `done` Git lifecycle for `edit`: show the diff, ask, and commit only that component (`tools/edit.sh`). The background worker is dropped.
+- `done` `daemon`, first draft: an hourly systemd user timer for `just sync`, off until `just daemon start`.
 
 ## Next
 
@@ -25,11 +26,10 @@ Nothing is ready to start: every remaining item below needs a decision first.
 
 ## Planned, each needing a design discussion first
 
-- `needs decision` `purge`: deep clean, for example the helix grammars `uninstall` keeps.
-- `needs decision` `daemon`
-- `needs decision` `kindle`
-- `needs decision` the optional CLI shortcut
-- `needs decision` `server`: needs a serious design discussion with the owner. Leave [../server/](../server/) unchanged until then; `recipe.dsl` is a draft mixing shell commands, pseudo-directives and open questions, not a runnable script.
+- `planned` `purge`, `upgrade`: placeholders exist; see [planned.md](planned.md).
+- `needs decision` `kindle`: placeholder exists; waiting for the server.
+- `needs decision` `cli`: placeholder exists; a portable extension rather than a shortcut, to be discussed.
+- `needs decision` `server`: placeholder exists; needs a serious design discussion with the owner. Leave [../server/](../server/) unchanged until then; `recipe.dsl` is a draft mixing shell commands, pseudo-directives and open questions, not a runnable script.
 
 ## Loose ends
 

@@ -82,6 +82,43 @@ add name="" config_file="":
 rm name="":
     @bash {{ quote(justfile_directory() / "tools" / "rm.sh") }} {{ quote(name) }}
 
+# Background sync: status, start or stop (draft; set up by `install daemon`)
+[no-exit-message]
+daemon action="status":
+    @just --justfile daemon/justfile {{ quote(action) }}
+
+# Placeholders for commands that are not built yet; see docs/planned.md.
+
+# Enroll and bootstrap this host
+[group('planned, not built')]
+[no-exit-message]
+kindle:
+    @bash tools/planned.sh kindle
+
+# Provision a server
+[group('planned, not built')]
+[no-exit-message]
+server:
+    @bash tools/planned.sh server
+
+# Remove what uninstall keeps
+[group('planned, not built')]
+[no-exit-message]
+purge dir="":
+    @bash tools/planned.sh purge
+
+# Upgrade system packages
+[group('planned, not built')]
+[no-exit-message]
+upgrade:
+    @bash tools/planned.sh upgrade
+
+# Standalone command that works without this checkout
+[group('planned, not built')]
+[no-exit-message]
+cli:
+    @bash tools/planned.sh cli
+
 # tools/run is the live status view for pull and install, built into the
 # gitignored .cache/bin. The first build downloads its Charm modules.
 
