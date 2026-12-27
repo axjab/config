@@ -54,7 +54,7 @@ uninstall:
     pairs=(
         "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
-        "$from/rc:$home/.bashrc"
+        "$from/bashrc:$home/.bashrc"
     )
     for pair in "${pairs[@]}"; do
         f=${pair%%:*} t=${pair#*:}
@@ -93,7 +93,7 @@ health:
     pairs=(
         "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
-        "$from/rc:$home/.bashrc"
+        "$from/bashrc:$home/.bashrc"
     )
     for pair in "${pairs[@]}"; do
         f=${pair%%:*} t=${pair#*:}
