@@ -31,6 +31,7 @@ untouched() { [[ -f $repo/$1/justfile && ! -e $repo/zzz/$1.tar && ! -e $tmp/$1-u
 mkdir -p "$repo/tools" "$repo/docs" "$repo/zzz" "$tmp/home"
 cp "$REPO/justfile" "$repo/"
 cp "$REPO/tools/rm.sh" "$repo/tools/"
+cp "$REPO/tools/palette.sh" "$repo/tools/"
 echo '*.secret' >"$repo/.gitignore"
 echo doc >"$repo/docs/a.md"
 for d in good bad taken plain; do

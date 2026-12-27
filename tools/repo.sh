@@ -5,6 +5,8 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly ROOT
+# shellcheck source=tools/palette.sh
+source "$ROOT/tools/palette.sh"
 
 main() {
     cd -- "$ROOT"
@@ -29,14 +31,14 @@ main() {
 
 require_upstream() {
     if ! git rev-parse --verify --quiet '@{upstream}' >/dev/null 2>&1; then
-        echo 'repository: the current branch has no upstream branch' >&2
+        status_err fail 'repository: the current branch has no upstream branch'
         exit 1
     fi
 }
 
 fetch_upstream() {
     if ! git fetch --quiet; then
-        echo 'repository: could not fetch; it was not updated' >&2
+        status_err fail 'repository: could not fetch; it was not updated'
         exit 1
     fi
 }
@@ -46,8 +48,8 @@ require_no_divergence() {
     ahead=$(git rev-list --count '@{upstream}..HEAD')
     behind=$(git rev-list --count 'HEAD..@{upstream}')
     if ((ahead > 0 && behind > 0)); then
-        echo "repository: diverged ($ahead local, $behind upstream commits); not updated" >&2
-        echo "Combine them yourself, for example with 'git pull --rebase', then run again." >&2
+        status_err fail "repository: diverged ($ahead local, $behind upstream commits); not updated"
+        status_err note "Combine them yourself, for example with 'git pull --rebase', then run again."
         exit 1
     fi
 }
@@ -57,19 +59,19 @@ fast_forward() {
     before=$(git rev-parse HEAD)
     # Git refuses when an incoming file has local changes, and keeps them.
     if ! git merge --quiet --ff-only --no-autostash '@{upstream}'; then
-        echo 'repository: could not fast-forward; it was not updated' >&2
+        status_err fail 'repository: could not fast-forward; it was not updated'
         exit 1
     fi
     after=$(git rev-parse HEAD)
     if [[ $before == "$after" ]]; then
-        echo 'ok: repository is up to date'
+        status ok 'repository is up to date'
     else
-        echo "updated: repository, $(git rev-list --count "$before..$after") new commit(s)"
+        status changed "repository, $(git rev-list --count "$before..$after") new commit(s)"
         print_changed_components "$before" "$after"
     fi
     ahead=$(git rev-list --count '@{upstream}..HEAD')
     if ((ahead > 0)); then
-        echo "note: $ahead local commit(s) not published; 'just push' publishes them"
+        status note "$ahead local commit(s) not published; 'just push' publishes them"
     fi
 }
 
@@ -81,13 +83,13 @@ print_changed_components() {
         fi
     done < <(git diff --name-only "$1" "$2" | sed -n 's|/.*||p' | sort -u)
     if [[ -n $changed ]]; then
-        echo "changed components:$changed (linked files are already live; 'just install <dir>' applies the rest)"
+        status note "changed components:$changed (linked files are already live; 'just install <dir>' applies the rest)"
     fi
 }
 
 report_uncommitted_changes() {
     if [[ -n $(git status --porcelain) ]]; then
-        echo 'note: uncommitted changes are not published'
+        status note 'uncommitted changes are not published'
     fi
 }
 
@@ -95,19 +97,20 @@ publish_commits() {
     local branch remote ref commits
     commits=$(git log --oneline '@{upstream}..HEAD')
     if [[ -z $commits ]]; then
-        echo 'ok: nothing to publish'
+        status ok 'nothing to publish'
         return
     fi
     branch=$(git symbolic-ref --short HEAD)
     remote=$(git config "branch.$branch.remote")
     ref=$(git config "branch.$branch.merge")
-    printf 'Publishing to %s:\n%s\n' "$remote" "$commits"
+    status note "publishing to $remote:"
+    printf '%s\n' "$commits"
     # Without force, the remote refuses when it has commits we lack.
     if ! git push --quiet "$remote" "HEAD:$ref"; then
-        echo "repository: not published; if upstream has new commits, run 'just pull' first" >&2
+        status_err fail "repository: not published; if upstream has new commits, run 'just pull' first"
         exit 1
     fi
-    echo "published: $(wc -l <<<"$commits") commit(s)"
+    status changed "published $(wc -l <<<"$commits") commit(s)"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

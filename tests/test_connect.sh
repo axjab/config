@@ -38,13 +38,13 @@ run() {
 
 run
 check 'all reachable: exits 0, any HTTP status counts' \
-    '[[ $code -eq 0 && $(grep -c "^ok:" <<<"$out") -eq 4 ]] && has "everything is reachable"'
+    '[[ $code -eq 0 && $(grep -c "^ok:" <<<"$out") -eq 5 ]] && has "everything is reachable"'
 check 'results keep a fixed order' \
-    '[[ $(sed -n "s/^ok:   \([^:]*\):.*/\1/p" <<<"$out" | xargs) == "internet alj.cx firelink majula" ]]'
+    '[[ $(sed -n "s/^ok: \([^:]*\):.*/\1/p" <<<"$out" | xargs) == "internet alj.cx firelink majula" ]]'
 run NO_DNS=www.debian.org
-check 'internet: a DNS failure is named' '[[ $code -eq 1 ]] && has "FAIL: internet: cannot resolve www.debian.org (DNS)"'
+check 'internet: a DNS failure is named' '[[ $code -eq 1 ]] && has "fail: internet: cannot resolve www.debian.org (DNS)"'
 run NO_HTTP=alj.cx
-check 'alj.cx: a connection failure gives the reason' '[[ $code -eq 1 ]] && has "FAIL: alj.cx:" && has "timed out"'
+check 'alj.cx: a connection failure gives the reason' '[[ $code -eq 1 ]] && has "fail: alj.cx:" && has "timed out"'
 run NO_DNS='firelink majula'
 check 'hosts: unresolved names point to Tailscale' '[[ $code -eq 1 && $(grep -c "Tailscale" <<<"$out") -eq 2 ]]'
 run NO_SSH=1

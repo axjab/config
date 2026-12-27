@@ -8,6 +8,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/spinner"
+	"github.com/charmbracelet/x/ansi"
 )
 
 var testANSI = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
@@ -38,18 +42,21 @@ func TestTook(t *testing.T) {
 }
 
 func TestFit(t *testing.T) {
-	if got := fit("anything", 7); got != "" {
-		t.Errorf("fit below 8 columns = %q, want empty", got)
+	if got := fit("anything", 0); got != "" {
+		t.Errorf("fit zero columns = %q, want empty", got)
 	}
 	if got := fit("short", 20); got != "short" {
 		t.Errorf("fit short = %q", got)
 	}
 	got := fit("Building 219 grammars now", 10)
-	if got != "Building …" || len([]rune(got)) != 10 {
+	if got != "Building …" || ansi.StringWidth(got) != 10 {
 		t.Errorf("fit long = %q", got)
 	}
-	if got := fit("ééééééééééé", 8); len([]rune(got)) != 8 {
-		t.Errorf("fit counts runes, got %q", got)
+	if got := fit("anything", 7); ansi.StringWidth(got) > 7 || !strings.HasSuffix(got, "…") {
+		t.Errorf("fit narrow = %q", got)
+	}
+	if got := fit("漢字漢字漢字", 8); ansi.StringWidth(got) > 8 {
+		t.Errorf("fit counts display columns, got %q (width %d)", got, ansi.StringWidth(got))
 	}
 }
 
@@ -59,6 +66,9 @@ func TestPad(t *testing.T) {
 	}
 	if got := pad("toolongname", 4); got != "toolongname" {
 		t.Errorf("pad never cuts, got %q", got)
+	}
+	if got := pad("漢", 5); ansi.StringWidth(got) != 5 {
+		t.Errorf("pad counts display columns, got %q (width %d)", got, ansi.StringWidth(got))
 	}
 }
 
@@ -120,6 +130,9 @@ func newTestRun(t *testing.T, command string, names ...string) *runModel {
 	t.Helper()
 	logs := t.TempDir()
 	m := &runModel{s: testStyles(), op: "install", logs: logs, command: command, max: 5, width: 80, begin: time.Now()}
+	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(m.s.accent))
+	m.bar = progress.New(progress.WithColors(purple, pink), progress.WithWidth(30),
+		progress.WithoutPercentage(), progress.WithSpringOptions(10, 0.35))
 	for _, n := range names {
 		m.jobs = append(m.jobs, &job{name: n, log: filepath.Join(logs, "install-"+n+".log")})
 	}
@@ -130,28 +143,31 @@ func TestFinalLines(t *testing.T) {
 	m := newTestRun(t, "true")
 	start := time.Now()
 	ok := &job{name: "tldr", st: succeeded, start: start, end: start.Add(14 * time.Second)}
-	if got := plain(m.final(ok)); got != "✓ tldr     install     14s" {
-		t.Errorf("✓ line = %q", got)
-	}
 	warn := &job{name: "helix", st: warned, start: start, end: start.Add(108 * time.Second), warn: "warn: some grammars could not be fetched"}
-	if got := plain(m.final(warn)); got != "! helix    install   1m48s  warn: some grammars could not be fetched" {
-		t.Errorf("! line = %q", got)
-	}
 	var lines strings.Builder
 	for i := 1; i <= 15; i++ {
 		lines.WriteString("line " + strings.Repeat("x", i%3) + string(rune('a'+i)) + "\n")
 	}
 	exitErr := exec.Command("false").Run()
 	bad := &job{name: "bad", st: failed, start: start, end: start.Add(time.Second), err: exitErr, log: write(t, lines.String())}
+	startErr := &job{name: "gone", st: failed, start: start, end: start, err: os.ErrNotExist, log: write(t, "")}
+	m.jobs = []*job{ok, warn, bad, startErr}
+	// Name column is the longest name (helix, 5), operation column is install
+	// (7): neither is a fixed 8.
+	if got := plain(m.final(ok)); got != "✓ tldr  install    14s" {
+		t.Errorf("✓ line = %q", got)
+	}
+	if got := plain(m.final(warn)); got != "! helix install  1m48s  warn: some grammars could not be fetched" {
+		t.Errorf("! line = %q", got)
+	}
 	got := plain(m.final(bad))
 	rows := strings.Split(got, "\n")
-	if rows[0] != "✗ bad      install      1s  failed" {
+	if rows[0] != "✗ bad   install     1s  failed" {
 		t.Errorf("✗ first line = %q", rows[0])
 	}
 	if len(rows) != 12 || !strings.HasPrefix(rows[1], "    │ ") || !strings.HasPrefix(rows[11], "    log ") {
 		t.Errorf("✗ block should be 1 + 10 log lines + log path, got %d rows:\n%s", len(rows), got)
 	}
-	startErr := &job{name: "gone", st: failed, start: start, end: start, err: os.ErrNotExist, log: write(t, "")}
 	if got := plain(m.final(startErr)); !strings.Contains(got, "failed: file does not exist") {
 		t.Errorf("✗ with a start error should say why, got %q", got)
 	}
@@ -231,5 +247,74 @@ func TestViewWhileRunning(t *testing.T) {
 	}
 	if strings.Contains(v, "b  ") {
 		t.Errorf("View shows a waiting job:\n%s", v)
+	}
+}
+
+func TestViewNarrowDropsCountAndFits(t *testing.T) {
+	m := newTestRun(t, "true", "a", "longer")
+	m.width = 20
+	m.jobs[0].st, m.jobs[0].start, m.jobs[0].last = running, time.Now(), "漢字漢字漢字漢字漢字"
+	v := plain(m.View().Content)
+	if strings.Contains(v, "0/2") {
+		t.Errorf("narrow View should drop the count when the bar has no room:\n%s", v)
+	}
+	for i, line := range strings.Split(v, "\n") {
+		if ansi.StringWidth(line) > 20 {
+			t.Errorf("narrow View line %d is %d columns > 20: %q", i+1, ansi.StringWidth(line), line)
+		}
+	}
+}
+
+func TestViewBarGrowsWithWidth(t *testing.T) {
+	wide := newTestRun(t, "true", "a")
+	wide.width = 80
+	narrow := newTestRun(t, "true", "a")
+	narrow.width = 40
+	wide.View()
+	narrow.View()
+	if wide.bar.Width() <= narrow.bar.Width() {
+		t.Errorf("bar widths: wide %d, narrow %d; expected wide > narrow", wide.bar.Width(), narrow.bar.Width())
+	}
+	if wide.bar.Width() > 80-4 {
+		t.Errorf("wide bar width %d overflows 80 columns", wide.bar.Width())
+	}
+}
+
+func TestFinalUsesComputedColumns(t *testing.T) {
+	m := newTestRun(t, "true", "a", "verylongname")
+	m.op = "uninstall"
+	start := time.Now()
+	j := m.jobs[0]
+	j.st, j.start, j.end = succeeded, start, start.Add(time.Second)
+	want := "✓ " + pad("a", 12) + " " + pad("uninstall", 9) + " " + "    1s"
+	if got := plain(m.final(j)); got != want {
+		t.Errorf("computed columns = %q, want %q", got, want)
+	}
+}
+
+func TestSummaryWrapsFailedNames(t *testing.T) {
+	names := []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"}
+	m := newTestRun(t, "true", names...)
+	m.width = 40
+	for _, j := range m.jobs {
+		j.st = failed
+	}
+	text, code := m.summaryText()
+	if code != 1 {
+		t.Errorf("summary exit = %d, want 1", code)
+	}
+	v := plain(text)
+	for _, name := range names {
+		if !strings.Contains(v, name) {
+			t.Errorf("summary lacks failed name %q:\n%s", name, v)
+		}
+	}
+	if strings.Count(v, "\n") < 2 {
+		t.Errorf("summary should wrap many failed names:\n%s", v)
+	}
+	for i, line := range strings.Split(v, "\n") {
+		if ansi.StringWidth(line) > 40 {
+			t.Errorf("summary line %d is %d columns > 40: %q", i+1, ansi.StringWidth(line), line)
+		}
 	}
 }

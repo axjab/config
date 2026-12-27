@@ -21,6 +21,7 @@ help:
 jobs := env("JOBS", "5")
 
 # Update this repository, then fetch prerequisites (no dir: choose)
+[group('daily')]
 [no-exit-message]
 pull dir="":
     #!/usr/bin/env bash
@@ -34,15 +35,18 @@ pull dir="":
     exit "$code"
 
 # Publish this repository's commits upstream (never commits, never forces)
+[group('daily')]
 [no-exit-message]
 push:
     @bash tools/repo.sh push
 
 # pull ., each component's own sync, then push (with a dir: only its sync)
+[group('daily')]
 [no-exit-message]
 sync dir="":
     #!/usr/bin/env bash
     set -euo pipefail
+    source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     self={{ quote(justfile()) }} dir={{ quote(dir) }}
     if [[ -n $dir && $dir != . ]]; then
         exec just --justfile "$self" _forward sync "$dir"
@@ -53,9 +57,9 @@ sync dir="":
     for f in */justfile; do
         d=${f%/justfile}
         if [[ " $(just --justfile "$f" --summary) " != *' sync '* ]]; then continue; fi
-        echo "== $d: sync"
+        status note "$d: sync"
         if ! just --justfile "$self" _job sync "$d"; then
-            echo "== $d: sync FAILED" >&2
+            status_err fail "$d: sync failed"
             code=1
         fi
     done
@@ -63,15 +67,19 @@ sync dir="":
     exit "$code"
 
 # Apply to this user (no dir: choose)
+[group('components')]
 install dir="": (_forward "install" dir)
 
 # Reverse an install
+[group('components')]
 uninstall dir="": (_forward "uninstall" dir)
 
 # Diagnose (read-only)
+[group('components')]
 doctor dir="": (_forward "doctor" dir)
 
 # Edit one component's config (some have several files), then offer to commit
+[group('components')]
 [no-exit-message]
 edit dir="" file="":
     #!/usr/bin/env bash
@@ -86,10 +94,12 @@ connect:
 alias new := add
 
 # Create a config-only component from the template
+[group('components')]
 add name="" config_file="":
     @bash {{ quote(justfile_directory() / "tools" / "add.sh") }} {{ quote(name) }} {{ quote(config_file) }}
 
 # Uninstall a component, archive it in zzz/ and delete it (asks first)
+[group('components')]
 rm name="":
     @bash {{ quote(justfile_directory() / "tools" / "rm.sh") }} {{ quote(name) }}
 
@@ -137,21 +147,22 @@ cli:
 build:
     #!/usr/bin/env bash
     set -euo pipefail
+    source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     if ! command -v go >/dev/null 2>&1; then
-        echo "build: Go 1.24.2+ is not on PATH." >&2
-        echo "build: tools/run is optional; pull, install and help use plain output without it." >&2
+        status_err fail "Go 1.24.2+ is not on PATH."
+        status_err note "tools/run is optional; pull, install and help use plain output without it."
         exit 1
     fi
     version=$(go version | awk '{print $3}')
     if [[ $version =~ ^go([0-9]+)\.([0-9]+)(\.([0-9]+))? ]]; then
         major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[4]:-0}
         if (( major < 1 || (major == 1 && (minor < 24 || (minor == 24 && patch < 2))) )); then
-            echo "build: Go 1.24.2+ is required (found $version)." >&2
-            echo "build: tools/run is optional; pull, install and help use plain output without it." >&2
+            status_err fail "Go 1.24.2+ is required (found $version)."
+            status_err note "tools/run is optional; pull, install and help use plain output without it."
             exit 1
         fi
     else
-        echo "build: could not determine Go version from '$version'." >&2
+        status_err fail "could not determine Go version from '$version'."
         exit 1
     fi
     cd {{ quote(justfile_directory() / "tools" / "run") }}
@@ -194,6 +205,7 @@ shell:
 _forward op dir arg="":
     #!/usr/bin/env bash
     set -euo pipefail
+    source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     op={{ quote(op) }} name={{ quote(dir) }} jobs={{ quote(jobs) }}
     self={{ quote(justfile()) }}
     name=${name%/}
@@ -287,7 +299,7 @@ _forward op dir arg="":
             args=()
             for d in "${targets[@]}"; do args+=("$d=${needs[$d]:-}"); done
             if ! chosen=$("$runner" pick -op "$op" "${args[@]}"); then
-                echo "Nothing changed."
+                status note "Nothing changed."
                 exit 1
             fi
             mapfile -t targets <<<"$chosen"
@@ -302,7 +314,7 @@ _forward op dir arg="":
             echo "  a) all"
             read -r -u 4 -p "Numbers separated by spaces, or a for all (empty cancels): " answer
             if [[ -z $answer ]]; then
-                echo "Nothing changed."
+                status note "Nothing changed."
                 exit 1
             fi
             if [[ $answer != [aA] ]]; then
@@ -342,7 +354,7 @@ _forward op dir arg="":
             read -r -u 4 -p "$q [Y/n] " answer
             exec 4<&-
             if [[ $answer == [nN]* ]]; then
-                echo "Nothing changed."
+                status note "Nothing changed."
                 exit 1
             fi
         fi
@@ -353,7 +365,7 @@ _forward op dir arg="":
     early=
     require_early() {
         if [[ -n $early ]]; then
-            echo "failed before the others:$early" >&2
+            status_err fail "failed before the others:$early"
             exit 1
         fi
     }
@@ -367,7 +379,7 @@ _forward op dir arg="":
             if has "$d" first; then
                 if ! just --justfile "$self" install "$d"; then
                     early+=" $d"
-                    echo "$d failed; continuing, but directories that depend on it may fail too" >&2
+                    status_err fail "$d failed; continuing, but directories that depend on it may fail too"
                 fi
             else
                 rest+=("$d")
@@ -383,7 +395,7 @@ _forward op dir arg="":
     # On a terminal, the live status view (tools/run) takes over when built.
     if [[ -t 1 && -x $runner ]]; then
         if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
-            echo "note: tools/run changed since it was built; run 'just build' to update it"
+            status note "tools/run changed since it was built; run 'just build' to update it"
         fi
         code=0
         "$runner" -op "$op" -logs "$logs" -j "$jobs" \
@@ -395,28 +407,31 @@ _forward op dir arg="":
     # Otherwise each directory's output goes to its own log and the terminal
     # gets one line per finished directory.
     mkdir -p -- "$logs"
-    tty=; [[ -t 1 ]] && tty=1
-    paint() { if [[ -n $tty ]]; then printf '\e[%sm%s\e[0m' "$1" "$2"; else printf '%s' "$2"; fi; }
     took() { if (( $1 >= 60 )); then printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); else printf '%ds' "$1"; fi; }
+    nameW=0
+    for d in "${targets[@]}"; do
+        if (( ${#d} > nameW )); then nameW=${#d}; fi
+    done
+    opW=${#op}
     unit() {
         local d=$1 log="$logs/$op-$1.log" t0=$SECONDS out warns
         if just --justfile "$self" _job "$op" "$d" >"$log" 2>&1 </dev/null; then
             warns=$(grep -c '^warn:' "$log" || true)
             if (( warns )); then
-                out="$(paint 33 '!') $(printf '%-8s %-8s %s' "$d" "$op" "$(took $((SECONDS - t0)))")  $(grep -m1 '^warn:' "$log")"
+                out="$(paint warn '!') $(printf '%-*s %-*s %s' "$nameW" "$d" "$opW" "$op" "$(took $((SECONDS - t0)))")  $(grep -m1 '^warn:' "$log")"
             else
-                out="$(paint 32 '✓') $(printf '%-8s %-8s %s' "$d" "$op" "$(took $((SECONDS - t0)))")"
+                out="$(paint ok '✓') $(printf '%-*s %-*s %s' "$nameW" "$d" "$opW" "$op" "$(took $((SECONDS - t0)))")"
             fi
             printf '%s\n' "$out"
         else
-            out="$(paint 31 '✗') $(printf '%-8s %-8s failed after %s' "$d" "$op" "$(took $((SECONDS - t0)))")"
+            out="$(paint fail '✗') $(printf '%-*s %-*s failed after %s' "$nameW" "$d" "$opW" "$op" "$(took $((SECONDS - t0)))")"
             printf '%s\n%s\n  log: %s\n' "$out" "$(tail -n 10 "$log" | sed 's/^/    /')" "$log"
             return 1
         fi
     }
-    echo "Running $op in: ${targets[*]} (logs: $logs)"
+    status note "Running $op in: ${targets[*]} (logs: $logs)"
     if [[ -t 1 ]]; then
-        echo "(run 'just build' once for a live status view)"
+        status note "(run 'just build' once for a live status view)"
     fi
     t0=$SECONDS
     fails=$(mktemp -d)
@@ -431,11 +446,12 @@ _forward op dir arg="":
     failed=$(cd "$fails" && ls)
     n=${#targets[@]}
     if [[ -n $failed ]]; then
-        echo "$(( n - $(wc -w <<<"$failed") ))/$n done in $(took $((SECONDS - t0))); failed:" $failed >&2
+        # shellcheck disable=SC2086
+        status_err fail "$(( n - $(wc -w <<<"$failed") ))/$n done in $(took $((SECONDS - t0))); failed:" $failed
         require_early
         exit 1
     fi
-    echo "$n/$n done in $(took $((SECONDS - t0)))"
+    status ok "$n/$n done in $(took $((SECONDS - t0)))"
     require_early
 
 # Everything op means for one directory: install first runs the directory's
@@ -444,6 +460,7 @@ _forward op dir arg="":
 _job op dir arg="":
     #!/usr/bin/env bash
     set -euo pipefail
+    source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     op={{ quote(op) }} d={{ quote(dir) }} arg={{ quote(arg) }}
     # A successful pull is recorded here, so install pulls only once.
     state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
@@ -455,7 +472,7 @@ _job op dir arg="":
         fi
     }
     if [[ $op == install && ! -e $state/$d/pulled ]] && has "$d" pull; then
-        echo "== $d: pull (not pulled yet)"
-        run pull || { echo "== $d: pull FAILED"; exit 1; }
+        status note "$d: pull (not pulled yet)"
+        run pull || { status_err fail "$d: pull failed"; exit 1; }
     fi
     run "$op"

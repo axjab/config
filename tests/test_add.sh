@@ -23,6 +23,7 @@ entries() { (cd "$tmp/repo" && ls -A | xargs); }
 mkdir -p "$tmp/repo/tools" "$tmp/home"
 cp "$REPO/justfile" "$tmp/repo/"
 cp "$REPO/tools/add.sh" "$tmp/repo/tools/"
+cp "$REPO/tools/palette.sh" "$tmp/repo/tools/"
 cp -R "$REPO/_templates" "$tmp/repo/"
 before=$(entries)
 

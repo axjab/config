@@ -5,6 +5,8 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly ROOT
 readonly TEMPLATE=$ROOT/_templates/config-component/justfile
+# shellcheck source=tools/palette.sh
+source "$ROOT/tools/palette.sh"
 
 main() {
     require_arguments "$@"
@@ -24,21 +26,21 @@ require_arguments() {
 
 validate_name() {
     if [[ ! $1 =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
-        echo "invalid name '$1': use lowercase letters, digits, - and _" >&2
+        status_err fail "invalid name '$1': use lowercase letters, digits, - and _"
         exit 1
     fi
 }
 
 validate_config_file() {
     if [[ ! $1 =~ ^[A-Za-z0-9._-]+$ || $1 == . || $1 == .. || $1 == justfile ]]; then
-        echo "invalid config file '$1': give a plain file name other than justfile" >&2
+        status_err fail "invalid config file '$1': give a plain file name other than justfile"
         exit 1
     fi
 }
 
 require_unused_name() {
     if [[ -e $ROOT/$1 || -L $ROOT/$1 ]]; then
-        echo "'$1' already exists; nothing was changed" >&2
+        status_err fail "'$1' already exists; nothing was changed"
         exit 1
     fi
 }
@@ -49,7 +51,7 @@ create_component() {
     content=$(sed -e '1,/^#$/d' -e "s/COMPONENT/$name/g" -e "s/CONFIG_FILE/$config_file/g" "$TEMPLATE")
     mkdir -- "$ROOT/$name"
     printf '%s\n' "$content" >"$ROOT/$name/justfile"
-    echo "created: $name/justfile"
+    status changed "created $name/justfile"
 }
 
 print_next_steps() {

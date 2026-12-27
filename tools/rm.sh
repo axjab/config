@@ -5,6 +5,8 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly ROOT
 readonly STATE=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
+# shellcheck source=tools/palette.sh
+source "$ROOT/tools/palette.sh"
 
 work=
 
@@ -33,14 +35,14 @@ require_name() {
 require_component() {
     # A plain name keeps the deletion inside the repository root.
     if [[ ! $1 =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ || -L $ROOT/$1 || ! -f $ROOT/$1/justfile ]]; then
-        echo "'$1' is not a component (a directory here with a justfile)" >&2
+        status_err fail "'$1' is not a component (a directory here with a justfile)"
         exit 1
     fi
 }
 
 require_unused_archive() {
     if [[ -e $ROOT/zzz/$1.tar || -L $ROOT/zzz/$1.tar ]]; then
-        echo "zzz/$1.tar already exists; move it aside first" >&2
+        status_err fail "zzz/$1.tar already exists; move it aside first"
         exit 1
     fi
 }
@@ -52,7 +54,7 @@ require_no_ignored_files() {
     ignored=$(git -C "$ROOT" status --porcelain --ignored --untracked-files=all -- "$1" | sed -n '/^!!/p')
     if [[ -n $ignored ]]; then
         printf '%s\n' "$ignored" >&2
-        echo "$1 has ignored files, which may be private; move them out first" >&2
+        status_err fail "$1 has ignored files, which may be private; move them out first"
         exit 1
     fi
 }
@@ -62,20 +64,20 @@ show_uncommitted_files() {
     changes=$(git -C "$ROOT" status --porcelain --untracked-files=all -- "$1")
     if [[ -n $changes ]]; then
         printf '%s\n' "$changes"
-        echo "note: $1 has uncommitted changes; the archive will include its files as they are now"
+        status note "$1 has uncommitted changes; the archive will include its files as they are now"
     fi
 }
 
 confirm_removal() {
     local answer
     if ! { exec 4<>/dev/tty; } 2>/dev/null; then
-        echo 'rm asks for confirmation and needs a terminal' >&2
+        status_err fail 'rm asks for confirmation and needs a terminal'
         exit 1
     fi
     read -r -u 4 -p "Uninstall $1, archive it as zzz/$1.tar and delete $1/? [y/N] " answer
     exec 4>&-
     if [[ $answer != [yY] ]]; then
-        echo 'Nothing changed.'
+        status_err note 'Nothing changed.'
         exit 1
     fi
 }
@@ -84,11 +86,11 @@ uninstall_component() {
     local recipes
     recipes=$(just --justfile "$ROOT/$1/justfile" --summary)
     if [[ " $recipes " != *' uninstall '* ]]; then
-        echo "note: $1 has no uninstall recipe"
+        status note "$1 has no uninstall recipe"
         return
     fi
     if ! just --justfile "$ROOT/$1/justfile" uninstall; then
-        echo "uninstall failed; $1/ was not archived or deleted" >&2
+        status_err fail "uninstall failed; $1/ was not archived or deleted"
         exit 1
     fi
 }
@@ -107,7 +109,7 @@ validate_archive() {
     mkdir -- "$work/extracted"
     tar -C "$work/extracted" -xf "$work/archive.tar"
     if ! diff -r --no-dereference -- "$ROOT/$1" "$work/extracted/$1"; then
-        echo "the archive does not match $1/; nothing was deleted" >&2
+        status_err fail "the archive does not match $1/; nothing was deleted"
         exit 1
     fi
 }
@@ -120,8 +122,8 @@ delete_component() {
     rm -r -- "${ROOT:?}/$1"
     # A component added again under this name must pull again.
     rm -f -- "$STATE/$1/pulled"
-    echo "archived: zzz/$1.tar"
-    echo "deleted: $1/"
+    status changed "archived zzz/$1.tar"
+    status changed "deleted $1/"
 }
 
 print_next_steps() {

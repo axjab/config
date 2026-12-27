@@ -29,7 +29,7 @@ install:
         echo "ok: $config already links to $src"
     else
         ln -s -- "$src" "$config"
-        echo "linked: $config -> $src"
+        echo "changed: $config -> $src"
     fi
 
 # Remove the ~/.aliases link
@@ -39,9 +39,9 @@ uninstall:
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
-        echo "removed: $config"
+        echo "changed: removed $config"
     elif [[ -e $config || -L $config ]]; then
-        echo "left alone: $config is not a link to $src"
+        echo "skip: $config is not a link to $src"
     fi
 
 # Edit aliases.sh and check bash syntax after editing
@@ -65,7 +65,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         ok "$config links to $src"

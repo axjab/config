@@ -36,6 +36,26 @@ open questions. Newest first.
 - Added a shell QA checklist to `docs/manual-testing.md` covering aliases,
   environment variables and editing via CLI.
 
+## 2026-12-27 — output style pass
+
+- The directory picker is width-aware: it tracks terminal resizes, computes
+  the name column from the actual directory names, truncates package lists by
+  display width, and stacks `needs ...` under the name below 50 columns.
+- The live status view computes job and operation columns from the jobs (so
+  `uninstall` is not squeezed into 8 columns), derives the progress bar width
+  from the terminal (dropping the count when there is no room), and wraps a
+  long failed-directory list in the summary box. `fit`/`pad` now use display
+  width, so wide characters do not overflow.
+- Result lines use one vocabulary: `ok:`, `warn:`, `fail:`, `skip:`, `note:`,
+  `changed:`. Root tools and the shell fallback share `tools/palette.sh`
+  (ANSI-256 equivalents of the Charm palette) and honor `NO_COLOR`,
+  `CLICOLOR=0` and pipes. Component justfiles follow the vocabulary
+  independently and do not import the root helper.
+- Help no longer repeats `Available recipes:` below its badge header, group
+  headings lose their literal brackets and render as amber section headers,
+  and descriptions are faint. The root recipes are grouped into `daily`,
+  `components` and `planned, not built`.
+
 ## 2026-12-27 — width-aware help and Bubble Tea v2
 
 - `just` (and `just help`) now fits the terminal width. Descriptions wrap in

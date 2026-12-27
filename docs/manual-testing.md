@@ -21,10 +21,10 @@ just --justfile gh/justfile doctor
 just --justfile gh/justfile uninstall
 ```
 
-Observe: `install` prints `linked: ...`; `readlink` points into this repo's
+Observe: `install` prints `changed: ...`; `readlink` points into this repo's
 `gh/config.yml`; `doctor` prints the link check and `no problems found`
-(it warns if `gh` is not on PATH); `uninstall` prints `removed: ...` and the
-link disappears.
+(it warns if `gh` is not on PATH); `uninstall` prints `changed: removed ...`
+and the link disappears.
 
 ## glow
 
@@ -143,9 +143,9 @@ just edit shell
 ```
 
 Observe: `starship` prints `ok: ... has valid TOML syntax`; `gh` prints
-`ok: ... has valid YAML syntax`, or only a `skipped YAML validation` note when
-`python3` has no `yaml` module; `bat` notes that no format validation is
-configured; `shell` lists its source files and opens no editor.
+`ok: ... has valid YAML syntax`, or only a `note: ... skipped YAML validation`
+line when `python3` has no `yaml` module; `bat` notes that no format
+validation is configured; `shell` lists its source files and opens no editor.
 
 ## apt
 
@@ -200,10 +200,10 @@ those.
 just connect; echo "exit=$?"
 ```
 
-Observe: one `ok:` or `FAIL:` line each for the internet, `alj.cx`, `firelink`
-and `majula`. With all four reachable it ends with `everything is reachable`
-and `exit=0`. Disconnect Tailscale and run it again: the two hosts fail, it
-suggests `hostdr`, and exits 1.
+Observe: one `ok:` or `fail:` line each for the internet, `alj.cx`, `firelink`
+and `majula`. With all four reachable it ends with `ok: everything is
+reachable` and `exit=0`. Disconnect Tailscale and run it again: the two hosts
+fail, it suggests `hostdr`, and exits 1.
 
 ## add
 
@@ -295,15 +295,17 @@ just help | cat
 ```
 
 Observe: `just build` succeeds (Go 1.24.2+). In a wide terminal `just` shows
-the `dotfiles help · N recipes` badge header, a full-width rule, and the same
-listing text as before, with bold recipe names, faint parameters and `#`, a
-pink heading and amber group labels. At 50 columns the usage line wraps,
-descriptions stack below their recipes instead of running past the edge, and
-no line reaches the right edge; no line is hard-wrapped by the terminal
-itself. `just help | cat` prints the plain `just --list --unsorted` output,
-unchanged. `NO_COLOR=1 just` drops the colours (same text and layout). After
-resizing back, run `stty cols 120` (or open a fresh terminal) if your shell
-line editing looks odd.
+the `dotfiles help · N recipes` badge header, a full-width rule, and the
+recipe groups `daily`, `components` and `planned, not built` as amber section
+headers without literal brackets. The redundant `Available recipes:` heading
+is gone because the header already names the view. Recipe names are bold,
+parameters and `#` are faint, descriptions are faint, and `Usage:` is pink.
+At 50 columns the usage line wraps, descriptions stack below their recipes
+instead of running past the edge, and no line reaches the right edge; no line
+is hard-wrapped by the terminal itself. `just help | cat` prints the plain
+`just --list --unsorted` output, unchanged. `NO_COLOR=1 just` drops the
+colours (same text and layout). After resizing back, run `stty cols 120` (or
+open a fresh terminal) if your shell line editing looks odd.
 
 ```sh
 just --justfile /dev/stdin --list --unsorted <<'EOF' | .cache/bin/run help -w 30
@@ -314,8 +316,29 @@ EOF
 ```
 
 Observe: every line is at most 30 columns, the header and rule are present,
-the long description is split under the recipe, and the pipe drops the ANSI
-colours.
+the plain `Available recipes:` heading is not repeated, the long description
+is split under the recipe, and the pipe drops the ANSI colours.
+
+## picker, status view and shell palette
+
+```sh
+just build
+stty cols 40; just install
+stty cols 100; just install
+NO_COLOR=1 just connect
+CLICOLOR=0 just connect
+```
+
+Observe: the picker computes its name column from the directory names; below
+about 50 columns, each `needs ...` line sits under its directory instead of
+running past the edge, and long package lists are cut with an ellipsis. The
+live status view derives its progress bar width from the terminal (dropping
+the count when there is no room), aligns job and operation columns to the
+actual names (`uninstall` is not squeezed into 8 columns), and wraps the
+failed directory list in the summary box. `just connect` uses `ok:`, `fail:`
+and `note:` with mint, red and gray; `NO_COLOR=1` and `CLICOLOR=0` drop the
+colours while keeping the same text. The plain shell fallback for `pull` and
+`install` uses the same colours and vocabulary without requiring Go.
 
 ## Refusal check
 

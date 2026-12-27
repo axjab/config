@@ -24,7 +24,7 @@ main() {
 
 require_command() {
     if ! command -v "$1" >/dev/null 2>&1; then
-        echo "error: '$1' is required but was not found on PATH" >&2
+        echo "fail: '$1' is required but was not found on PATH" >&2
         exit 1
     fi
 }
@@ -33,7 +33,7 @@ require_checksum_tool() {
     if command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; then
         return
     fi
-    echo "error: 'sha256sum' or 'shasum' is required to verify the just download" >&2
+    echo "fail: 'sha256sum' or 'shasum' is required to verify the just download" >&2
     exit 1
 }
 
@@ -68,11 +68,11 @@ clone_repository() {
         # An empty current directory is fine; git clone accepts it.
         entries=$(ls -A -- "$TARGET_DIR")
         if [[ -n $entries ]]; then
-            echo "error: $TARGET_DIR is not empty and is not a git clone; run from an empty directory or set TARGET_DIR" >&2
+            echo "fail: $TARGET_DIR is not empty and is not a git clone; run from an empty directory or set TARGET_DIR" >&2
             exit 1
         fi
     elif [[ -e $TARGET_DIR || -L $TARGET_DIR ]]; then
-        echo "error: $TARGET_DIR exists and is not a directory" >&2
+        echo "fail: $TARGET_DIR exists and is not a directory" >&2
         exit 1
     else
         mkdir -p -- "$TARGET_DIR"
@@ -88,7 +88,7 @@ install_just() {
         return
     fi
     if [[ -e $JUST_BIN || -L $JUST_BIN ]]; then
-        echo "error: $JUST_BIN exists but is not a native just $JUST_VERSION; move it aside or set JUST_BIN_DIR" >&2
+        echo "fail: $JUST_BIN exists but is not a native just $JUST_VERSION; move it aside or set JUST_BIN_DIR" >&2
         exit 1
     fi
     existing=$(command -v just || true)
@@ -111,7 +111,7 @@ install_just() {
     curl -fsSL --retry 3 --proto '=https' -o "$tarball" "$url"
     actual=$(file_sha256 "$tarball")
     if [[ $actual != "$expected" ]]; then
-        echo "error: checksum mismatch for $url (expected $expected, got $actual)" >&2
+            echo "fail: checksum mismatch for $url (expected $expected, got $actual)" >&2
         exit 1
     fi
 
@@ -139,7 +139,7 @@ detect_just_platform() {
             echo aarch64-apple-darwin
             ;;
         *)
-            echo "error: unsupported platform $os $arch" >&2
+            echo "fail: unsupported platform $os $arch" >&2
             exit 1
             ;;
     esac
@@ -160,7 +160,7 @@ just_checksum() {
             echo e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd
             ;;
         *)
-            echo "error: no checksum for platform $1" >&2
+            echo "fail: no checksum for platform $1" >&2
             exit 1
             ;;
     esac

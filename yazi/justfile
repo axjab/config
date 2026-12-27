@@ -54,7 +54,7 @@ install:
         fi
     done
     if ! command -v yazi >/dev/null; then
-        echo "Installing: yazi"
+        echo "note: Installing yazi"
         if command -v apt-get >/dev/null; then
             flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} yazi
         else
@@ -68,7 +68,7 @@ install:
             echo "ok: $t already links to $f"
         else
             ln -s -- "$f" "$t"
-            echo "linked: $t -> $f"
+            echo "changed: $t -> $f"
         fi
     done
 
@@ -81,9 +81,9 @@ uninstall:
         f=$from/$name t=$to/$name
         if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
             rm -- "$t"
-            echo "removed: $t"
+            echo "changed: removed $t"
         elif [[ -e $t || -L $t ]]; then
-            echo "left alone: $t is not a link to $f"
+            echo "skip: $t is not a link to $f"
         fi
     done
     if command -v apt-get >/dev/null; then
@@ -121,7 +121,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_dir) }}
     if cmd=$(command -v yazi); then
         ok "$(yazi --version 2>/dev/null | head -n1) at $cmd"

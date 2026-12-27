@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func newTestPick(op string, items ...item) *pickModel {
@@ -131,8 +132,8 @@ func TestPickView(t *testing.T) {
 	for _, want := range []string{
 		" dotfiles  install · choose directories",
 		"All directories",
-		"helix    needs hx git g++ ca-certificates",
-		"› ○ tldr     nothing to install",
+		"   ◉ helix needs hx git g++ ca-certificates",
+		" › ○ tldr  nothing to install",
 		"2 selected · 5 packages to install (sudo)",
 		"enter install · esc cancel",
 	} {
@@ -143,5 +144,47 @@ func TestPickView(t *testing.T) {
 	p := newTestPick("pull", item{name: "yazi", needs: "yazi", on: true})
 	if v := plain(p.View().Content); !strings.Contains(v, "1 package to download (sudo)") || !strings.Contains(v, "enter pull") {
 		t.Errorf("pull View:\n%s", v)
+	}
+}
+
+func TestPickWidthAware(t *testing.T) {
+	m := newTestPick("install",
+		item{name: "chroncal", needs: "hx git g++ ca-certificates", on: true},
+		item{name: "long-component-name", needs: "a b c d e f g h i j k l m n o p", on: true},
+	)
+	m.Update(tea.WindowSizeMsg{Width: 80})
+	if m.width != 80 {
+		t.Fatalf("WindowSizeMsg width = %d, want 80", m.width)
+	}
+	wide := plain(m.View().Content)
+	want := "chroncal" + strings.Repeat(" ", 12) + "needs hx"
+	if !strings.Contains(wide, want) {
+		t.Errorf("wide picker should compute the name column from the data:\n%s", wide)
+	}
+	// Narrow terminals stack needs under the name and never overflow.
+	m.Update(tea.WindowSizeMsg{Width: 40})
+	narrow := plain(m.View().Content)
+	for i, line := range strings.Split(narrow, "\n") {
+		if ansi.StringWidth(line) > 40 {
+			t.Errorf("narrow picker line %d is %d columns > 40: %q", i+1, ansi.StringWidth(line), line)
+		}
+	}
+	if !strings.Contains(narrow, "     needs hx git") {
+		t.Errorf("narrow picker should stack needs under the name:\n%s", narrow)
+	}
+	// Wide characters and long package lists are truncated by display width.
+	m.Update(tea.WindowSizeMsg{Width: 24})
+	narrow = plain(m.View().Content)
+	for i, line := range strings.Split(narrow, "\n") {
+		if ansi.StringWidth(line) > 24 {
+			t.Errorf("very narrow picker line %d is %d columns > 24: %q", i+1, ansi.StringWidth(line), line)
+		}
+	}
+	wideChar := newTestPick("install", item{name: "漢字漢字漢字", needs: "漢字漢字漢字漢字", on: true})
+	wideChar.Update(tea.WindowSizeMsg{Width: 30})
+	for i, line := range strings.Split(plain(wideChar.View().Content), "\n") {
+		if ansi.StringWidth(line) > 30 {
+			t.Errorf("wide-character picker line %d is %d columns > 30: %q", i+1, ansi.StringWidth(line), line)
+		}
 	}
 }

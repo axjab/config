@@ -35,7 +35,7 @@ install:
     else
         [[ -d $ssh_dir ]] || install -d -m 700 -- "$ssh_dir"
         ln -s -- "$src" "$config"
-        echo "linked: $config -> $src"
+        echo "changed: $config -> $src"
     fi
 
 # Remove the ~/.ssh/config link
@@ -45,9 +45,9 @@ uninstall:
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
-        echo "removed: $config"
+        echo "changed: removed $config"
     elif [[ -e $config || -L $config ]]; then
-        echo "left alone: $config is not a link to $src"
+        echo "skip: $config is not a link to $src"
     fi
 
 # Edit config and check ssh config syntax
@@ -76,7 +76,7 @@ doctor:
     problems=0
     ok()   { echo "ok:   $*"; }
     warn() { echo "warn: $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     ssh_dir={{ quote(ssh_dir) }} config={{ quote(config) }} src={{ quote(src) }}
     if cmd=$(command -v ssh); then
         ok "ssh at $cmd"

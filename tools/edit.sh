@@ -5,6 +5,8 @@ set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly ROOT
+# shellcheck source=tools/palette.sh
+source "$ROOT/tools/palette.sh"
 
 main() {
     local dir=${1:-} earlier
@@ -13,19 +15,19 @@ main() {
     earlier=$(list_uncommitted "$dir")
     run_editor "$dir" "${2:-}"
     if [[ -n $earlier ]]; then
-        echo "note: $dir had uncommitted changes before this edit; not committing"
+        status note "$dir had uncommitted changes before this edit; not committing"
         return
     fi
     report_untracked_files "$dir"
     if git diff --quiet -- "$dir"; then
-        echo 'No changes to commit.'
+        status ok 'No changes to commit.'
         return
     fi
     show_changes "$dir"
     if confirm_commit; then
         commit_changes "$dir"
     else
-        echo 'Not committed; the edit is kept.'
+        status note 'Not committed; the edit is kept.'
     fi
 }
 
@@ -50,7 +52,8 @@ report_untracked_files() {
     local files
     files=$(git ls-files --others --exclude-standard -- "$1")
     if [[ -n $files ]]; then
-        printf 'note: new files are not included:\n%s\n' "$files"
+        status note 'new files are not included:'
+        printf '%s\n' "$files"
     fi
 }
 
@@ -61,7 +64,7 @@ show_changes() {
 confirm_commit() {
     local answer
     if ! { exec 4<>/dev/tty; } 2>/dev/null; then
-        echo 'note: no terminal to ask on'
+        status note 'no terminal to ask on'
         return 1
     fi
     if ! read -r -u 4 -p 'Commit this? [Y/n] ' answer; then
@@ -76,7 +79,7 @@ commit_changes() {
     mapfile -d '' -t files < <(git diff --name-only --no-renames -z -- "$1")
     # --only leaves anything staged for other files out of this commit.
     git commit --quiet --only -m "Edit $1 configuration" -- "${files[@]}"
-    echo "committed: $(git log -1 --format='%h %s'); 'just push' publishes it"
+    status changed "committed $(git log -1 --format='%h %s'); 'just push' publishes it"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

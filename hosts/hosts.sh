@@ -167,7 +167,7 @@ replace_hosts_file() {
     diff -- "$HOSTS_FILE" "$work" | grep '^[<>]' || true
     # Write in place: containers bind-mount this file, so it cannot be renamed.
     sudo cp -- "$work" "$HOSTS_FILE"
-    echo "updated: $HOSTS_FILE (previous version: $BACKUP)"
+    echo "changed: $HOSTS_FILE (previous version: $BACKUP)"
 }
 
 uninstall_entries() {
@@ -196,12 +196,12 @@ diagnose_entries() {
             current=$(entries_for "$service" managed)
         fi
         if [[ -z $current ]]; then
-            echo "FAIL: $service ($target) is not in $HOSTS_FILE; run 'just install hosts'"
+            echo "fail: $service ($target) is not in $HOSTS_FILE; run 'just install hosts'"
             problems=$((problems + 1))
         elif [[ -z $address ]]; then
             echo "warn: $service is $current, but $target does not resolve, so it cannot be checked"
         elif [[ $current != "$address" ]]; then
-            echo "FAIL: $service is ${current//$'\n'/, }, but $target is $address"
+            echo "fail: $service is ${current//$'\n'/, }, but $target is $address"
             problems=$((problems + 1))
         else
             echo "ok:   $service is $current ($target)"

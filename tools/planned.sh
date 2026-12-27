@@ -2,11 +2,16 @@
 # Placeholder for commands that are planned but not built: planned.sh COMMAND
 set -euo pipefail
 
+TOOLS=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly TOOLS
+# shellcheck source=tools/palette.sh
+source "$TOOLS/palette.sh"
+
 main() {
     local summary
     summary=$(describe_command "${1:-}")
-    echo "just $1 is planned, not built: $summary" >&2
-    echo "Nothing was changed. See docs/planned.md." >&2
+    status_err fail "just $1 is planned, not built: $summary"
+    status_err note "Nothing was changed. See docs/planned.md."
     exit 1
 }
 
@@ -18,7 +23,7 @@ describe_command() {
         upgrade) echo 'upgrade system packages' ;;
         cli) echo 'a standalone command that works without this checkout' ;;
         *)
-            echo "planned.sh: unknown command '$1'" >&2
+            status_err fail "planned.sh: unknown command '$1'"
             exit 2
             ;;
     esac

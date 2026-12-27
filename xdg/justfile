@@ -42,7 +42,7 @@ install:
         else
             mkdir -p -- "$(dirname -- "$t")"
             ln -s -- "$f" "$t"
-            echo "linked: $t -> $f"
+            echo "changed: $t -> $f"
         fi
     done
 
@@ -59,9 +59,9 @@ uninstall:
         f=$from/${pair%%:*} t=$to/${pair#*:}
         if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
             rm -- "$t"
-            echo "removed: $t"
+            echo "changed: removed $t"
         elif [[ -e $t || -L $t ]]; then
-            echo "left alone: $t is not a link to $f"
+            echo "skip: $t is not a link to $f"
         fi
     done
 
@@ -78,7 +78,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_home) }}
     pairs=(
         dirs:user-dirs.dirs

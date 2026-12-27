@@ -39,7 +39,7 @@ install_units() {
             echo "ok: $TARGET/$unit is up to date"
         else
             render_unit "$unit" >"$TARGET/$unit"
-            echo "written: $TARGET/$unit"
+            echo "changed: wrote $TARGET/$unit"
         fi
     done
     reload_units
@@ -89,9 +89,9 @@ uninstall_units() {
     for unit in "${UNITS[@]}"; do
         if is_own_unit "$unit"; then
             rm -- "$TARGET/$unit"
-            echo "removed: $TARGET/$unit"
+            echo "changed: removed $TARGET/$unit"
         elif [[ -e $TARGET/$unit || -L $TARGET/$unit ]]; then
-            echo "left alone: $TARGET/$unit is not managed here"
+            echo "skip: $TARGET/$unit is not managed here"
         fi
     done
     reload_units
@@ -103,12 +103,12 @@ start_timer() {
         exit 1
     fi
     systemctl --user enable --now "$NAME.timer"
-    echo "started: 'just sync' runs every hour, and publishes your commits"
+    echo "changed: started 'just sync' runs every hour, and publishes your commits"
 }
 
 stop_timer() {
     systemctl --user disable --now "$NAME.timer"
-    echo 'stopped: the hourly sync is off'
+    echo 'changed: stopped the hourly sync is off'
 }
 
 print_status() {
@@ -146,7 +146,7 @@ diagnose() {
         if is_current "$unit"; then
             echo "ok:   $TARGET/$unit is up to date"
         else
-            echo "FAIL: $TARGET/$unit is missing or outdated; run 'just install daemon'"
+            echo "fail: $TARGET/$unit is missing or outdated; run 'just install daemon'"
             problems=$((problems + 1))
         fi
     done
@@ -157,7 +157,7 @@ diagnose() {
     fi
     result=$(read_property Result)
     if [[ -n $result && $result != success ]]; then
-        echo "FAIL: the last sync failed ($result); see 'journalctl --user -u $NAME'"
+        echo "fail: the last sync failed ($result); see 'journalctl --user -u $NAME'"
         problems=$((problems + 1))
     fi
     if ((problems > 0)); then

@@ -205,7 +205,7 @@ rj yazi -- install
 check 'yazi install: refuses foreign file before any link or package call' \
     '[[ $code -ne 0 && ! -L $home/.config/yazi/keymap.toml && $(cat "$home/.config/yazi/vfs.toml") == mine ]] && no_pkg_calls'
 rj yazi -- uninstall
-check 'yazi uninstall: leaves foreign file alone' '[[ $code -eq 0 && $(cat "$home/.config/yazi/vfs.toml") == mine ]] && has "left alone"'
+check 'yazi uninstall: leaves foreign file alone' '[[ $code -eq 0 && $(cat "$home/.config/yazi/vfs.toml") == mine ]] && has "skip:"'
 fresh arch
 rj yazi DOTFILES_YES=1 -- install
 check 'yazi arch install: pacman --noconfirm' '[[ $code -eq 0 && -x $home/bin/yazi ]] && logged "sudo pacman -S --needed --noconfirm yazi"'
@@ -465,7 +465,7 @@ check 'xdg install: refuses foreign portals.conf without linking user-dirs.dirs'
     '[[ $code -ne 0 && ! -L $home/.config/user-dirs.dirs && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]]'
 rj xdg -- uninstall
 check 'xdg uninstall: leaves foreign portals.conf alone' \
-    '[[ $code -eq 0 && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.config/xdg-desktop-portal/niri-portals.conf") == mine ]] && has "skip:"'
 
 # --- dux (config-only) -------------------------------------------------------
 fresh debian
@@ -577,7 +577,7 @@ check 'niri install: refuses foreign dms without linking config.kdl' \
     '[[ $code -ne 0 && ! -L $home/.config/niri/config.kdl && $(cat "$home/.config/niri/dms") == mine ]]'
 rj niri -- uninstall
 check 'niri uninstall: leaves foreign dms alone' \
-    '[[ $code -eq 0 && $(cat "$home/.config/niri/dms") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.config/niri/dms") == mine ]] && has "skip:"'
 
 # --- shell (config-only) -----------------------------------------------------
 fresh debian
@@ -602,7 +602,7 @@ check 'shell install: refuses foreign ~/.bashrc without linking other paths' \
     '[[ $code -ne 0 && ! -L $home/.bash.d && ! -L $home/.profile && $(cat "$home/.bashrc") == mine ]]'
 rj shell -- uninstall
 check 'shell uninstall: leaves foreign ~/.bashrc alone' \
-    '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "skip:"'
 fresh debian
 echo mine >"$home/.profile"
 rj shell -- install
@@ -610,7 +610,7 @@ check 'shell install: refuses foreign ~/.profile without linking other paths' \
     '[[ $code -ne 0 && ! -L $home/.bash.d && ! -L $home/.bashrc && $(cat "$home/.profile") == mine ]]'
 rj shell -- uninstall
 check 'shell uninstall: leaves foreign ~/.profile alone' \
-    '[[ $code -eq 0 && $(cat "$home/.profile") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.profile") == mine ]] && has "skip:"'
 fresh debian
 echo mine >"$home/.bash.d"
 rj shell -- install
@@ -633,7 +633,7 @@ rj aliases -- install
 check 'aliases install: refuses foreign ~/.aliases' '[[ $code -ne 0 && $(cat "$home/.aliases") == mine ]]'
 rj aliases -- uninstall
 check 'aliases uninstall: leaves foreign ~/.aliases alone' \
-    '[[ $code -eq 0 && $(cat "$home/.aliases") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.aliases") == mine ]] && has "skip:"'
 cp -R "$REPO/aliases" "$tmp/aliases-ok"
 cp -R "$REPO/aliases" "$tmp/aliases-bad"
 fresh debian
@@ -652,7 +652,7 @@ fresh debian
 cp "$fakes/bins/gopass" "$home/bin/gopass"
 rj env -- doctor
 check 'env doctor: missing ~/.env fails' \
-    '[[ $code -ne 0 ]] && has "FAIL: $home/.env is missing; run '"'"'just install'"'"'"'
+    '[[ $code -ne 0 ]] && has "fail: $home/.env is missing; run '"'"'just install'"'"'"'
 rj env -- install
 check 'env install: renders secret placeholders, writes mode 600' \
     '[[ $code -eq 0 && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && grep -q "ARTIFACTORY_AUTH=secret-thales/artifactory" "$home/.env" && ! grep -q "{{" "$home/.env" && logged "gopass process $REPO/env/env.tmpl"'
@@ -669,17 +669,17 @@ check 'env doctor: flags insecure ~/.env permissions' \
 chmod 600 "$home/.env"
 rj env -- uninstall
 check 'env uninstall: removes unchanged rendered ~/.env' \
-    '[[ $code -eq 0 && ! -e $home/.env ]] && has "removed: $home/.env"'
+    '[[ $code -eq 0 && ! -e $home/.env ]] && has "changed: removed $home/.env"'
 echo mine >"$home/.env"
 rj env -- uninstall
 check 'env uninstall: leaves edited ~/.env alone' \
-    '[[ $code -eq 0 && $(cat "$home/.env") == mine ]] && has "left alone"'
+    '[[ $code -eq 0 && $(cat "$home/.env") == mine ]] && has "skip:"'
 fresh debian
 cp "$fakes/bins/gopass" "$home/bin/gopass"
 echo old >"$home/.env"
 rj env -- install
 check 'env install: backs up a changed ~/.env' \
-    '[[ $code -eq 0 ]] && bk=$(ls "$home"/.env.*.bak 2>/dev/null | head -n1) && [[ -n $bk && $(cat "$bk") == old && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && has "backup: $home/.env."'
+    '[[ $code -eq 0 ]] && bk=$(ls "$home"/.env.*.bak 2>/dev/null | head -n1) && [[ -n $bk && $(cat "$bk") == old && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && has "changed: backup $home/.env."'
 printf 'BROKEN="unterminated\n' >"$tmp/env-bad/env.tmpl"
 fresh debian
 cp "$fakes/bins/gopass" "$home/bin/gopass"
@@ -741,6 +741,7 @@ edit_copy() {
     cp -R "$REPO/$1" "$tmp/edit/$1"
     mkdir "$tmp/edit/tools"
     cp "$REPO/tools/edit-files.sh" "$tmp/edit/tools/"
+    cp "$REPO/tools/palette.sh" "$tmp/edit/tools/"
     fresh debian
 }
 edit_checked() { # dir file valid-label error-label needs
@@ -926,7 +927,7 @@ check 'apt uninstall: leaves the repositories alone' \
     '[[ $code -eq 0 && -f $aptetc/apt/sources.list.d/pkg.sources ]] && has "not implemented"'
 printf 'URIs: https://example.org\nSigned-By: /etc/apt/keyrings/gone.asc\n' >"$aptetc/apt/sources.list.d/other.sources"
 rj_apt doctor
-check 'apt doctor: flags a missing signing key' '[[ $code -ne 0 ]] && has "FAIL: other.sources: signing key /etc/apt/keyrings/gone.asc"'
+check 'apt doctor: flags a missing signing key' '[[ $code -ne 0 ]] && has "fail: other.sources: signing key /etc/apt/keyrings/gone.asc"'
 for os_id in "arch rolling" "debian 12"; do
     fresh_apt $os_id
     rj_apt packages
@@ -935,7 +936,7 @@ for os_id in "arch rolling" "debian 12"; do
     rj_apt install; c2=$code
     rj_apt doctor
     check "apt: pull, install and doctor skip $os_id" \
-        '[[ $c1$c2$code == 000 && ! -s $home/calls.log ]] && has "skipped"'
+        '[[ $c1$c2$code == 000 && ! -s $home/calls.log ]] && has "skip:"'
 done
 
 # --- hostdr (clone in /opt) --------------------------------------------------
@@ -973,7 +974,7 @@ rj_hostdr pull
 check 'hostdr pull: refuses a clone of something else' '[[ $code -ne 0 ]] && has "refusing to update"'
 rj_hostdr uninstall
 check 'hostdr uninstall: removes the link, keeps the clone' \
-    '[[ $code -eq 0 && ! -L $home/.local/bin/hostdr && -d $home/opt/host-doctor/.git ]] && has "kept:"'
+    '[[ $code -eq 0 && ! -L $home/.local/bin/hostdr && -d $home/opt/host-doctor/.git ]] && has "skip:"'
 fresh debian
 mkdir -p "$home/opt/host-doctor" "$home/.local/bin"
 echo mine >"$home/opt/host-doctor/file"
@@ -1021,7 +1022,7 @@ rj_hosts packages
 check 'hosts packages: pending before install, file untouched' \
     '[[ $code -eq 0 && $out == hosts-entries ]] && cmp -s "$home/hosts" "$home/hosts.orig"'
 rj_hosts doctor
-check 'hosts doctor: fails before install' '[[ $code -ne 0 ]] && has "FAIL: charm"'
+check 'hosts doctor: fails before install' '[[ $code -ne 0 ]] && has "fail: charm"'
 rj_hosts install
 check 'hosts install: adds the services and keeps other lines' \
     '[[ $code -eq 0 && $(head -n2 "$home/hosts") == "$(cat "$home/hosts.orig")" ]] && host_line 100.64.0.1 charm && host_line 100.64.0.1 nats && host_line 127.0.0.1 wiki'
@@ -1035,7 +1036,7 @@ rj_hosts doctor
 check 'hosts doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 echo 100.64.0.2 >"$home/firelink"
 rj_hosts doctor
-check 'hosts doctor: reports a changed address' '[[ $code -ne 0 ]] && has "FAIL: charm is 100.64.0.1, but firelink is 100.64.0.2"'
+check 'hosts doctor: reports a changed address' '[[ $code -ne 0 ]] && has "fail: charm is 100.64.0.1, but firelink is 100.64.0.2"'
 rj_hosts install
 check 'hosts install: replaces a changed address' \
     '[[ $code -eq 0 ]] && host_line 100.64.0.2 charm && ! grep -q 100.64.0.1 "$home/hosts"'
@@ -1066,7 +1067,7 @@ check 'hosts edit: invalid line fails' '[[ $code -ne 0 ]] && has "expected SERVI
 # --- gopass sync -------------------------------------------------------------
 fresh debian
 rj gopass -- sync
-check 'gopass sync: skipped when gopass is missing' '[[ $code -eq 0 ]] && has "skipped: gopass is not installed"'
+check 'gopass sync: skipped when gopass is missing' '[[ $code -eq 0 ]] && has "skip: gopass is not installed"'
 cat >"$home/bin/gopass" <<'EOS'
 #!/bin/sh
 if [ "$1 $2" = "config mounts.path" ]; then echo "$HOME/vault"; exit 0; fi
@@ -1075,7 +1076,7 @@ exit "${GOPASS_EXIT:-0}"
 EOS
 chmod +x "$home/bin/gopass"
 rj gopass -- sync
-check 'gopass sync: skipped without a store' '[[ $code -eq 0 ]] && has "skipped: no password store" && ! logged "gopass sync"'
+check 'gopass sync: skipped without a store' '[[ $code -eq 0 ]] && has "skip: no password store" && ! logged "gopass sync"'
 mkdir "$home/vault"
 rj gopass -- sync
 check 'gopass sync: syncs an existing store' '[[ $code -eq 0 ]] && logged "gopass sync"'

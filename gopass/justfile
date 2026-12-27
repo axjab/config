@@ -50,7 +50,7 @@ install:
         exit 1
     fi
     if ! command -v gopass >/dev/null; then
-        echo "Installing: gopass"
+        echo "note: Installing gopass"
         if command -v apt-get >/dev/null; then
             flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} gopass
         else
@@ -62,7 +62,7 @@ install:
     else
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
-        echo "linked: $config -> $src"
+        echo "changed: $config -> $src"
     fi
 
 # Remove the config link and the gopass package
@@ -72,9 +72,9 @@ uninstall:
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
-        echo "removed: $config"
+        echo "changed: removed $config"
     elif [[ -e $config || -L $config ]]; then
-        echo "left alone: $config is not a link to $src"
+        echo "skip: $config is not a link to $src"
     fi
     if command -v apt-get >/dev/null; then
         installed() { dpkg-query -W -f='${Status}' gopass 2>/dev/null | grep -q 'ok installed'; }
@@ -103,13 +103,13 @@ sync:
     #!/usr/bin/env bash
     set -euo pipefail
     if ! command -v gopass >/dev/null; then
-        echo "skipped: gopass is not installed"
+        echo "skip: gopass is not installed"
         exit 0
     fi
     # Without a store, gopass would start its setup dialog.
     store=$(gopass config mounts.path)
     if [[ ! -d $store ]]; then
-        echo "skipped: no password store at ${store:-the configured path}"
+        echo "skip: no password store at ${store:-the configured path}"
         exit 0
     fi
     gopass sync
@@ -131,7 +131,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     config={{ quote(config) }} src={{ quote(src) }}
     if cmd=$(command -v gopass); then
         ok "$(gopass --version 2>/dev/null | head -n1) at $cmd"

@@ -39,6 +39,7 @@ git clone -q "$tmp/up" "$tmp/one" 2>/dev/null
 mkdir -p "$tmp/one/tools" "$tmp/one/a"
 cp "$REPO/justfile" "$tmp/one/"
 cp "$REPO/tools/repo.sh" "$tmp/one/tools/"
+cp "$REPO/tools/palette.sh" "$tmp/one/tools/"
 printf 'pull:\n    @echo "a pull" >>"$CALLS"\n' >"$tmp/one/a/justfile"
 commit one a/config 1
 git -C "$tmp/one" push -q origin master
@@ -55,7 +56,7 @@ check 'pull: mentions unpublished commits' '[[ $code -eq 0 ]] && has "1 local co
 echo draft >"$tmp/one/draft"
 run one push
 check 'push: publishes commits and mentions uncommitted files' \
-    '[[ $code -eq 0 && $(head_of up) == "$(head_of one)" ]] && has "published: 1 commit(s)" && has "uncommitted changes are not published"'
+    '[[ $code -eq 0 && $(head_of up) == "$(head_of one)" ]] && has "published 1 commit(s)" && has "uncommitted changes are not published"'
 check 'push: commits nothing itself' '[[ $(git -C "$tmp/one" status --porcelain) == "?? draft" ]]'
 rm "$tmp/one/draft"
 
@@ -87,18 +88,18 @@ rm "$tmp/two/notes"
 commit two b/config 2
 run two sync
 check 'sync: pulls every component and publishes' \
-    '[[ $code -eq 0 && $(head_of up) == "$(head_of two)" ]] && called "a pull" && called "b pull" && has "published: 1 commit(s)"'
+    '[[ $code -eq 0 && $(head_of up) == "$(head_of two)" ]] && called "a pull" && called "b pull" && has "published 1 commit(s)"'
 
 printf 'sync:\n    @echo "c sync" >>"$CALLS"; exit ${CFAIL:-0}\n' >"$tmp/two/c.new"
 mkdir "$tmp/two/c" && mv "$tmp/two/c.new" "$tmp/two/c/justfile"
 commit two c/config 1
 run two sync
 check 'sync: runs component sync recipes between pull and push' \
-    '[[ $code -eq 0 && $(tail -n1 "$tmp/calls") == "c sync" ]] && called "a pull" && has "== c: sync" && has "published: 1 commit(s)"'
+    '[[ $code -eq 0 && $(tail -n1 "$tmp/calls") == "c sync" ]] && called "a pull" && has "c: sync" && has "published 1 commit(s)"'
 commit two c/config 2
 CFAIL=3 run two sync
 check 'sync: a failing component is named, the push still runs, exits 1' \
-    '[[ $code -eq 1 && $(head_of up) == "$(head_of two)" ]] && has "== c: sync FAILED"'
+    '[[ $code -eq 1 && $(head_of up) == "$(head_of two)" ]] && has "c: sync failed"'
 run two sync c
 check 'sync <dir>: only that component' '[[ $code -eq 0 && $(cat "$tmp/calls") == "c sync" ]] && ! has "repository"'
 run two sync a

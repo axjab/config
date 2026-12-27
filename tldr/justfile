@@ -53,7 +53,7 @@ install:
         exit 1
     fi
     if ! command -v tldr >/dev/null; then
-        echo "Installing: tealdeer"
+        echo "note: Installing tealdeer"
         if command -v apt-get >/dev/null; then
             flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} tealdeer
         else
@@ -69,7 +69,7 @@ install:
     else
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
-        echo "linked: $config -> $src"
+        echo "changed: $config -> $src"
     fi
 
 # Remove the config link and the tealdeer package
@@ -79,11 +79,11 @@ uninstall:
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
-        echo "removed: $config"
+        echo "changed: removed $config"
     elif [[ -e $config || -L $config ]]; then
-        echo "left alone: $config is not a link to $src"
+        echo "skip: $config is not a link to $src"
     fi
-    echo "kept: tldr pages in {{ pages }}"
+    echo "skip: tldr pages in {{ pages }}"
     if command -v apt-get >/dev/null; then
         installed() { dpkg-query -W -f='${Status}' tealdeer 2>/dev/null | grep -q 'ok installed'; }
         remove() { flock {{ quote(pkg_lock) }} sudo apt-get remove tealdeer; }
@@ -131,7 +131,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     config={{ quote(config) }} src={{ quote(src) }}
     if command -v tldr >/dev/null; then
         ok "$(tldr --version 2>/dev/null | head -n1) at $(command -v tldr)"

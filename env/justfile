@@ -65,10 +65,10 @@ install:
     if [[ -e $config || -L $config ]]; then
         backup="$config.$(date +%Y%m%d-%H%M%S).bak"
         cp -a -- "$config" "$backup"
-        echo "backup: $backup"
+        echo "changed: backup $backup"
     fi
     install -m 600 -- "$tmp" "$config"
-    echo "wrote: $config"
+    echo "changed: wrote $config"
 
 # Remove ~/.env if it still matches the rendered template
 uninstall:
@@ -90,11 +90,11 @@ uninstall:
         trap 'rm -f -- "$tmp"' EXIT
         if "$gopass" process "$src" >"$tmp" 2>/dev/null && [[ -s $tmp ]] && cmp -s -- "$tmp" "$config"; then
             rm -- "$config"
-            echo "removed: $config"
+            echo "changed: removed $config"
             exit 0
         fi
     fi
-    echo "left alone: $config (not verified as rendered from $src; remove it yourself)"
+    echo "skip: $config (not verified as rendered from $src; remove it yourself)"
 
 # Edit env.tmpl and check shell syntax after editing
 edit:
@@ -117,7 +117,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
     if cmd=$(command -v gopass); then
         ok "gopass at $cmd"

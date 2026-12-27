@@ -55,10 +55,10 @@ install:
     fi
     if ! command -v pipx >/dev/null; then
         if command -v apt-get >/dev/null; then
-            echo "Installing: pipx"
+            echo "note: Installing pipx"
             flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} pipx
         elif command -v pacman >/dev/null; then
-            echo "Installing: python-pipx"
+            echo "note: Installing python-pipx"
             flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} python-pipx
         else
             echo "no supported package manager (apt-get or pacman)" >&2
@@ -80,7 +80,7 @@ install:
     else
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
-        echo "linked: $config -> $src"
+        echo "changed: $config -> $src"
     fi
 
 # Remove the config link and uninstall taskdog-ui & taskdog-mcp from pipx
@@ -90,9 +90,9 @@ uninstall:
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
-        echo "removed: $config"
+        echo "changed: removed $config"
     elif [[ -e $config || -L $config ]]; then
-        echo "left alone: $config is not a link to $src"
+        echo "skip: $config is not a link to $src"
     fi
     if command -v pipx >/dev/null; then
         installed=$(pipx list --short 2>/dev/null | awk '{print $1}' || true)
@@ -146,7 +146,7 @@ doctor:
     set -uo pipefail
     problems=0
     ok()   { echo "ok:   $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     config={{ quote(config) }} src={{ quote(src) }}
     if cmd=$(command -v pipx); then
         ok "pipx at $cmd"

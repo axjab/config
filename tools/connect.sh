@@ -9,6 +9,11 @@ readonly TIMEOUT=5
 # The system resolver retries after 5s, so allow for one lost DNS packet.
 readonly DNS_TIMEOUT=12
 
+TOOLS=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly TOOLS
+# shellcheck source=tools/palette.sh
+source "$TOOLS/palette.sh"
+
 results=
 
 main() {
@@ -19,7 +24,7 @@ main() {
         print_next_step
         exit 1
     fi
-    echo 'everything is reachable'
+    status ok 'everything is reachable'
 }
 
 prepare_results_directory() {
@@ -47,14 +52,14 @@ check_url() {
     host=${host%%/*}
     address=$(resolve_name "$host")
     if [[ -z $address ]]; then
-        echo "FAIL: $label: cannot resolve $host (DNS)"
+        echo "fail: $label: cannot resolve $host (DNS)"
         return
     fi
     if code=$(curl -q -sS -o /dev/null --connect-timeout "$TIMEOUT" \
         --max-time "$((TIMEOUT * 2))" -w '%{http_code}' "$url" 2>"$results/$label.err"); then
-        echo "ok:   $label: $url answered (HTTP $code)"
+        echo "ok: $label: $url answered (HTTP $code)"
     else
-        echo "FAIL: $label: $host is $address, but $url failed: $(head -n 1 "$results/$label.err")"
+        echo "fail: $label: $host is $address, but $url failed: $(head -n 1 "$results/$label.err")"
     fi
 }
 
@@ -70,11 +75,11 @@ check_ssh_host() {
     local host=$1 address
     address=$(resolve_name "$host")
     if [[ -z $address ]]; then
-        echo "FAIL: $host: name does not resolve; is Tailscale connected?"
+        echo "fail: $host: name does not resolve; is Tailscale connected?"
     elif can_open_port "$address" 22; then
-        echo "ok:   $host: SSH port open at $address"
+        echo "ok: $host: SSH port open at $address"
     else
-        echo "FAIL: $host: is $address, but SSH port 22 does not answer"
+        echo "fail: $host: is $address, but SSH port 22 does not answer"
     fi
 }
 
@@ -85,18 +90,29 @@ can_open_port() {
 }
 
 print_results() {
-    cat -- "$results"/[0-9]*
+    local line kind
+    while IFS= read -r line; do
+        kind=${line%%:*}
+        case $kind in
+        ok | warn | fail | skip | note | changed)
+            printf '%s%s\n' "$(paint "$kind" "$kind:")" "${line#"$kind:"}"
+            ;;
+        *)
+            printf '%s\n' "$line"
+            ;;
+        esac
+    done < <(cat -- "$results"/[0-9]*)
 }
 
 any_check_failed() {
-    grep -q '^FAIL:' "$results"/[0-9]*
+    grep -q '^fail:' "$results"/[0-9]*
 }
 
 print_next_step() {
     if command -v hostdr >/dev/null; then
-        echo "Run 'hostdr' to diagnose this host."
+        status note "Run 'hostdr' to diagnose this host."
     else
-        echo "Install hostdr to diagnose this host: just pull hostdr && just install hostdr"
+        status note "Install hostdr to diagnose this host: just pull hostdr && just install hostdr"
     fi
 }
 

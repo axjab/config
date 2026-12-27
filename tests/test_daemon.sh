@@ -22,6 +22,7 @@ mkdir -p "$tmp/bin" "$tmp/home" "$repo/tools"
 cp "$REPO/justfile" "$repo/"
 cp -R "$REPO/daemon" "$repo/"
 cp "$REPO/tools/planned.sh" "$repo/tools/"
+cp "$REPO/tools/palette.sh" "$repo/tools/"
 cat >"$tmp/bin/systemctl" <<'EOS'
 #!/bin/sh
 echo "$*" >>"$CALLS"
@@ -77,7 +78,7 @@ run install daemon
 check 'install: refuses a foreign unit before writing' \
     '[[ $code -ne 0 && $(cat "$units/dotfiles-sync.timer") == mine && ! -e $units/dotfiles-sync.service ]]'
 run uninstall daemon
-check 'uninstall: leaves a foreign unit alone' '[[ $code -eq 0 && $(cat "$units/dotfiles-sync.timer") == mine ]] && has "left alone"'
+check 'uninstall: leaves a foreign unit alone' '[[ $code -eq 0 && $(cat "$units/dotfiles-sync.timer") == mine ]] && has "skip: $units/dotfiles-sync.timer is not managed here"'
 
 for name in kindle server purge upgrade cli; do
     run "$name"

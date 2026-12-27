@@ -18,6 +18,7 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type status int
@@ -207,47 +208,94 @@ func (m *runModel) View() tea.View {
 		return tea.NewView("")
 	}
 	s := m.s
+	width := m.width
+	if width <= 0 {
+		width = defaultHelpWidth
+	}
+	nameW, opW := m.columns()
 	var b strings.Builder
 	for _, j := range m.jobs {
 		if j.st != running {
 			continue
 		}
-		head := m.spin.View() + " " + s.name.Render(pad(j.name, 8)) + " " +
-			s.faint.Render(pad(m.op, 8)) + " " + fmt.Sprintf("%6s", took(time.Since(j.start))) + "  "
-		b.WriteString(head + s.faint.Render(fit(j.last, m.width-lipgloss.Width(head)-1)) + "\n")
+		head := m.spin.View() + " " + s.name.Render(pad(j.name, nameW)) + " " +
+			s.faint.Render(pad(m.op, opW)) + " " + fmt.Sprintf("%6s", took(time.Since(j.start))) + "  "
+		head = fit(head, width)
+		b.WriteString(head + s.faint.Render(fit(j.last, width-lipgloss.Width(head)-1)) + "\n")
 	}
 	done, total := m.finished(), len(m.jobs)
 	count := fmt.Sprintf("%d/%d", done, total)
 	if n := m.count(waiting); n > 0 {
 		count += fmt.Sprintf(" · %d waiting", n)
 	}
-	b.WriteString("\n  " + m.bar.View() + "  " + s.faint.Render(count) + "\n")
-	b.WriteString("  " + s.faint.Render(fit("ctrl+c stop · logs "+home(m.logs), m.width-3)))
+	// Derive the bar from the terminal width; drop the count when the bar
+	// would be squeezed below its minimum.
+	const minBarW = 10
+	barW := width - ansi.StringWidth(count) - 4
+	showCount := barW >= minBarW
+	if !showCount {
+		barW = width - 2
+		if barW < minBarW {
+			barW = minBarW
+		}
+	}
+	if width > 2 && barW > width-2 {
+		barW = width - 2
+	}
+	if barW < 1 {
+		barW = 1
+	}
+	m.bar.SetWidth(barW)
+	line := "  " + m.bar.View()
+	if showCount {
+		line += "  " + s.faint.Render(count)
+	}
+	b.WriteString("\n" + line + "\n")
+	b.WriteString("  " + s.faint.Render(fit("ctrl+c stop · logs "+home(m.logs), width-3)))
 	return tea.NewView(b.String())
+}
+
+// columns returns the display widths of the job name and operation columns,
+// computed from the jobs instead of assuming a fixed column width.
+func (m *runModel) columns() (nameW, opW int) {
+	for _, j := range m.jobs {
+		if w := ansi.StringWidth(j.name); w > nameW {
+			nameW = w
+		}
+	}
+	return nameW, ansi.StringWidth(m.op)
 }
 
 // final is the permanent line printed when a job ends.
 func (m *runModel) final(j *job) string {
 	s := m.s
+	width := m.width
+	if width <= 0 {
+		width = defaultHelpWidth
+	}
+	nameW, opW := m.columns()
+	if w := ansi.StringWidth(j.name); w > nameW {
+		nameW = w
+	}
 	cols := func(mark string) string {
-		return mark + " " + s.name.Render(pad(j.name, 8)) + " " + s.faint.Render(pad(m.op, 8)) + " " +
+		return mark + " " + s.name.Render(pad(j.name, nameW)) + " " + s.faint.Render(pad(m.op, opW)) + " " +
 			fmt.Sprintf("%6s", took(j.end.Sub(j.start)))
 	}
 	switch j.st {
 	case succeeded:
 		return cols(s.ok.Render("✓"))
 	case warned:
-		return cols(s.warn.Render("!")) + "  " + s.warn.Render(j.warn)
+		return fit(cols(s.warn.Render("!"))+"  "+s.warn.Render(j.warn), width)
 	}
 	why := "failed"
 	if _, isExit := j.err.(*exec.ExitError); !isExit && j.err != nil {
 		why += ": " + j.err.Error()
 	}
-	out := cols(s.bad.Render("✗")) + "  " + s.bad.Render(why)
+	out := fit(cols(s.bad.Render("✗"))+"  "+s.bad.Render(why), width)
 	for _, l := range lastLines(j.log, 10) {
-		out += "\n" + s.faint.Render("    │ "+fit(l, m.width-7))
+		out += "\n" + s.faint.Render(fit("    │ "+l, width))
 	}
-	return out + "\n" + s.faint.Render("    log "+home(j.log))
+	return out + "\n" + s.faint.Render(fit("    log "+home(j.log), width))
 }
 
 func (m *runModel) count(st status) int {
@@ -275,13 +323,29 @@ func (m *runModel) stopAll() {
 
 // summary prints the closing box and returns the exit status.
 func (m *runModel) summary() int {
+	text, code := m.summaryText()
+	lipgloss.Println(text)
+	return code
+}
+
+// summaryText builds the closing box and returns the exit status.
+func (m *runModel) summaryText() (string, int) {
 	s := m.s
+	width := m.width
+	if width <= 0 {
+		width = defaultHelpWidth
+	}
+	// The rounded box takes one cell of border and one of padding per side.
+	inner := width - 4
+	if inner < 1 {
+		inner = 1
+	}
 	total := took(time.Since(m.begin))
 	n := len(m.jobs)
 	if m.interrupted {
-		lipgloss.Println(s.box.BorderForeground(amber).Render(
-			s.warn.Render("■") + fmt.Sprintf(" interrupted after %s", total) + "\n" + s.faint.Render("logs "+home(m.logs))))
-		return 130
+		text := fit(s.warn.Render("■")+fmt.Sprintf(" interrupted after %s", total), inner) +
+			"\n" + s.faint.Render(fit("logs "+home(m.logs), inner))
+		return s.box.BorderForeground(amber).Render(text), 130
 	}
 	var bad []string
 	for _, j := range m.jobs {
@@ -290,17 +354,20 @@ func (m *runModel) summary() int {
 		}
 	}
 	if len(bad) > 0 {
-		lipgloss.Println(s.box.BorderForeground(red).Render(
-			s.bad.Render("✗") + fmt.Sprintf(" %d/%d done in %s · failed: %s", n-len(bad), n, total, strings.Join(bad, " ")) +
-				"\n" + s.faint.Render("logs "+home(m.logs))))
-		return 1
+		head := s.bad.Render("✗") + fmt.Sprintf(" %d/%d done in %s · failed:", n-len(bad), n, total)
+		names := strings.Join(bad, " ")
+		content := head + " " + names
+		if ansi.StringWidth(content) > inner {
+			content = strings.Join(wrapPrefix(names, inner, head+" ", "  "), "\n")
+		}
+		content += "\n" + s.faint.Render(fit("logs "+home(m.logs), inner))
+		return s.box.BorderForeground(red).Render(content), 1
 	}
 	text := s.ok.Render("✓") + fmt.Sprintf(" %d/%d done in %s", n, n, total)
 	if w := m.count(warned); w > 0 {
 		text += s.warn.Render(fmt.Sprintf(" · %d with warnings", w))
 	}
-	lipgloss.Println(s.box.BorderForeground(mint).Render(text))
-	return 0
+	return s.box.BorderForeground(mint).Render(fit(text, inner)), 0
 }
 
 func took(d time.Duration) string {

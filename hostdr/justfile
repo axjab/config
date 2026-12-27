@@ -66,7 +66,7 @@ install:
     else
         mkdir -p -- "$(dirname -- "$link")"
         ln -s -- "$src" "$link"
-        echo "linked: $link -> $src"
+        echo "changed: $link -> $src"
     fi
 
 # Remove the link, keep the clone
@@ -76,12 +76,12 @@ uninstall:
     link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}
     if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
         rm -- "$link"
-        echo "removed: $link"
+        echo "changed: removed $link"
     elif [[ -e $link || -L $link ]]; then
-        echo "left alone: $link is not a link to $src"
+        echo "skip: $link is not a link to $src"
     fi
     if [[ -d $dir ]]; then
-        echo "kept: $dir"
+        echo "skip: $dir"
     fi
 
 # List host-doctor until it is cloned (read-only)
@@ -99,7 +99,7 @@ doctor:
     problems=0
     ok()   { echo "ok:   $*"; }
     warn() { echo "warn: $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}
     if [[ -e $dir/.git && -x $src ]]; then
         ok "host-doctor is cloned in $dir"

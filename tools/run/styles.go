@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // The Charm palette.
@@ -19,8 +20,8 @@ var (
 )
 
 type styles struct {
-	badge, op, name, ok, warn, bad, faint, accent lipgloss.Style
-	box                                           lipgloss.Style
+	badge, op, name, ok, warn, bad, faint, accent, group lipgloss.Style
+	box                                                  lipgloss.Style
 }
 
 // newStyles uses the palette's explicit colours, so no background query is
@@ -36,6 +37,7 @@ func newStyles() styles {
 		bad:    lipgloss.NewStyle().Foreground(red),
 		faint:  lipgloss.NewStyle().Foreground(gray),
 		accent: lipgloss.NewStyle().Bold(true).Foreground(pink),
+		group:  lipgloss.NewStyle().Bold(true).Foreground(amber),
 		box:    lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
 	}
 }
@@ -53,20 +55,20 @@ func home(p string) string {
 	return p
 }
 
-// fit cuts s to w columns.
+// fit cuts s to at most w display columns, ending in an ellipsis when cut.
 func fit(s string, w int) string {
-	if w < 8 {
+	if w <= 0 {
 		return ""
 	}
-	r := []rune(s)
-	if len(r) <= w {
+	if ansi.StringWidth(s) <= w {
 		return s
 	}
-	return string(r[:w-1]) + "…"
+	return ansi.Truncate(s, w, "…")
 }
 
+// pad pads s with spaces to n display columns; it never cuts.
 func pad(s string, n int) string {
-	if k := len([]rune(s)); k < n {
+	if k := ansi.StringWidth(s); k < n {
 		return s + strings.Repeat(" ", n-k)
 	}
 	return s

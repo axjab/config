@@ -81,7 +81,7 @@ install:
 
     missing=$({{ self }} _missing-packages)
     if [[ -n $missing ]]; then
-        echo "Installing: $missing"
+        echo "note: Installing $missing"
         if command -v apt-get >/dev/null; then
             flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} $missing
         else
@@ -110,7 +110,7 @@ install:
         else
             mkdir -p -- "$to"
             ln -s -- "$f" "$t"
-            echo "linked: $t -> $f"
+            echo "changed: $t -> $f"
         fi
     done
 
@@ -122,15 +122,15 @@ uninstall:
         local from={{ quote(src) }}/$1 to={{ quote(config_dir) }}/$2
         if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
             rm -- "$to"
-            echo "removed: $to"
+            echo "changed: removed $to"
         elif [[ -e $to || -L $to ]]; then
-            echo "left alone: $to is not a link to $from"
+            echo "skip: $to is not a link to $from"
         fi
     }
     unlink_ours config.toml config.toml
     unlink_ours lang.toml languages.toml
     # Grammars are kept on purpose: deep cleaning is for a future `just purge`.
-    echo "kept: grammars in {{ runtime_dir }}/grammars"
+    echo "skip: grammars in {{ runtime_dir }}/grammars"
 
     # The editor package is this component's own, so it is always offered
     # for removal. Build tools (git, g++, ca-certificates) are shared with
@@ -181,7 +181,7 @@ doctor:
     problems=0
     ok()   { echo "ok:   $*"; }
     warn() { echo "warn: $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
 
     if ! command -v hx >/dev/null; then
         fail "hx is not installed; run 'just install'"

@@ -23,6 +23,25 @@ type helpEntry struct {
 	doc       string
 }
 
+type helpLineKind int
+
+const (
+	lineBlank helpLineKind = iota
+	lineUsage
+	lineHeading
+	lineGroup
+	lineRecipe
+	lineInline
+	lineDesc
+)
+
+// helpLine is one laid-out line before colour is applied. The styled view
+// uses the kind; stripping ANSI from it leaves these lines unchanged.
+type helpLine struct {
+	kind helpLineKind
+	text string
+}
+
 // helpMain prints the recipe listing from stdin below the usage line, laid
 // out for the terminal width. The root justfile pipes `just --list
 // --unsorted` into it when tools/run is built and stdout is a terminal.
@@ -85,9 +104,15 @@ func parseHelp(listing string) (heading string, entries []helpEntry) {
 	return heading, entries
 }
 
-// renderHelp formats the usage line and recipe list to fit width columns.
-// When width is wide enough, every line is what just printed.
-func renderHelp(listing, usage string, width int) string {
+// groupLabel drops just's brackets around a group heading.
+func groupLabel(signature string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(signature, "["), "]")
+}
+
+// layoutHelp formats the usage line and recipe list to fit width columns.
+// The heading is only included when includeHeading is true; the styled view
+// already has a header carrying the recipe count.
+func layoutHelp(listing, usage string, width int, includeHeading bool) []helpLine {
 	if width < 1 {
 		width = defaultHelpWidth
 	}
@@ -100,20 +125,22 @@ func renderHelp(listing, usage string, width int) string {
 			}
 		}
 	}
-	var lines []string
+	var lines []helpLine
 	if usage != "" {
 		if ansi.StringWidth(usage) <= width {
-			lines = append(lines, usage)
+			lines = append(lines, helpLine{lineUsage, usage})
 		} else {
 			rest := ""
 			if strings.HasPrefix(usage, "Usage: ") {
 				rest = "       "
 			}
-			lines = append(lines, wrapPrefix(usage, width, "", rest)...)
+			for _, l := range wrapPrefix(usage, width, "", rest) {
+				lines = append(lines, helpLine{lineUsage, l})
+			}
 		}
 	}
-	if heading != "" {
-		lines = append(lines, fitWidth(heading, width))
+	if includeHeading && heading != "" {
+		lines = append(lines, helpLine{lineHeading, fit(heading, width)})
 	}
 	// Descriptions sit in a second column when at least 20 cells remain for
 	// them; narrower terminals stack each description below its recipe.
@@ -124,41 +151,65 @@ func renderHelp(listing, usage string, width int) string {
 		switch {
 		case e.group:
 			if emitted {
-				lines = append(lines, "")
+				lines = append(lines, helpLine{lineBlank, ""})
 			}
-			lines = append(lines, fitWidth("    "+e.signature, width))
+			lines = append(lines, helpLine{lineGroup, fit("    "+groupLabel(e.signature), width)})
 		case e.doc == "":
-			lines = append(lines, fitWidth("    "+e.signature, width))
+			lines = append(lines, helpLine{lineRecipe, fit("    "+e.signature, width)})
 		case inline:
-			head := "    " + padRight(e.signature, sigW) + " # "
-			lines = append(lines, wrapPrefix(e.doc, width, head, strings.Repeat(" ", descX))...)
+			head := "    " + pad(e.signature, sigW) + " # "
+			for i, l := range wrapPrefix(e.doc, width, head, strings.Repeat(" ", descX)) {
+				kind := lineInline
+				if i > 0 {
+					kind = lineDesc
+				}
+				lines = append(lines, helpLine{kind, l})
+			}
 		default:
-			lines = append(lines, fitWidth("    "+e.signature, width))
-			lines = append(lines, wrapPrefix(e.doc, width, "      ", "      ")...)
+			lines = append(lines, helpLine{lineRecipe, fit("    "+e.signature, width)})
+			for _, l := range wrapPrefix(e.doc, width, "      ", "      ") {
+				lines = append(lines, helpLine{lineDesc, l})
+			}
 		}
 		emitted = true
 	}
 	// No path above may reach the terminal edge, so the terminal never wraps
 	// a line on its own.
 	for i := range lines {
-		lines[i] = fitWidth(lines[i], width)
+		if lines[i].kind != lineBlank {
+			lines[i].text = fit(lines[i].text, width)
+		}
 	}
+	return lines
+}
+
+// renderHelp formats the usage line and recipe list to fit width columns.
+// When width is wide enough, every line is what just printed, except that
+// group headings lose their literal brackets.
+func renderHelp(listing, usage string, width int) string {
+	lines := layoutHelp(listing, usage, width, true)
 	if len(lines) == 0 {
 		return ""
 	}
-	return strings.Join(lines, "\n") + "\n"
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l.text)
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // renderStyledHelp is renderHelp with the Charm palette: a badge header and
-// rule, coloured recipe signatures, heading and groups. Styling never changes
-// display widths: stripping ANSI leaves the header, the rule and renderHelp's
-// output. Lip Gloss's writer downsamples or strips colour when stdout is not
-// a terminal.
+// rule, coloured recipe signatures, groups and faint descriptions. The
+// header already names the view, so the plain "Available recipes:" heading is
+// not repeated. Styling never changes display widths: stripping ANSI leaves
+// the header, the rule and the laid-out lines. Lip Gloss's writer downsamples
+// or strips colour when stdout is not a terminal.
 func renderStyledHelp(listing, usage string, width int, s styles) string {
 	if width < 1 {
 		width = defaultHelpWidth
 	}
-	heading, entries := parseHelp(listing)
+	_, entries := parseHelp(listing)
 	recipes := 0
 	for _, e := range entries {
 		if !e.group {
@@ -167,49 +218,34 @@ func renderStyledHelp(listing, usage string, width int, s styles) string {
 	}
 	var b strings.Builder
 	header := s.header("help", fmt.Sprintf("%d %s", recipes, plural(recipes, "recipe", "recipes")))
-	b.WriteString(fitWidth(header, width))
+	b.WriteString(fit(header, width))
 	b.WriteByte('\n')
 	b.WriteString(s.faint.Render(strings.Repeat("─", width)))
 	b.WriteByte('\n')
-	plainBody := renderHelp(listing, usage, width)
-	if plainBody == "" {
-		return b.String()
-	}
-	lines := strings.Split(strings.TrimSuffix(plainBody, "\n"), "\n")
-	i := 0
-	// Usage continuation lines are indented, so count the usage lines from
-	// the same wrapping rules instead of guessing from indentation.
-	usageLines := 0
-	if usage != "" {
-		if ansi.StringWidth(usage) <= width {
-			usageLines = 1
-		} else {
-			rest := ""
-			if strings.HasPrefix(usage, "Usage: ") {
-				rest = "       "
-			}
-			usageLines = len(wrapPrefix(usage, width, "", rest))
-		}
-	}
-	for ; i < len(lines) && i < usageLines; i++ {
-		b.WriteString(styleUsageLine(lines[i], s))
-		b.WriteByte('\n')
-	}
-	if heading != "" && i < len(lines) {
-		b.WriteString(s.op.Render(lines[i]))
-		b.WriteByte('\n')
-		i++
-	}
-	for ; i < len(lines); i++ {
-		line := lines[i]
-		switch {
-		case line == "":
+	for _, l := range layoutHelp(listing, usage, width, false) {
+		switch l.kind {
+		case lineBlank:
 			b.WriteByte('\n')
-		case strings.HasPrefix(line, "    "):
-			b.WriteString(styleHelpEntry(line, s))
+		case lineUsage:
+			b.WriteString(styleUsageLine(l.text, s))
+			b.WriteByte('\n')
+		case lineHeading:
+			b.WriteString(s.op.Render(l.text))
+			b.WriteByte('\n')
+		case lineGroup:
+			b.WriteString(styleGroup(l.text, s))
+			b.WriteByte('\n')
+		case lineRecipe:
+			b.WriteString(styleSignature(l.text, s))
+			b.WriteByte('\n')
+		case lineInline:
+			b.WriteString(styleInline(l.text, s))
+			b.WriteByte('\n')
+		case lineDesc:
+			b.WriteString(s.faint.Render(l.text))
 			b.WriteByte('\n')
 		default:
-			b.WriteString(line)
+			b.WriteString(l.text)
 			b.WriteByte('\n')
 		}
 	}
@@ -224,23 +260,20 @@ func styleUsageLine(line string, s styles) string {
 	return line
 }
 
-// styleHelpEntry styles one indented line of the plain help layout: a group
-// heading, a recipe with its description in the aligned column, a stacked
-// recipe signature, or a description continuation.
-func styleHelpEntry(line string, s styles) string {
-	indent := len(line) - len(strings.TrimLeft(line, " "))
-	body := line[indent:]
-	switch {
-	case indent == 4 && strings.HasPrefix(body, "[") && strings.HasSuffix(body, "]"):
-		return line[:indent] + s.warn.Render(body)
-	case indent == 4 && strings.Contains(line, " # "):
-		left, doc, _ := strings.Cut(line, " # ")
-		return styleSignature(left, s) + " " + s.faint.Render("#") + " " + doc
-	case indent == 4:
+// styleGroup colours a group heading as an amber section header.
+func styleGroup(line string, s styles) string {
+	indent := line[:len(line)-len(strings.TrimLeft(line, " "))]
+	return indent + s.group.Render(line[len(indent):])
+}
+
+// styleInline colours a recipe line with its description in the aligned
+// column: the signature keeps its padding, "#" and the description are faint.
+func styleInline(line string, s styles) string {
+	left, doc, ok := strings.Cut(line, " # ")
+	if !ok {
 		return styleSignature(line, s)
-	default:
-		return line
 	}
+	return styleSignature(left, s) + " " + s.faint.Render("#") + " " + s.faint.Render(doc)
 }
 
 // styleSignature colours the recipe name bold, its parameters faint, and
@@ -267,7 +300,7 @@ func wrapPrefix(text string, width int, first, rest string) []string {
 	}
 	clamp := func(prefix string) string {
 		if ansi.StringWidth(prefix) >= width {
-			return fitWidth(prefix, width-1)
+			return fit(prefix, width-1)
 		}
 		return prefix
 	}
@@ -318,24 +351,4 @@ func wrapPrefix(text string, width int, first, rest string) []string {
 		out = append(out, prefix+line.String())
 	}
 	return out
-}
-
-// fitWidth cuts s to at most width display columns, ending in an ellipsis
-// when cut.
-func fitWidth(s string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	if ansi.StringWidth(s) <= width {
-		return s
-	}
-	return ansi.Truncate(s, width, "…")
-}
-
-// padRight pads s with spaces to width display columns; it never cuts.
-func padRight(s string, width int) string {
-	if k := ansi.StringWidth(s); k < width {
-		return s + strings.Repeat(" ", width-k)
-	}
-	return s
 }

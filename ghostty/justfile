@@ -41,7 +41,7 @@ install:
             echo "ok: $t already links to $f"
         else
             ln -s -- "$f" "$t"
-            echo "linked: $t -> $f"
+            echo "changed: $t -> $f"
         fi
     done
 
@@ -54,9 +54,9 @@ uninstall:
         f=$from/$name t=$to/$name
         if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
             rm -- "$t"
-            echo "removed: $t"
+            echo "changed: removed $t"
         elif [[ -e $t || -L $t ]]; then
-            echo "left alone: $t is not a link to $f"
+            echo "skip: $t is not a link to $f"
         fi
     done
 
@@ -76,7 +76,7 @@ doctor:
     problems=0
     ok()   { echo "ok:   $*"; }
     warn() { echo "warn: $*"; }
-    fail() { echo "FAIL: $*"; problems=$((problems + 1)); }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_dir) }}
     if cmd=$(command -v ghostty); then
         ok "$(ghostty --version 2>/dev/null | head -n1) at $cmd"

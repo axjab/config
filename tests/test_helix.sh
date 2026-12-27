@@ -183,13 +183,13 @@ no_grammar_calls() { ! logged_re '^hx grammar'; }
 debian_all
 hj -- doctor
 check 'doctor: fresh HOME exits 1' '[[ $code -eq 1 ]]'
-check 'doctor: reports no compiled grammars' 'has "FAIL: no compiled grammars in any runtime directory"'
-check 'doctor: reports missing config.toml link' 'has "FAIL: $cfg/config.toml is missing"'
-check 'doctor: reports missing languages.toml link' 'has "FAIL: $cfg/languages.toml is missing"'
+check 'doctor: reports no compiled grammars' 'has "fail: no compiled grammars in any runtime directory"'
+check 'doctor: reports missing config.toml link' 'has "fail: $cfg/config.toml is missing"'
+check 'doctor: reports missing languages.toml link' 'has "fail: $cfg/languages.toml is missing"'
 check 'doctor: warns missing user runtime dir' 'has "warn: runtime directory $cfg/runtime does not exist"'
 check 'doctor: strips ANSI colors from hx --health' \
     'has "ok:   runtime directory $rt (0 grammars)" && ! printf %s "$out" | grep -q $'"'"'\033'"'"''
-check 'doctor: reports theme missing from runtime' 'has "FAIL: theme kaolin-valley-dark not found"'
+check 'doctor: reports theme missing from runtime' 'has "fail: theme kaolin-valley-dark not found"'
 check 'doctor: makes no package or grammar calls' 'no_pkg_calls && no_grammar_calls'
 
 # --- doctor with the real hx (read-only) ------------------------------------
@@ -221,7 +221,7 @@ check 'doctor: warns about missing HELIX_RUNTIME' 'has "warn: HELIX_RUNTIME=$hom
 rm "$cfg/languages.toml"
 ln -s /etc/hostname "$cfg/languages.toml"
 hj -- doctor
-check 'doctor: foreign link fails' '[[ $code -eq 1 ]] && has "FAIL: $cfg/languages.toml exists but is not a link"'
+check 'doctor: foreign link fails' '[[ $code -eq 1 ]] && has "fail: $cfg/languages.toml exists but is not a link"'
 
 # doctor without hx says how to get it.
 fresh debian
@@ -342,9 +342,9 @@ ln -s "$REPO/helix/config.toml" "$cfg/config.toml"
 echo mine >"$cfg/languages.toml"
 hj -- uninstall
 check 'uninstall: removes our link' '[[ $code -eq 0 && ! -e $cfg/config.toml && ! -L $cfg/config.toml ]]'
-check 'uninstall: leaves other files alone' '[[ $(cat "$cfg/languages.toml") == mine ]] && has "left alone: $cfg/languages.toml"'
+check 'uninstall: leaves other files alone' '[[ $(cat "$cfg/languages.toml") == mine ]] && has "skip: $cfg/languages.toml"'
 check 'uninstall: keeps runtime grammars' '[[ -d $cfg/runtime/grammars ]]'
-check 'uninstall: says grammars are kept' 'has "kept: grammars in $cfg/runtime/grammars"'
+check 'uninstall: says grammars are kept' 'has "skip: grammars in $cfg/runtime/grammars"'
 check 'uninstall: no state file still removes the editor only' \
     'logged "sudo apt-get remove hx" && [[ $(grep -c "^apt-get remove" "$home/calls.log") -eq 1 ]]'
 check 'uninstall: preinstalled build tools are never removed' \
@@ -418,7 +418,7 @@ check 'uninstall: arch uses pacman -R' '[[ $code -eq 0 ]] && logged "sudo pacman
 debian_all
 run -- --justfile "$REPO/justfile" doctor helix
 root_out=$out root_code=$code
-check 'root: doctor helix forwards' '[[ $code -eq 1 ]] && has "FAIL: no compiled grammars"'
+check 'root: doctor helix forwards' '[[ $code -eq 1 ]] && has "fail: no compiled grammars"'
 out=$(cd "$REPO/helix" && env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
     PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
     FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" "$JUST" doctor 2>&1)
@@ -432,7 +432,7 @@ mkdir -p "$cfg/runtime/grammars/sources/x"
 run -- --justfile "$REPO/justfile" install helix
 check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && logged "hx grammar build (linked=no)"'
 check 'root: install helix shows one line, output in the log' \
-    'has "✓ helix " && ! has "linked:" && grep -q "linked: $cfg/config.toml" "$home/.local/state/dotfiles/logs/install-helix.log"'
+    'has "✓ helix " && ! has "changed:" && grep -q "changed: $cfg/config.toml" "$home/.local/state/dotfiles/logs/install-helix.log"'
 check 'root: nothing to install means no question and no sudo' '! has "needs:" && ! logged "sudo -v"'
 
 run -- --justfile "$REPO/justfile" doctor .
@@ -540,7 +540,7 @@ bj -- install
 check 'bat install: refuses a config it does not own, before any package call' \
     '[[ $code -ne 0 && $(cat "$(bcfg)") == mine ]] && has "refusing to replace" && no_pkg_calls'
 bj -- uninstall
-check 'bat uninstall: leaves a config it does not own' '[[ $code -eq 0 && $(cat "$(bcfg)") == mine ]] && has "left alone"'
+check 'bat uninstall: leaves a config it does not own' '[[ $code -eq 0 && $(cat "$(bcfg)") == mine ]] && has "skip:"'
 fresh arch
 bj DOTFILES_YES=1 -- install
 check 'bat arch install: pacman --noconfirm, bat on PATH' \

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type item struct {
@@ -22,6 +23,7 @@ type pickModel struct {
 	op                string
 	items             []item
 	cursor            int
+	width             int
 	note              string
 	chosen, cancelled bool
 }
@@ -33,7 +35,7 @@ func pickMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: run pick -op OP NAME[=PACKAGES]...")
 		return 2
 	}
-	m := &pickModel{s: newStyles(), op: *op}
+	m := &pickModel{s: newStyles(), op: *op, width: defaultHelpWidth}
 	for _, a := range fs.Args() {
 		name, needs, _ := strings.Cut(a, "=")
 		// Nothing starts selected: choose with space, or a for all.
@@ -72,10 +74,19 @@ func (m *pickModel) setAll(on bool) {
 }
 
 func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	key, ok := msg.(tea.KeyPressMsg)
-	if !ok {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		if msg.Width > 0 {
+			m.width = msg.Width
+		}
 		return m, nil
+	case tea.KeyPressMsg:
+		return m.updateKey(msg)
 	}
+	return m, nil
+}
+
+func (m *pickModel) updateKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	m.note = ""
 	switch key.String() {
 	case "ctrl+c", "esc", "q":
@@ -123,6 +134,10 @@ func (m *pickModel) View() tea.View {
 		return tea.NewView("")
 	}
 	s := m.s
+	width := m.width
+	if width <= 0 {
+		width = defaultHelpWidth
+	}
 	box := func(on bool) string {
 		if on {
 			return s.ok.Render("◉")
@@ -135,16 +150,46 @@ func (m *pickModel) View() tea.View {
 		}
 		return "   " + text
 	}
+	// Wide enough for two columns: compute the name column from the actual
+	// names. Narrower terminals stack the needs under each name.
+	const stackBelow = 50
+	stacked := width < stackBelow
+	nameW := 0
+	for _, it := range m.items {
+		if w := ansi.StringWidth(it.name); w > nameW {
+			nameW = w
+		}
+	}
+	if !stacked {
+		if maxW := width - 5; nameW > maxW {
+			nameW = maxW
+		}
+		if nameW < 0 {
+			nameW = 0
+		}
+	}
 	var b strings.Builder
-	b.WriteString(s.header(m.op, "choose directories") + "\n\n")
-	b.WriteString(row(0, box(m.all())+" "+s.name.Render("All directories")) + "\n")
+	b.WriteString(fit(s.header(m.op, "choose directories"), width) + "\n\n")
+	b.WriteString(fit(row(0, box(m.all())+" "+s.name.Render("All directories")), width) + "\n")
 	pkgs := 0
 	for i, it := range m.items {
 		needs := s.faint.Render("nothing to " + m.op)
 		if it.needs != "" {
 			needs = s.faint.Render("needs ") + it.needs
 		}
-		b.WriteString(row(i+1, box(it.on)+" "+s.name.Render(pad(it.name, 8))+" "+needs) + "\n")
+		if stacked {
+			b.WriteString(fit(row(i+1, box(it.on)+" "+s.name.Render(fit(it.name, width-5))), width) + "\n")
+			if width > 5 {
+				b.WriteString("     " + fit(needs, width-5) + "\n")
+			}
+		} else {
+			name := pad(fit(it.name, nameW), nameW)
+			line := box(it.on) + " " + s.name.Render(name)
+			if needsW := width - 5 - nameW - 1; needsW > 0 {
+				line += " " + fit(needs, needsW)
+			}
+			b.WriteString(fit(row(i+1, line), width) + "\n")
+		}
 		if it.on {
 			pkgs += len(strings.Fields(it.needs))
 		}
@@ -157,10 +202,10 @@ func (m *pickModel) View() tea.View {
 	if pkgs > 0 {
 		summary += fmt.Sprintf(" · %d %s %s (sudo)", pkgs, plural(pkgs, "package", "packages"), verb)
 	}
-	b.WriteString("\n   " + s.faint.Render(summary) + "\n")
+	b.WriteString("\n" + fit("   "+s.faint.Render(summary), width) + "\n")
 	if m.note != "" {
-		b.WriteString("   " + s.warn.Render(m.note) + "\n")
+		b.WriteString(fit("   "+s.warn.Render(m.note), width) + "\n")
 	}
-	b.WriteString("   " + s.faint.Render("↑/↓ move · space toggle · a all · enter "+m.op+" · esc cancel"))
+	b.WriteString(fit("   "+s.faint.Render("↑/↓ move · space toggle · a all · enter "+m.op+" · esc cancel"), width))
 	return tea.NewView(b.String())
 }

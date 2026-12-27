@@ -33,6 +33,8 @@ logged() { grep -qx -- "$1" "$log"; }
 count() { grep -cx -- "$1" "$log"; }
 
 cp "$REPO/justfile" "$tmp/"
+mkdir -p "$tmp/tools"
+cp "$REPO/tools/palette.sh" "$tmp/tools/"
 # a: every op passes. b: every op fails. d: every op passes.
 # c: only install. p: pull fails, install would pass.
 # plain has no justfile; a/nested is a grandchild that must be ignored.
@@ -64,7 +66,7 @@ for op in pull install; do
     check "$op .: one ✓ line per directory that worked" 'has "✓ a " && has "✓ d "'
     check "$op .: a ✗ line for each failure" 'has "✗ b " && has "✗ p " && has "failed after"'
     check "$op .: summary counts and names failures" '[[ $code -eq 1 ]] && has "/" && has "failed: b p"'
-    check "$op .: job output stays out of the terminal" '! has "a $op" && ! has "d $op"'
+    check "$op .: job output stays out of the terminal" '! grep -qx "a $op" <<<"$out" && ! grep -qx "d $op" <<<"$out"'
     check "$op .: job output is in the logs" 'inlog "$op-a" "a $op" && inlog "$op-d" "d $op"'
     check "$op .: skips a directory without a justfile" '! has "plain"'
     check "$op .: ignores nested justfiles" '! has NESTED && ! inlog "$op-a" NESTED'
@@ -102,12 +104,12 @@ check 'named pull stamps too' '[[ $code -eq 0 ]] && stamp a && logged "a pull" &
 : >"$log"; rm -rf "$state"
 run install .
 check 'install .: pulls each unpulled directory first' \
-    'inlog install-a "== a: pull (not pulled yet)" && logged "a pull" && logged "d pull"'
+    'inlog install-a "a: pull (not pulled yet)" && logged "a pull" && logged "d pull"'
 check 'install .: pull comes before install in the same directory' \
     '[[ $(grep -n "^a " "$log" | head -1) == *"a pull" ]]'
 check 'install .: no pull for a directory without one' '! inlog install-c "pull" && logged "c install"'
 check 'install .: a failing pull skips that install' \
-    'inlog install-p "== p: pull FAILED" && ! logged "p install"'
+    'inlog install-p "p: pull failed" && ! logged "p install"'
 check 'install .: other directories still install' 'logged "a install" && logged "c install" && logged "d install"'
 check 'install .: stamps the pulls that succeeded' 'stamp a && stamp d && ! stamp p'
 : >"$log"
@@ -117,7 +119,7 @@ check 'install .: an unstamped pull is retried' 'logged "p pull"'
 : >"$log"; rm -rf "$state"
 run install a
 check 'named install pulls first too' \
-    '[[ $code -eq 0 ]] && inlog install-a "== a: pull (not pulled yet)" && logged "a pull" && logged "a install" && stamp a'
+    '[[ $code -eq 0 ]] && inlog install-a "a: pull (not pulled yet)" && logged "a pull" && logged "a install" && stamp a'
 : >"$log"
 run install a
 check 'named install does not re-pull once stamped' '[[ $code -eq 0 ]] && ! logged "a pull" && logged "a install"'
@@ -145,6 +147,8 @@ done
 
 # --- parallelism and stdin, in a separate tree of sleepers ------------------
 cp "$REPO/justfile" "$par/"
+mkdir -p "$par/tools"
+cp "$REPO/tools/palette.sh" "$par/tools/"
 for d in s1 s2 s3; do
     mkdir "$par/$d"
     printf 'install:\n    @sleep 3; echo %s slept\n' "$d" >"$par/$d/justfile"
@@ -181,10 +185,14 @@ check 'named doctor: the job gets the caller stdin' '[[ $code -eq 0 ]] && has "g
 # A fake sudo logs its calls; jobs log the DOTFILES_YES they see.
 pk=$(mktemp -d) || exit 1
 cp "$REPO/justfile" "$pk/"
+mkdir -p "$pk/tools"
+cp "$REPO/tools/palette.sh" "$pk/tools/"
 more=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp" "$par" "$pk" "$more"' EXIT
 mkdir -p "$pk/x" "$pk/y" "$pk/z" "$pk/bin" "$more/w" "$more/f"
 cp "$REPO/justfile" "$more/"
+mkdir -p "$more/tools"
+cp "$REPO/tools/palette.sh" "$more/tools/"
 plog=$pk/calls.log
 for d in x y; do
     if [[ $d == x ]]; then pkgs="px1 px2"; else pkgs=py; fi
@@ -339,6 +347,8 @@ tree=
 # --- install order: `first` directories finish before the others ------------
 mkdir -p "$ord/a" "$ord/z"
 cp "$REPO/justfile" "$ord/"
+mkdir -p "$ord/tools"
+cp "$REPO/tools/palette.sh" "$ord/tools/"
 printf 'install:\n    @echo a >>%q\n' "$ord/log" >"$ord/a/justfile"
 printf 'first:\n    @echo marker >>%q\n\ninstall:\n    @sleep 1; echo z >>%q; exit ${ZFAIL:-0}\n' \
     "$ord/log" "$ord/log" >"$ord/z/justfile"

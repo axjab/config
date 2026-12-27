@@ -4,6 +4,11 @@
 # FORMAT is shell, toml, yaml, niri, ghostty or none; FILE is relative to DIR.
 set -euo pipefail
 
+TOOLS=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly TOOLS
+# shellcheck source=tools/palette.sh
+source "$TOOLS/palette.sh"
+
 base=
 files=()
 declare -A format_of=()
@@ -66,11 +71,11 @@ ask_for_file() {
 
 require_listed_file() {
     if [[ -z $1 ]]; then
-        echo 'Nothing changed.' >&2
+        status_err note 'Nothing changed.'
         exit 1
     fi
     if [[ -z ${format_of[$1]:-} ]]; then
-        echo "'$1' is not one of: ${files[*]}" >&2
+        status_err fail "'$1' is not one of: ${files[*]}"
         exit 1
     fi
 }
@@ -90,13 +95,13 @@ validate_file() {
         # The main file includes the others, so it is what niri checks.
         niri) check_with "$path" 'niri config' niri niri validate -c "$base/config.kdl" ;;
         ghostty) check_with "$path" 'ghostty config' ghostty ghostty +validate-config "--config-file=$path" ;;
-        *) echo "note: no format validation is configured for $path" ;;
+        *) status note "no format validation is configured for $path" ;;
     esac
 }
 
 validate_toml() {
     if ! python3 -c 'import tomllib' 2>/dev/null; then
-        echo 'note: python3 tomllib unavailable; skipped TOML validation'
+        status note 'python3 tomllib unavailable; skipped TOML validation'
         return
     fi
     check_with "$1" 'TOML syntax' python3 \
@@ -117,15 +122,15 @@ check_with() {
     local path=$1 label=$2 tool=$3 output
     shift 3
     if ! command -v "$tool" >/dev/null; then
-        echo "note: $tool unavailable; skipped validation"
+        status note "$tool unavailable; skipped validation"
         return
     fi
     if ! output=$("$@" 2>&1); then
         tail -n 5 <<<"$output" >&2
-        echo "$label error in $path (file left as edited)" >&2
+        status_err fail "$label error in $path (file left as edited)"
         exit 1
     fi
-    echo "ok: $path has valid $label"
+    status ok "$path has valid $label"
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

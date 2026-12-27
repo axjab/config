@@ -36,7 +36,8 @@ func checkWidth(t *testing.T, s string, width int) {
 }
 
 func TestHelpWideIsUnchanged(t *testing.T) {
-	if got, want := renderHelp(sampleHelp, sampleUsage, 120), sampleUsage+"\n"+sampleHelp; got != want {
+	want := sampleUsage + "\n" + strings.Replace(sampleHelp, "[planned, not built]", "planned, not built", 1)
+	if got := renderHelp(sampleHelp, sampleUsage, 120); got != want {
 		t.Errorf("wide help differs from just's listing:\n got: %q\nwant: %q", got, want)
 	}
 }
@@ -56,7 +57,7 @@ func TestHelpStacksOnNarrowTerminal(t *testing.T) {
 		"      Create a config-only component from the",
 		"      template [alias: new]",
 		"",
-		"    [planned, not built]",
+		"    planned, not built",
 		"    kindle",
 		"      Enroll and bootstrap this host",
 	}, "\n") + "\n"
@@ -78,8 +79,8 @@ func TestHelpWrapsInTwoColumns(t *testing.T) {
 		"    pull dir=\"\"                # Update this repository,\n",
 		indent + "then fetch prerequisites\n",
 		indent + "(no dir: choose)\n",
-		// The blank line before a group survives.
-		"\n\n    [planned, not built]\n",
+		// The blank line before a group survives; brackets are dropped.
+		"\n\n    planned, not built\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output lacks %q:\n%s", want, got)
@@ -111,7 +112,7 @@ func TestHelpVeryNarrowNeverOverflows(t *testing.T) {
 func TestHelpEdgeCases(t *testing.T) {
 	// A group as the first entry has no leading blank line, as in just.
 	firstGroup := "Available recipes:\n    [g1]\n    gamma # d\n"
-	if got, want := renderHelp(firstGroup, "", 80), firstGroup; got != want {
+	if got, want := renderHelp(firstGroup, "", 80), "Available recipes:\n    g1\n    gamma # d\n"; got != want {
 		t.Errorf("group-first listing changed:\n got %q\nwant %q", got, want)
 	}
 	// A recipe without a description stays alone on its line.
@@ -140,12 +141,23 @@ func TestStyledHelpKeepsTextAndFitsWidth(t *testing.T) {
 		}
 	}
 	// At a normal width, stripping ANSI gives the badge header, the rule and
-	// the plain layout verbatim.
+	// the plain layout without the redundant "Available recipes:" heading.
 	got := renderStyledHelp(sampleHelp, sampleUsage, 60, s)
 	header := plain(s.header("help", "4 recipes"))
-	want := header + "\n" + strings.Repeat("─", 60) + "\n" + renderHelp(sampleHelp, sampleUsage, 60)
+	body := strings.Replace(renderHelp(sampleHelp, sampleUsage, 60), "Available recipes:\n", "", 1)
+	want := header + "\n" + strings.Repeat("─", 60) + "\n" + body
 	if plain(got) != want {
 		t.Errorf("styled help changed the text:\n got: %q\nwant: %q", plain(got), want)
+	}
+	if strings.Contains(plain(got), "Available recipes:") {
+		t.Errorf("styled help repeats the plain heading: %q", plain(got))
+	}
+	if strings.Contains(plain(got), "planned, not built]") || strings.Contains(plain(got), "[planned") {
+		t.Errorf("styled help keeps group brackets: %q", plain(got))
+	}
+	// Descriptions are faint (not the default foreground) in colour output.
+	if !strings.Contains(got, "\x1b[38;5;243m") && !strings.Contains(got, "\x1b[38;2;118;118;118m") {
+		t.Errorf("styled help does not style descriptions faint: %q", got)
 	}
 }
 
