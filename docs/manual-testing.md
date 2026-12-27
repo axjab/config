@@ -359,13 +359,16 @@ just install omp
 PI_CODING_AGENT_DIR="$(mktemp -d)" just --justfile omp/justfile install
 ```
 
-Observe: every line has the `dotfiles OP · NAME` badge header, a faint rule and
-a rounded summary box. `✓` is mint, `!` amber, `✗` red, `◆` pink, `–` and `·`
-gray. Paths under `$HOME` print as `~`, links print as `A → B` or `A ↛ B`, and
-`links to` never appears. `DOTFILES_HEALTH_VERBOSE=1` adds the `ok` rows to the
-report. `just doctor .` groups each directory's result lines under its row
-instead of interleaving them. Piping (`just doctor omp | cat`) keeps the plain
-`ok:`/`warn:` output (and health stays quiet unless verbose).
+Observe: the single-component report has no badge header, rule or summary box.
+It prints only warnings/failures and one concise result line explaining the
+outcome, for example `✓ loader readable · .aliases linked · syntax ok` or
+`✓ shell · .bash.d/.profile/.bashrc linked · .aliases/.env present · syntax ok`.
+`✓` is mint, `!` amber, `✗` red, `◆` pink, `–` and `·` gray. Paths under `$HOME`
+print as `~`, links print as `A → B` or `A ↛ B`, and `links to` never appears.
+`DOTFILES_HEALTH_VERBOSE=1` adds `ok` rows; the default report still summarizes
+their reasons. `just doctor .` groups each directory's result lines under its
+row instead of interleaving them. Piping (`just doctor omp | cat`) keeps the
+plain `ok:`/`warn:` output (and health stays quiet unless verbose).
 
 ## Refusal check
 

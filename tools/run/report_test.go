@@ -92,20 +92,26 @@ func TestRenderSingleReport(t *testing.T) {
 		{lineWarn, normalizeReportText(lineWarn, "python3 yaml unavailable; skipped YAML validation")},
 		{lineOK, normalizeReportText(lineOK, "/home/tester/.omp/agent/config.yml links to /home/tester/config/omp/config.yml")},
 	}
-	out := renderSingleReport("health", "omp", lines, 0, 60, s)
+	out := renderSingleReport("health", "omp", lines, 0, 60, s, true)
 	plainOut := plain(out)
-	for _, want := range []string{"dotfiles", "health · omp", "omp @ ~/.local/bin/omp", "! python3 yaml unavailable", "~/.omp/agent/config.yml → ~/config/omp/config.yml", "2 ok · 1 warning"} {
+	for _, want := range []string{"! python3 yaml unavailable", "omp · config.yml linked · 1 warning"} {
 		if !strings.Contains(plainOut, want) {
 			t.Errorf("report lacks %q:\n%s", want, plainOut)
 		}
 	}
-	if strings.Contains(plainOut, "links to") || strings.Contains(plainOut, "/home/tester") {
-		t.Errorf("report leaked raw text:\n%s", plainOut)
+	for _, unwanted := range []string{"dotfiles", "health · omp", "─", "╭", "omp @ ~/.local/bin/omp", "links to", "/home/tester"} {
+		if strings.Contains(plainOut, unwanted) {
+			t.Errorf("report contains %q:\n%s", unwanted, plainOut)
+		}
 	}
 	for i, line := range strings.Split(plainOut, "\n") {
 		if ansi.StringWidth(line) > 60 {
 			t.Errorf("line %d is %d columns > 60: %q", i+1, ansi.StringWidth(line), line)
 		}
+	}
+	verbose := plain(renderSingleReport("health", "omp", lines, 0, 60, s, false))
+	if !strings.Contains(verbose, "omp @ ~/.local/bin/omp") {
+		t.Errorf("verbose report lost ok row:\n%s", verbose)
 	}
 }
 
@@ -116,20 +122,68 @@ func TestRenderSingleReportFailureAndNarrow(t *testing.T) {
 		{lineOK, "check passed"},
 		{lineFail, normalizeReportText(lineFail, "/home/tester/.config/x is missing; run 'just install'")},
 	}
-	out := plain(renderSingleReport("health", "chroncal", lines, 1, 24, s))
-	for _, want := range []string{"✗", "1 ok · 1 failed"} {
+	out := plain(renderSingleReport("health", "chroncal", lines, 1, 24, s, true))
+	for _, want := range []string{"✗", "1 failed", "1 ok"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("failure report lacks %q:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "╭") || strings.Contains(out, "check passed") {
+		t.Errorf("failure report kept box or ok row:\n%s", out)
 	}
 	for i, line := range strings.Split(out, "\n") {
 		if ansi.StringWidth(line) > 24 {
 			t.Errorf("narrow line %d is %d columns > 24: %q", i+1, ansi.StringWidth(line), line)
 		}
 	}
-	interrupted := plain(renderSingleReport("install", "omp", nil, 130, 40, s))
+	interrupted := plain(renderSingleReport("install", "omp", nil, 130, 40, s, true))
 	if !strings.Contains(interrupted, "interrupted") {
 		t.Errorf("interrupted report = %q", interrupted)
+	}
+}
+
+func TestHealthReasonSummaries(t *testing.T) {
+	aliases := []reportLine{
+		{lineOK, normalizeReportText(lineOK, "aliases loader /home/tester/.bash.d/20-aliases.sh is readable")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.aliases links to /home/tester/config/aliases/aliases.sh")},
+		{lineOK, normalizeReportText(lineOK, "syntax ok in /home/tester/config/aliases/aliases.sh")},
+	}
+	if got := healthReason(aliases, "aliases"); got != "loader readable · .aliases linked · syntax ok" {
+		t.Errorf("aliases reason = %q", got)
+	}
+	shell := []reportLine{
+		{lineOK, normalizeReportText(lineOK, "bash at /usr/bin/bash")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.bash.d links to /home/tester/config/shell/bash.d")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.profile links to /home/tester/config/shell/profile")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.bashrc links to /home/tester/config/shell/bashrc")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.aliases exists")},
+		{lineOK, normalizeReportText(lineOK, "/home/tester/.env exists")},
+		{lineOK, normalizeReportText(lineOK, "syntax check complete")},
+	}
+	if got := healthReason(shell, "shell"); got != "bash · .bash.d/.profile/.bashrc linked · .aliases/.env present · syntax ok" {
+		t.Errorf("shell reason = %q", got)
+	}
+}
+
+func TestReportSummaryInstallAndUninstall(t *testing.T) {
+	t.Setenv("HOME", "/home/tester")
+	s := newStyles()
+	changed := []reportLine{
+		{lineChanged, normalizeReportText(lineChanged, "/home/tester/.omp/agent/config.yml -> /home/tester/config/omp/config.yml")},
+		{lineChanged, normalizeReportText(lineChanged, "/home/tester/.omp/agent/models.yml -> /home/tester/config/omp/models.yml")},
+	}
+	if got := plain(reportSummary("install", "omp", changed, 0, 60, s)); got != "  ✓ installed config.yml/models.yml" {
+		t.Errorf("install summary = %q", got)
+	}
+	removed := []reportLine{{lineChanged, normalizeReportText(lineChanged, "removed /home/tester/.omp/agent/config.yml")}}
+	if got := plain(reportSummary("uninstall", "omp", removed, 0, 60, s)); got != "  ✓ removed config.yml" {
+		t.Errorf("uninstall summary = %q", got)
+	}
+	if got := plain(reportSummary("install", "omp", nil, 0, 60, s)); got != "  ✓ already up to date" {
+		t.Errorf("no-op install summary = %q", got)
+	}
+	if got := plain(reportSummary("uninstall", "omp", nil, 0, 60, s)); got != "  ✓ nothing to remove" {
+		t.Errorf("no-op uninstall summary = %q", got)
 	}
 }
 

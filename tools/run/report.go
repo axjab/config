@@ -302,74 +302,223 @@ func reportCounts(lines []reportLine) (ok, changed, skip, warn, fail int) {
 	return
 }
 
-func reportSummary(lines []reportLine, code, width int, s styles) string {
+// shortName keeps the final path component, so summaries stay readable
+// without repeating full home-directory paths.
+func shortName(p string) string {
+	p = strings.TrimSpace(strings.Trim(p, "`'\""))
+	if i := strings.LastIndex(p, "/"); i >= 0 {
+		p = p[i+1:]
+	}
+	return p
+}
+
+// cleanOKPhrase removes paths, the component name and filler words from an
+// ok line so its reason can fit in a compact summary.
+func cleanOKPhrase(text, component string, drop ...string) string {
+	skip := map[string]bool{"is": true}
+	for _, w := range drop {
+		skip[w] = true
+	}
+	var kept []string
+	for _, w := range strings.Fields(text) {
+		clean := strings.Trim(w, "`'\"(),")
+		if strings.Contains(w, "/") || clean == component || skip[strings.ToLower(clean)] {
+			continue
+		}
+		kept = append(kept, w)
+	}
+	return strings.TrimSpace(strings.Join(kept, " "))
+}
+
+// healthReason condenses passing health checks into a short phrase that says
+// what was actually verified, e.g. links, files present and syntax.
+func healthReason(lines []reportLine, component string) string {
+	var tools, links, present, other, syntax []string
+	seen := make(map[string]bool)
+	seenCat := make(map[string]bool)
+	var order []string
+	add := func(dst *[]string, cat, key, value string) {
+		if value == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		if !seenCat[cat] {
+			seenCat[cat] = true
+			order = append(order, cat)
+		}
+		*dst = append(*dst, value)
+	}
+	for _, l := range lines {
+		if l.kind != lineOK {
+			continue
+		}
+		text := strings.TrimSpace(l.text)
+		low := strings.ToLower(text)
+		switch {
+		case strings.Contains(text, " → "):
+			left := strings.SplitN(text, " → ", 2)[0]
+			add(&links, "links", "link:"+shortName(left), shortName(left))
+		case strings.HasSuffix(low, " exists"):
+			left := strings.TrimSpace(text[:len(text)-len(" exists")])
+			add(&present, "present", "present:"+shortName(left), shortName(left))
+		case strings.Contains(low, "syntax"):
+			add(&syntax, "syntax", "syntax", "syntax ok")
+		case strings.Contains(low, "readable"):
+			phrase := cleanOKPhrase(text, component)
+			add(&other, "other", "other:"+phrase, phrase)
+		case strings.Contains(text, " @ ") && !strings.Contains(low, "found") && !strings.Contains(low, "theme"):
+			prefix := strings.SplitN(text, " @ ", 2)[0]
+			if fields := strings.Fields(prefix); len(fields) > 0 {
+				add(&tools, "tools", "tool:"+fields[0], fields[0])
+			}
+		case strings.Contains(low, "permissions are"):
+			add(&other, "other", "permissions", "permissions ok")
+		case strings.Contains(low, "configured"):
+			phrase := cleanOKPhrase(text, component)
+			add(&other, "other", "other:"+phrase, phrase)
+		default:
+			if len(other) < 3 {
+				phrase := cleanOKPhrase(text, component, "in", "at")
+				add(&other, "other", "other:"+phrase, phrase)
+			}
+		}
+	}
+	var parts []string
+	for _, cat := range order {
+		switch cat {
+		case "tools":
+			parts = append(parts, strings.Join(tools, "/"))
+		case "links":
+			if len(links) > 4 {
+				parts = append(parts, fmt.Sprintf("%d links", len(links)))
+			} else {
+				parts = append(parts, strings.Join(links, "/")+" linked")
+			}
+		case "present":
+			if len(present) > 4 {
+				parts = append(parts, fmt.Sprintf("%d present", len(present)))
+			} else {
+				parts = append(parts, strings.Join(present, "/")+" present")
+			}
+		case "other":
+			parts = append(parts, other...)
+		case "syntax":
+			parts = append(parts, syntax...)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+func changedNames(lines []reportLine) []string {
+	var names []string
+	seen := make(map[string]bool)
+	for _, l := range lines {
+		if l.kind != lineChanged {
+			continue
+		}
+		text := strings.TrimSpace(strings.TrimPrefix(l.text, "− "))
+		if i := strings.Index(text, " → "); i > 0 {
+			text = text[:i]
+		}
+		if name := shortName(text); name != "" && !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func reportSummary(op, component string, lines []reportLine, code, width int, s styles) string {
 	ok, changed, skip, warn, fail := reportCounts(lines)
 	if code == 130 {
-		text := s.warn.Render("■") + " interrupted"
-		if width < 8 {
-			return fit(text, width)
-		}
-		return s.box.BorderForeground(amber).Render(fit(text, width-4))
+		content := s.warn.Render("■") + " interrupted"
+		return "  " + fit(content, width-2)
 	}
 	if code != 0 && fail == 0 {
 		fail = 1
 	}
-	var parts []string
-	if ok > 0 {
-		parts = append(parts, fmt.Sprintf("%d ok", ok))
-	}
-	if changed > 0 {
-		parts = append(parts, fmt.Sprintf("%d %s", changed, plural(changed, "change", "changes")))
-	}
-	if skip > 0 {
-		parts = append(parts, fmt.Sprintf("%d skipped", skip))
-	}
-	if warn > 0 {
-		parts = append(parts, fmt.Sprintf("%d %s", warn, plural(warn, "warning", "warnings")))
-	}
+	mark := s.ok.Render("✓")
 	if fail > 0 {
-		parts = append(parts, fmt.Sprintf("%d failed", fail))
+		mark = s.bad.Render("✗")
+	} else if warn > 0 {
+		mark = s.warn.Render("!")
 	}
-	if len(parts) == 0 {
-		if code != 0 {
-			parts = append(parts, "failed")
-		} else {
-			parts = append(parts, "done")
+	var detail string
+	if fail > 0 {
+		var parts []string
+		parts = append(parts, fmt.Sprintf("%d failed", fail))
+		if warn > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", warn, plural(warn, "warning", "warnings")))
+		}
+		if skip > 0 {
+			parts = append(parts, fmt.Sprintf("%d skipped", skip))
+		}
+		if changed > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", changed, plural(changed, "change", "changes")))
+		}
+		if ok > 0 {
+			parts = append(parts, fmt.Sprintf("%d ok", ok))
+		}
+		detail = strings.Join(parts, " · ")
+	} else {
+		detail = healthReason(lines, component)
+		if detail == "" {
+			if names := changedNames(lines); len(names) > 0 {
+				verb := "changed"
+				switch op {
+				case "install":
+					verb = "installed"
+				case "uninstall":
+					verb = "removed"
+				}
+				if len(names) > 4 {
+					detail = fmt.Sprintf("%d links %s", len(names), verb)
+				} else {
+					detail = verb + " " + strings.Join(names, "/")
+				}
+			}
+		}
+		if detail == "" {
+			switch {
+			case skip > 0:
+				detail = fmt.Sprintf("%d skipped", skip)
+			case op == "install":
+				detail = "already up to date"
+			case op == "uninstall":
+				detail = "nothing to remove"
+			case op == "health":
+				detail = "checks passed"
+			default:
+				detail = "done"
+			}
+		}
+		if warn > 0 {
+			detail += fmt.Sprintf(" · %d %s", warn, plural(warn, "warning", "warnings"))
 		}
 	}
-	detail := strings.Join(parts, " · ")
-	var mark string
-	color := mint
-	if fail > 0 {
-		mark, color = s.bad.Render("✗"), red
-	} else if warn > 0 {
-		mark, color = s.warn.Render("!"), amber
-	} else {
-		mark = s.ok.Render("✓")
-	}
 	content := mark + " " + detail
-	if width < 8 {
+	if width <= 2 {
 		return fit(content, width)
 	}
-	return s.box.BorderForeground(color).Render(fit(content, width-4))
+	return "  " + fit(content, width-2)
 }
 
-// renderSingleReport lays one component's result into a header, rule, rows
-// and summary box sized to width columns.
-func renderSingleReport(op, component string, lines []reportLine, code, width int, s styles) string {
+// renderSingleReport prints only the result lines that need attention plus a
+// one-line summary. Passing health checks are condensed into that summary
+// rather than printed as a full list.
+func renderSingleReport(op, component string, lines []reportLine, code, width int, s styles, hideOK bool) string {
 	if width < 1 {
 		width = defaultHelpWidth
 	}
 	var b strings.Builder
-	b.WriteString(fit(s.header(op, component), width))
-	b.WriteByte('\n')
-	b.WriteString(s.faint.Render(strings.Repeat("─", width)))
-	b.WriteByte('\n')
 	for _, l := range lines {
+		if hideOK && l.kind == lineOK {
+			continue
+		}
 		b.WriteString(s.reportRow(l, width, 2))
 		b.WriteByte('\n')
 	}
-	b.WriteString(reportSummary(lines, code, width, s))
+	b.WriteString(reportSummary(op, component, lines, code, width, s))
 	return b.String()
 }
 
@@ -396,6 +545,8 @@ type reportModel struct {
 	code        int
 	done        bool
 	interrupted bool
+	hideOK      bool
+	env         []string
 
 	mu   sync.Mutex
 	proc *os.Process
@@ -413,6 +564,9 @@ func (m *reportModel) wait() tea.Cmd {
 func (m *reportModel) runCommand() {
 	c := exec.Command(m.args[0], m.args[1:]...)
 	c.Stdin = os.Stdin
+	if m.env != nil {
+		c.Env = m.env
+	}
 	pr, pw, err := os.Pipe()
 	if err != nil {
 		m.msgs <- reportDoneMsg{code: 1}
@@ -565,13 +719,7 @@ func (m *reportModel) View() tea.View {
 	if activity != "" {
 		status = "  " + m.spin.View() + " " + m.s.faint.Render(fit(activity, width-4))
 	}
-	var b strings.Builder
-	b.WriteString(fit(m.s.header(m.op, m.component), width))
-	b.WriteByte('\n')
-	b.WriteString(m.s.faint.Render(strings.Repeat("─", width)))
-	b.WriteByte('\n')
-	b.WriteString(fit(status, width))
-	v := tea.NewView(b.String())
+	v := tea.NewView(fit(status, width))
 	v.AltScreen = true
 	return v
 }
@@ -600,9 +748,18 @@ func reportMain(args []string) int {
 		}
 		return 0
 	}
+	env := os.Environ()
+	hideOK := false
+	if *op == "health" && os.Getenv("DOTFILES_HEALTH_VERBOSE") == "" {
+		// Health is quiet by default; the report needs its passing checks to
+		// explain the result in one line, without printing them as rows.
+		env = append(env, "DOTFILES_HEALTH_VERBOSE=1")
+		hideOK = true
+	}
 	m := &reportModel{
 		s: newStyles(), op: *op, component: *component,
 		width: helpWidth(os.Stdout), msgs: make(chan tea.Msg, 128), args: cmdArgs,
+		hideOK: hideOK, env: env,
 	}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(m.s.accent))
 	out := queryFreeOutput{File: os.Stdout}
@@ -610,7 +767,7 @@ func reportMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
 	}
-	if _, err := lipgloss.Println(renderSingleReport(*op, *component, m.lines, m.code, m.width, m.s)); err != nil {
+	if _, err := lipgloss.Println(renderSingleReport(*op, *component, m.lines, m.code, m.width, m.s, m.hideOK)); err != nil {
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
 	}

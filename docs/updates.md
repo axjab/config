@@ -25,6 +25,19 @@ open questions. Newest first.
   final summary; `DOTFILES_HEALTH_VERBOSE=1` includes the `ok:` rows.
 - Renamed the daemon/hosts script subcommands and template recipe to `health`.
 
+## 2026-12-27 — compact report output
+
+- Removed the badge header, rule and rounded summary box from single-component
+  reports. The report now prints only warnings/failures plus one concise result
+  line that explains why: e.g. `✓ loader readable · .aliases linked · syntax ok`
+  or `✓ shell · .bash.d/.profile/.bashrc linked · .aliases/.env present · syntax ok`.
+- Health reports run with `DOTFILES_HEALTH_VERBOSE=1` internally to collect the
+  passing checks for that summary, hiding the `ok` rows unless the user sets
+  `DOTFILES_HEALTH_VERBOSE=1` themselves. Install/uninstall summaries name the
+  installed/removed links or say `already up to date` / `nothing to remove`.
+- Failure reports keep only failing/warning rows and count them, e.g.
+  `✗ 3 failed · 1 warning · 3 ok`; root aggregate status keeps its closing box.
+
 ## 2026-12-27 — terminal report view
 
 - Added `tools/run report` (Bubble Tea v2): a single-component view with a
