@@ -28,7 +28,6 @@ pull:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v starship >/dev/null; then
-        echo "ok: starship is already installed; nothing to download"
         exit 0
     fi
     echo "Downloading without installing: starship"
@@ -61,9 +60,7 @@ install:
             flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} starship
         fi
     fi
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

@@ -58,9 +58,7 @@ pull:
     fi
     if ! command -v hx >/dev/null; then
         echo "hx is not installed yet: 'just install' fetches grammar sources after installing it"
-    elif [[ -n $({{ self }} _package-has-grammars) ]]; then
-        echo "ok: the hx package ships grammars; nothing to fetch"
-    else
+    elif [[ -z $({{ self }} _package-has-grammars) ]]; then
         {{ self }} _fetch
     fi
 
@@ -94,9 +92,7 @@ install:
         sort -u -o "$state/packages" "$state/packages"
     fi
 
-    if [[ -n $({{ self }} _package-has-grammars) ]]; then
-        echo "ok: the hx package ships grammars; nothing to build"
-    else
+    if [[ -z $({{ self }} _package-has-grammars) ]]; then
         if [[ -z $(ls -A -- {{ quote(sources) }} 2>/dev/null) ]]; then
             echo "Fetching grammar sources (network; 'just pull' does this ahead of time)"
             {{ self }} _fetch
@@ -106,9 +102,7 @@ install:
 
     for pair in "${pairs[@]}"; do
         f=$from/${pair%%:*} t=$to/${pair#*:}
-        if [[ -L $t ]]; then
-            echo "ok: $t already links to $f"
-        else
+        if [[ ! -L $t ]]; then
             mkdir -p -- "$to"
             ln -s -- "$f" "$t"
             echo "changed: $t -> $f"

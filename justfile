@@ -494,3 +494,6 @@ _job op dir arg="":
         run pull || { status_err fail "$d: pull failed"; exit 1; }
     fi
     run "$op"
+    if [[ $op == install ]] && has "$d" health; then
+        run health || { status_err fail "$d: health failed after install"; exit 1; }
+    fi

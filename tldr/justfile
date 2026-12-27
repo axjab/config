@@ -65,9 +65,7 @@ install:
         echo "Fetching tldr pages (network; 'just pull' does this ahead of time)"
         tldr --update
     fi
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

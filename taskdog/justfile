@@ -28,7 +28,6 @@ pull:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v pipx >/dev/null; then
-        echo "ok: pipx is already installed; 'just install' runs pipx install for taskdog-ui and taskdog-mcp"
         exit 0
     fi
     if command -v apt-get >/dev/null; then
@@ -69,16 +68,12 @@ install:
     fi
     installed=$(pipx list --short 2>/dev/null | awk '{print $1}' || true)
     for pkg in taskdog-ui taskdog-mcp; do
-        if grep -qx -- "$pkg" <<<"$installed"; then
-            echo "ok: $pkg is already installed via pipx"
-        else
+        if ! grep -qx -- "$pkg" <<<"$installed"; then
             echo "Installing via pipx: $pkg"
             pipx install "$pkg"
         fi
     done
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

@@ -31,9 +31,7 @@ install:
         echo "refusing to replace existing $config (move it aside first)" >&2
         exit 1
     fi
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         [[ -d $ssh_dir ]] || install -d -m 700 -- "$ssh_dir"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

@@ -60,7 +60,6 @@ install:
         exit 1
     fi
     if [[ -f $config ]] && cmp -s -- "$tmp" "$config"; then
-        echo "ok: $config is up to date"
         exit 0
     fi
     if [[ -e $config || -L $config ]]; then

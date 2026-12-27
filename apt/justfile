@@ -53,7 +53,7 @@ pull:
     etc={{ quote(etc) }} installer={{ quote(installer) }}
     {{ lib }}
     if ! supported; then echo "skip: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
-    if configured; then echo "ok: repositories are already configured"; exit 0; fi
+    if configured; then exit 0; fi
     mkdir -p -- "$(dirname -- "$installer")"
     new=$(mktemp -- "$installer.XXXXXX")
     trap 'rm -f -- "$new"' EXIT
@@ -75,7 +75,7 @@ install:
     etc={{ quote(etc) }} installer={{ quote(installer) }}
     {{ lib }}
     if ! supported; then echo "skip: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
-    if configured; then echo "ok: repositories are already configured"; exit 0; fi
+    if configured; then exit 0; fi
     [[ -f $installer ]] || { echo "missing $installer; run 'just pull apt' first" >&2; exit 1; }
     echo "Adding third-party APT repositories and signing keys with $installer"
     flock {{ quote(pkg_lock) }} sh "$installer"

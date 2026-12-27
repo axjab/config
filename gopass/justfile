@@ -29,7 +29,6 @@ pull:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v gopass >/dev/null; then
-        echo "ok: gopass is already installed; nothing to download"
         exit 0
     fi
     echo "Downloading without installing: gopass"
@@ -58,9 +57,7 @@ install:
             flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} gopass
         fi
     fi
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

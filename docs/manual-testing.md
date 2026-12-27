@@ -81,8 +81,12 @@ just doctor shell
 Check each item:
 
 - [ ] `health` reports links for `~/.bash.d`, `~/.profile` and `~/.bashrc`,
-  reports `~/.aliases` and `~/.env`, and ends with `no problems found`.
-  By default it suppresses `ok:` rows; `DOTFILES_HEALTH_VERBOSE=1` shows them.
+  reports `~/.aliases` and `~/.env`, and ends with one positive line:
+  `no problems found`. By default it suppresses `ok:` rows;
+  `DOTFILES_HEALTH_VERBOSE=1` shows them.
+- [ ] `just install aliases` refuses unless shell is installed (the
+  `~/.bash.d/20-aliases.sh` loader and `~/.bashrc` must exist); root
+  `just install` runs the component's `health` after a successful install.
 - [ ] Aliases load:
   `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"; alias g' 2>/dev/null`
   prints `alias g='git'`.

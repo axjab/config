@@ -29,7 +29,6 @@ pull:
     #!/usr/bin/env bash
     set -euo pipefail
     if command -v yazi >/dev/null; then
-        echo "ok: yazi is already installed; nothing to download"
         exit 0
     fi
     echo "Downloading without installing: yazi"
@@ -65,9 +64,7 @@ install:
     mkdir -p -- "$to"
     for name in "${files[@]}"; do
         f=$from/$name t=$to/$name
-        if [[ -L $t ]]; then
-            echo "ok: $t already links to $f"
-        else
+        if [[ ! -L $t ]]; then
             ln -s -- "$f" "$t"
             echo "changed: $t -> $f"
         fi

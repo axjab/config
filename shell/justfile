@@ -27,7 +27,7 @@ install:
     pairs=(
         "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
-        "$from/rc:$home/.bashrc"
+        "$from/bashrc:$home/.bashrc"
     )
     # Check before changing anything: refuse early if any target is taken.
     for pair in "${pairs[@]}"; do
@@ -39,9 +39,7 @@ install:
     done
     for pair in "${pairs[@]}"; do
         f=${pair%%:*} t=${pair#*:}
-        if [[ -L $t ]]; then
-            echo "ok: $t already links to $f"
-        else
+        if [[ ! -L $t ]]; then
             ln -s -- "$f" "$t"
             echo "changed: $t -> $f"
         fi
@@ -75,7 +73,7 @@ edit file="":
     from={{ quote(src) }}
     cd -- "$from"
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
-        shell:profile shell:rc $(printf 'shell:%s ' bash.d/*.sh)
+        shell:profile shell:bashrc $(printf 'shell:%s ' bash.d/*.sh)
 
 # Diagnose (read-only)
 health:
@@ -117,7 +115,7 @@ health:
     else
         warn "$home/.env is missing; run 'just install env'"
     fi
-    for script in "$from/rc" "$from"/bash.d/*.sh; do
+    for script in "$from/bashrc" "$from"/bash.d/*.sh; do
         [[ -f $script ]] || continue
         if ! bash -n -- "$script" 2>/dev/null; then
             fail "syntax error in $script"

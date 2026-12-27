@@ -38,9 +38,7 @@ install:
     mkdir -p -- "$to"
     for name in {{ entries }}; do
         f=$from/$name t=$to/$name
-        if [[ -L $t ]]; then
-            echo "ok: $t already links to $f"
-        else
+        if [[ ! -L $t ]]; then
             ln -s -- "$f" "$t"
             echo "changed: $t -> $f"
         fi

@@ -36,7 +36,6 @@ pull:
     #!/usr/bin/env bash
     set -euo pipefail
     if {{ has_bat }}; then
-        echo "ok: bat is already installed; nothing to download"
         exit 0
     fi
     echo "Downloading without installing: bat"
@@ -65,9 +64,7 @@ install:
             flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} bat
         fi
     fi
-    if [[ -L $config ]]; then
-        echo "ok: $config already links to $src"
-    else
+    if [[ ! -L $config ]]; then
         mkdir -p -- "$(dirname -- "$config")"
         ln -s -- "$src" "$config"
         echo "changed: $config -> $src"

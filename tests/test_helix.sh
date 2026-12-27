@@ -297,7 +297,7 @@ check 'debian install (sources present): links both files' '[[ -L $cfg/config.to
 : >"$home/calls.log"
 hj -- install
 check 'install: idempotent' \
-    '[[ $code -eq 0 ]] && has "ok: $cfg/config.toml already links" && has "ok: $cfg/languages.toml already links" && no_pkg_calls'
+    '[[ $code -eq 0 ]] && no_pkg_calls && ! has "changed:"'
 
 # --- Arch --------------------------------------------------------------------
 fresh arch
@@ -307,12 +307,12 @@ check 'arch pull (no helix): downloads helix with pacman -Sw, no fetch' \
     '[[ $code -eq 0 ]] && logged "sudo pacman -Sw --needed helix" && no_grammar_calls && ! logged_re "^apt-get"'
 hj -- install
 check 'arch install: installs helix with pacman -S --needed' '[[ $code -eq 0 ]] && logged "sudo pacman -S --needed helix"'
-check 'arch install: package grammars mean no fetch or build' 'no_grammar_calls && has "ships grammars"'
+check 'arch install: package grammars mean no fetch or build' 'no_grammar_calls'
 check 'arch install: links config' '[[ -L $cfg/config.toml && -L $cfg/languages.toml ]]'
 : >"$home/calls.log"
 hj -- pull
 check 'arch pull (helix installed): no download, nothing to fetch' \
-    '[[ $code -eq 0 ]] && ! logged_re "^(sudo|pacman -S)" && no_grammar_calls && has "nothing to fetch"'
+    '[[ $code -eq 0 && -z $out ]] && ! logged_re "^(sudo|pacman -S)" && no_grammar_calls'
 
 # --- no supported package manager -------------------------------------------
 fresh none
@@ -430,7 +430,8 @@ check 'root: doctor matches running inside helix/' \
     '[[ $code -eq $root_code && "$comp_out" == "$(printf "%s\n" "$root_out" | grep -v "^error:")" ]]'
 
 debian_all
-mkdir -p "$cfg/runtime/grammars/sources/x"
+mkdir -p "$cfg/runtime/grammars/sources/x" "$cfg/themes"
+: >"$cfg/themes/kaolin-valley-dark.toml"
 run -- --justfile "$REPO/justfile" install helix
 check 'root: install helix forwards' '[[ $code -eq 0 && -L $cfg/config.toml ]] && logged "hx grammar build (linked=no)"'
 check 'root: install helix shows one line, output in the log' \
@@ -526,7 +527,7 @@ bj DOTFILES_YES=1 -- install
 check 'bat install: apt-get -y bat, links config' \
     '[[ $code -eq 0 && $(readlink "$(bcfg)") == "$REPO/bat/config" ]] && logged "sudo apt-get install -y bat"'
 bj -- install
-check 'bat install again: no package call, link kept' '[[ $code -eq 0 ]] && has "already links" && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
+check 'bat install again: no package call, link kept' '[[ $code -eq 0 && -z $out ]] && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
 bj -- health
 check 'bat doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   bat 99.0 (fake) at $home/bin/batcat" && has "no problems found"'
 bj BAT_CONFIG_PATH=/elsewhere -- health
@@ -550,6 +551,8 @@ check 'bat arch install: pacman --noconfirm, bat on PATH' \
 
 # Root: naming helix explicitly skips the [Y/n] prompt, prints the plan, runs sudo -v first, then -y.
 fresh debian
+mkdir -p "$cfg/themes"
+: >"$cfg/themes/kaolin-valley-dark.toml"
 out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
     PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" \
     setsid -w "$JUST" --justfile "$REPO/justfile" install helix 2>&1 </dev/null); code=$?

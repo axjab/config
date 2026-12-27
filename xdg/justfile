@@ -38,9 +38,7 @@ install:
     done
     for pair in "${pairs[@]}"; do
         f=$from/${pair%%:*} t=$to/${pair#*:}
-        if [[ -L $t ]]; then
-            echo "ok: $t already links to $f"
-        else
+        if [[ ! -L $t ]]; then
             mkdir -p -- "$(dirname -- "$t")"
             ln -s -- "$f" "$t"
             echo "changed: $t -> $f"

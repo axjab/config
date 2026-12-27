@@ -60,7 +60,7 @@ install:
         exit 1
     fi
     if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
-        echo "ok: $link already links to $src"
+        :
     elif [[ -e $link || -L $link ]]; then
         echo "refusing to replace existing $link (move it aside first)" >&2
         exit 1

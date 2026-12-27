@@ -35,9 +35,7 @@ install_units() {
     done
     mkdir -p -- "$TARGET"
     for unit in "${UNITS[@]}"; do
-        if is_current "$unit"; then
-            echo "ok: $TARGET/$unit is up to date"
-        else
+        if ! is_current "$unit"; then
             render_unit "$unit" >"$TARGET/$unit"
             echo "changed: wrote $TARGET/$unit"
         fi

@@ -116,6 +116,8 @@ check 'install .: pulls each unpulled directory first' \
 check 'install .: pull comes before install in the same directory' \
     '[[ $(grep -n "^a " "$log" | head -1) == *"a pull" ]]'
 check 'install .: no pull for a directory without one' '! inlog install-c "pull" && logged "c install"'
+check 'install .: runs health only after a successful install' \
+    'logged "a health" && logged "d health" && ! logged "b health"'
 check 'install .: a failing pull skips that install' \
     'inlog install-p "p: pull failed" && ! logged "p install"'
 check 'install .: other directories still install' 'logged "a install" && logged "c install" && logged "d install"'

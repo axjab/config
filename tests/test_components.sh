@@ -583,7 +583,7 @@ check 'niri uninstall: leaves foreign dms alone' \
 fresh debian
 rj shell -- install
 check 'shell install: links ~/.bash.d, ~/.profile and ~/.bashrc without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
+    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/bashrc" ]] && no_pkg_calls'
 rj shell -- health
 check 'shell doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
@@ -619,6 +619,7 @@ check 'shell install: refuses foreign ~/.bash.d' \
 
 # --- aliases (config-only) ---------------------------------------------------
 fresh debian
+rj shell -- install
 rj aliases -- install
 check 'aliases install: links ~/.aliases without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]] && no_pkg_calls'
@@ -633,12 +634,28 @@ check 'aliases health: quiet by default' \
 rj aliases -- uninstall
 check 'aliases uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.aliases ]]'
 fresh debian
+rj shell -- install
 echo mine >"$home/.aliases"
 rj aliases -- install
 check 'aliases install: refuses foreign ~/.aliases' '[[ $code -ne 0 && $(cat "$home/.aliases") == mine ]]'
 rj aliases -- uninstall
 check 'aliases uninstall: leaves foreign ~/.aliases alone' \
     '[[ $code -eq 0 && $(cat "$home/.aliases") == mine ]] && has "skip:"'
+fresh debian
+rj aliases -- install
+check 'aliases install: refuses without shell loader' \
+    '[[ $code -ne 0 && ! -L $home/.aliases ]] && has "just install shell"'
+rj aliases -- health
+check 'aliases health: missing shell loader fails' \
+    '[[ $code -ne 0 ]] && has "aliases loader missing"'
+fresh debian
+rj shell -- install
+rj aliases -- install
+out=$(env -u DOTFILES_HEALTH_VERBOSE HOME="$home" PATH="$(path_for)" \
+    "$JUST" --justfile "$REPO/aliases/justfile" health 2>&1)
+code=$?
+check 'aliases health: quiet by default gives one positive line' \
+    '[[ $code -eq 0 && $out == "no problems found" ]]'
 cp -R "$REPO/aliases" "$tmp/aliases-ok"
 cp -R "$REPO/aliases" "$tmp/aliases-bad"
 fresh debian
@@ -665,8 +682,8 @@ rj env -- health
 check 'env doctor after install: no problems' \
     '[[ $code -eq 0 ]] && has "ok:   $home/.env permissions are 600" && has "no problems found"'
 rj env -- install
-check 'env install again: unchanged, no backup' \
-    '[[ $code -eq 0 ]] && has "up to date" && ! ls "$home"/.env.*.bak >/dev/null 2>&1'
+check 'env install again: unchanged, no output' \
+    '[[ $code -eq 0 && -z $out ]] && ! ls "$home"/.env.*.bak >/dev/null 2>&1'
 chmod 644 "$home/.env"
 rj env -- health
 check 'env doctor: flags insecure ~/.env permissions' \
@@ -922,7 +939,7 @@ rj_apt install
 check 'apt install: runs the pulled installer' '[[ $code -eq 0 ]] && logged "installer ran"'
 rj_apt install
 check 'apt install again: skips a configured host' \
-    '[[ $code -eq 0 && $(grep -c "installer ran" "$home/calls.log") -eq 1 ]] && has "already configured"'
+    '[[ $code -eq 0 && $(grep -c "installer ran" "$home/calls.log") -eq 1 ]]'
 rj_apt packages
 check 'apt packages: empty once configured' '[[ $code -eq 0 && -z $out ]]'
 rj_apt health
@@ -1034,7 +1051,7 @@ check 'hosts install: adds the services and keeps other lines' \
 check 'hosts install: backs up the previous file' 'cmp -s "$home/hosts.orig" "$home/.local/state/dotfiles/hosts/hosts.bak"'
 : >"$home/calls.log"
 rj_hosts install
-check 'hosts install again: no change, no sudo' '[[ $code -eq 0 && ! -s $home/calls.log ]] && has "up to date"'
+check 'hosts install again: no change, no output' '[[ $code -eq 0 && ! -s $home/calls.log && -z $out ]]'
 rj_hosts packages
 check 'hosts packages: empty once installed' '[[ $code -eq 0 && -z $out ]]'
 rj_hosts health

@@ -3,6 +3,19 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — install change-only output and health handoff
+
+- Root `install` now runs each component's `install`, then invokes its
+  `health`; a failed health check fails that directory. Component `install`
+  scripts contain no health logic of their own.
+- Install recipes print only changes they make. No-op `ok:` messages
+  (already linked, up to date, already installed) were removed.
+- `aliases` install refuses unless the shell loader (`~/.bashrc` and
+  `~/.bash.d/20-aliases.sh`) exists; `aliases health` fails if the loader is
+  missing. Added tests for loader refusal/health and post-install health.
+- Component `health` remains quiet by default while always printing one
+  positive final line (`no problems found`) on success.
+
 ## 2026-12-27 — component health rename
 
 - Renamed every component recipe from `doctor` to `health`; the root keeps

@@ -159,7 +159,6 @@ print_unmanaged_lines() {
 
 replace_hosts_file() {
     if cmp -s -- "$work" "$HOSTS_FILE"; then
-        echo "ok: $HOSTS_FILE is up to date"
         return
     fi
     mkdir -p -- "$(dirname -- "$BACKUP")"
