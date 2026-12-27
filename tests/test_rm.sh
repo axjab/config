@@ -56,10 +56,6 @@ no_tty taken
 check 'rm refuses an existing archive' '[[ $code -ne 0 && $(cat "$repo/zzz/taken.tar") == old && -d $repo/taken ]] && has "already exists"'
 no_tty good
 check 'rm refuses without a terminal' '[[ $code -ne 0 ]] && has "needs a terminal" && untouched good'
-echo new >"$repo/good/config"
-no_tty good
-check 'rm refuses uncommitted changes' '[[ $code -ne 0 ]] && has "uncommitted" && untouched good'
-g checkout -- good/config
 echo x >"$repo/good/key.secret"
 no_tty good
 check 'rm refuses ignored files' '[[ $code -ne 0 ]] && has "good/key.secret" && untouched good'
@@ -80,5 +76,26 @@ check 'the pull record is cleared' '[[ ! -e $tmp/state/dotfiles/good/pulled ]]'
 check 'nothing is staged or committed' 'git -C "$repo" diff --cached --quiet && [[ $(git -C "$repo" rev-list --count HEAD) -eq 1 ]]'
 answer y plain
 check 'a component without uninstall is archived with a note' '[[ $code -eq 0 && ! -e $repo/plain && -f $repo/zzz/plain.tar ]] && has "no uninstall recipe"'
+
+mkdir "$repo/fresh"
+printf 'install:\n    @true\n' >"$repo/fresh/justfile"
+echo x >"$repo/fresh/key.secret"
+answer y fresh
+check 'rm refuses ignored files in an uncommitted component' '[[ $code -ne 0 ]] && has "fresh/key.secret" && untouched fresh'
+rm "$repo/fresh/key.secret"
+answer n fresh
+check 'rm lists untracked files before asking' '[[ $code -ne 0 ]] && has "?? fresh/justfile" && has "uncommitted changes" && untouched fresh'
+answer y fresh
+check 'an uncommitted component is archived and deleted' '[[ $code -eq 0 && ! -e $repo/fresh ]] && tar -tf "$repo/zzz/fresh.tar" | grep -qx fresh/justfile'
+check 'the next steps skip a directory git never tracked' 'has "git add -A -- zzz/fresh.tar &&"'
+
+mkdir "$repo/edited"
+printf 'install:\n    @true\n' >"$repo/edited/justfile"
+echo old >"$repo/edited/config"
+g add edited; g commit -m edited
+echo new >"$repo/edited/config"
+answer y edited
+check 'a modified component is archived as it is now' '[[ $code -eq 0 && ! -e $repo/edited && $(tar -xOf "$repo/zzz/edited.tar" edited/config) == new ]] && has "M edited/config"'
+check 'the next steps include a tracked directory' 'has "git add -A -- edited zzz/edited.tar &&"'
 
 exit $status

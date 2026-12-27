@@ -12,7 +12,8 @@ main() {
     require_name "$@"
     require_component "$1"
     require_unused_archive "$1"
-    require_everything_committed "$1"
+    require_no_ignored_files "$1"
+    show_uncommitted_files "$1"
     confirm_removal "$1"
     uninstall_component "$1"
     prepare_work_directory
@@ -44,14 +45,24 @@ require_unused_archive() {
     fi
 }
 
-# Ignored files count too: they may be private, and the archive gets committed.
-require_everything_committed() {
-    local changes
-    changes=$(git -C "$ROOT" status --porcelain --ignored --untracked-files=all -- "$1")
-    if [[ -n $changes ]]; then
-        printf '%s\n' "$changes" >&2
-        echo "$1 has uncommitted or ignored files; commit them or move them out first" >&2
+# The archive gets committed, and a tar hides what is in it: never let it carry
+# files that git was told to keep out.
+require_no_ignored_files() {
+    local ignored
+    ignored=$(git -C "$ROOT" status --porcelain --ignored --untracked-files=all -- "$1" | sed -n '/^!!/p')
+    if [[ -n $ignored ]]; then
+        printf '%s\n' "$ignored" >&2
+        echo "$1 has ignored files, which may be private; move them out first" >&2
         exit 1
+    fi
+}
+
+show_uncommitted_files() {
+    local changes
+    changes=$(git -C "$ROOT" status --porcelain --untracked-files=all -- "$1")
+    if [[ -n $changes ]]; then
+        printf '%s\n' "$changes"
+        echo "note: $1 has uncommitted changes; the archive will include its files as they are now"
     fi
 }
 
@@ -114,10 +125,15 @@ delete_component() {
 }
 
 print_next_steps() {
+    local paths="zzz/$1.tar"
+    # git add fails on a deleted directory it never tracked.
+    if [[ -n $(git -C "$ROOT" ls-files -- "$1") ]]; then
+        paths="$1 $paths"
+    fi
     cat <<STEPS
 Nothing was committed. Next steps:
   1. Update docs and tests that mention $1
-  2. git add -A -- $1 zzz/$1.tar && git commit
+  2. git add -A -- $paths && git commit
 To restore it: tar -xf zzz/$1.tar && rm zzz/$1.tar
 STEPS
 }

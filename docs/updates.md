@@ -43,6 +43,14 @@ open questions. Newest first.
   `gopass` has the first one: it runs `gopass sync`, or skips when there is no
   store. `just sync gopass` runs only that.
 
+## 2026-12-22 — rm accepts uncommitted components
+
+- `just rm <name>` no longer refuses untracked or modified files. It lists them,
+  notes that the archive will include them, and asks as usual.
+- It still refuses ignored files: the archive is meant to be committed and would
+  hide them.
+- The suggested `git add` leaves out a directory that git never tracked.
+
 ## 2026-12-22 — repository install script
 
 - Added [../install.sh](../install.sh): clones `https://github.com/axjab/config.git`

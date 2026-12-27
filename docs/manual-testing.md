@@ -190,9 +190,9 @@ echo x=1 >demo/demo.conf
 just rm demo
 ```
 
-Observe: `rm` refuses because `demo` is not committed. In a throwaway clone,
-commit `demo` first: `rm` then asks, and answering `y` leaves `demo.tar` in
-`zzz` and no `demo` directory. Clean up with `rm -r demo`.
+Observe: `rm` lists the two untracked files, notes that the archive will include
+them, and asks. Answering `y` leaves `demo.tar` in `zzz` and no `demo`
+directory. Clean up with `rm zzz/demo.tar`.
 
 ## edit and commit
 
