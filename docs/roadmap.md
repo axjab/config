@@ -15,7 +15,8 @@ Status of the work toward the design in [architecture.md](architecture.md). Desi
 - `done` `edit`: `just edit <dir>` forwards to one component's `edit` recipe (no `.` aggregate); every active component implements it, validating shell, TOML, JSON, git config or ssh config syntax where applicable; multi-file components (`bash`, `ghostty`, `helix`, `niri`, `xdg`, `yazi`) ask which file to open or take it as an argument (`tools/edit-files.sh`) (commit "Add edit forwarding and aliases/env components"; extended to all components).
 - `done` `connect`: read-only check of the internet, `alj.cx`, `firelink` and `majula` (`tools/connect.sh`).
 - `done` `add` (alias `new`): create a config-only component from the template (`tools/add.sh`).
-- `done` `rm`: uninstall a component, archive it in `zzz/` and delete it (`tools/rm.sh`).
+- `done` `rm`: uninstall a component, archive it in `zzz/` and delete it (`tools/rm.sh`). Accepts untracked and modified files, still refuses ignored ones (commit "Let rm archive uncommitted components").
+- `done` Saved `ask` forms in [../tools/forms/](../tools/forms/README.md) (commit "Save ask forms as standalone HTML").
 - `done` `pull` also updates this repository; `push` publishes its commits; `sync` does both and runs each component's own `sync` recipe in between; `gopass` has one (`tools/repo.sh`). Replaces the planned `update`.
 - `done` Git lifecycle for `edit`: show the diff, ask, and commit only that component (`tools/edit.sh`). The background worker is dropped.
 - `done` `daemon`, first draft: an hourly systemd user timer for `just sync`, off until `just daemon start`.

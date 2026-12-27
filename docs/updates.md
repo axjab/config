@@ -3,6 +3,15 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — pending work committed
+
+- Committed the changes left in the working tree since 2026-12-22: `rm` accepting
+  uncommitted components, and the saved ask forms. Both have entries below.
+- Progress stays in this repository: [roadmap.md](roadmap.md) for item status,
+  this file for the log, and [../TODO.md](../TODO.md) for saved tasks and the open
+  steps of a running omp session (finished steps disappear from it).
+- Nothing was pushed. Every item left on the roadmap still needs a decision.
+
 ## 2026-12-22 — file picker for edit
 
 - `just edit` on `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` now asks
