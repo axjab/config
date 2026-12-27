@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask form: new config component</title>
+<!-- omp ask form. Inject by passing this document (or its first form) as the ask tool's html field. -->
+</head>
+<body>
+<form>
+  <p><strong>Example: new config component</strong> — demo form; pick values with ↑/↓ or Tab, Space to toggle, Enter to submit.</p>
+  <label>Component name <input type="text" name="name" placeholder="e.g. bat" value="bat"></label>
+  <fieldset>
+    <legend>Directory class</legend>
+    <label><input type="radio" name="class" value="component" checked> Component: gets its own <code>justfile</code> and joins root forwarding</label>
+    <label><input type="radio" name="class" value="workspace"> Workspace: support directory, not an aggregate target</label>
+  </fieldset>
+  <fieldset>
+    <legend>Lifecycle recipes</legend>
+    <label><input type="checkbox" name="recipes" value="pull" checked> pull</label>
+    <label><input type="checkbox" name="recipes" value="install" checked> install</label>
+    <label><input type="checkbox" name="recipes" value="doctor"> doctor</label>
+    <label><input type="checkbox" name="recipes" value="edit"> edit</label>
+  </fieldset>
+  <label>Priority
+    <select name="priority">
+      <option value="low">low</option>
+      <option value="medium" selected>medium</option>
+      <option value="high">high</option>
+    </select>
+  </label>
+  <label>Files to manage <input type="number" name="files" value="1" min="1" max="20"></label>
+  <p>Tip: a yes/no triage deck is a separate form shape (<code>&lt;booldeck&gt;</code> cards swipeable in bulk) — use it for rapid multiple findings rather than a mixed form.</p>
+</form>
+</body>
+</html>

@@ -30,6 +30,15 @@ open questions. Newest first.
 - `bash`, `ghostty`, `helix`, `niri`, `xdg` and `yazi` reach this step too; see
   the file picker entry above.
 
+## 2026-12-22 — saved ask forms
+
+- Saved the three interactive forms from the omp session as standalone HTML
+  documents in [../tools/forms/](../tools/forms/README.md): `new-component.html`,
+  `all-features.html` and `deck-demo.html`. Each wraps one verbatim `<form>`.
+- To show one, ask the assistant to render the file in an interactive omp
+  session; the assistant passes it to the `ask` tool. No shell command opens a
+  form directly.
+
 ## 2026-12-22 — pull, push and sync
 
 - From the root, `just pull` now updates this repository first, then pulls the

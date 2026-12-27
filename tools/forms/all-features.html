@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask form: all features</title>
+<!-- omp ask form. Inject by passing this document (or its first form) as the ask tool's html field. -->
+</head>
+<body>
+<form>
+  <p><strong>All-feature form</strong> — controls, hints, context blocks and embeds in one form.</p>
+  <ul>
+    <li>Navigation: radio/checkbox options and selects are moved with arrow keys or Tab; Space toggles checkboxes; Enter submits.</li>
+    <li>Every radio/checkbox group also gets an automatic free-text <em>Other</em> row.</li>
+  </ul>
+  <table>
+    <tr><th>Control</th><th>Question</th></tr>
+    <tr><td>text + pattern</td><td>Component name</td></tr>
+    <tr><td>email / url / date / number</td><td>Contact, reference, target, count</td></tr>
+    <tr><td>textarea</td><td>Notes</td></tr>
+    <tr><td>select</td><td>Priority</td></tr>
+    <tr><td>select multiple</td><td>Scope</td></tr>
+    <tr><td>radio group</td><td>Mode</td></tr>
+    <tr><td>checkbox group</td><td>Checks</td></tr>
+  </table>
+  <pre class="mermaid">flowchart LR
+  form --> json
+  json --> table</pre>
+  <svg width="220" height="36" viewBox="0 0 220 36" role="img" aria-label="arrow moves cursor">
+    <rect x="1" y="1" width="218" height="34" rx="6" fill="none" stroke="currentColor"/>
+    <text x="110" y="22" text-anchor="middle" font-size="14" fill="currentColor">↑/↓ move · Space toggle</text>
+  </svg>
+  <p><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='24' viewBox='0 0 120 24'%3E%3Crect x='1' y='1' width='118' height='22' rx='4' fill='none' stroke='currentColor'/%3E%3Ctext x='60' y='16' font-size='12' text-anchor='middle' fill='currentColor'%3Eembedded image%3C/text%3E%3C/svg%3E" alt="Embedded image via data URI"></p>
+  <label>Component name (pattern lowercase, required)
+    <input type="text" name="name" value="demo" pattern="[a-z][a-z0-9-]*" placeholder="e.g. bat" required>
+  </label>
+  <label>Owner email <input type="email" name="email" placeholder="you@example.com" value="owner@example.com"></label>
+  <label>Reference URL <input type="url" name="url" placeholder="https://" value="https://example.com/spec"></label>
+  <label>Target date <input type="date" name="target" value="2026-12-31"></label>
+  <label>Item count <input type="number" name="count" value="2" min="0" max="10"></label>
+  <label>Notes
+    <textarea name="notes" placeholder="Free text, multi-line">Default text.</textarea>
+  </label>
+  <label>Priority
+    <select name="priority">
+      <option value="low">low</option>
+      <option value="medium" selected>medium</option>
+      <option value="high">high</option>
+    </select>
+  </label>
+  <label>Scope (many)
+    <select name="scope" multiple>
+      <option value="docs" selected>docs</option>
+      <option value="tests">tests</option>
+      <option value="tools" selected>tools</option>
+    </select>
+  </label>
+  <fieldset>
+    <legend>Mode (one-of)</legend>
+    <label><input type="radio" name="mode" value="draft" checked> Draft</label>
+    <label><input type="radio" name="mode" value="publish"> Publish</label>
+    <label><input type="radio" name="mode" value="archive"> Archive</label>
+  </fieldset>
+  <fieldset>
+    <legend>Checks (many-of)</legend>
+    <label><input type="checkbox" name="checks" value="readme" checked> README</label>
+    <label><input type="checkbox" name="checks" value="tests"> Tests</label>
+    <label><input type="checkbox" name="checks" value="updates"> Updates</label>
+  </fieldset>
+  <p>Hint: this is a demo; answer anything, nothing is written.</p>
+</form>
+</body>
+</html>

@@ -11,7 +11,7 @@ One job: manage personal host configuration as independently operable component 
 | [docs/](docs/CONTEXT.md) | factory: architecture, roadmap, updates, workflow, manual checks, history |
 | [`_templates/`](_templates/) | blank starters; a new config component copies `_templates/config-component/` |
 | [tests/](tests/) | automated checks for the root and components |
-| [tools/](tools/) | optional Go status view and throwaway container |
+| [tools/](tools/) | optional Go status view and throwaway container; [saved ask forms](tools/forms/README.md) |
 | [`_tools/`](_tools/) | workspace scripts such as `links.py` |
 
 Legacy `Hostfile`, `.dsl/`, and old shelves remain as reference; do not delete or migrate them as a side effect of unrelated work.

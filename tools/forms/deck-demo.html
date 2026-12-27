@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask form: booldeck demo</title>
+<!-- omp ask form. Inject by passing this document (or its first form) as the ask tool's html field. -->
+</head>
+<body>
+<form>
+  <p>Deck demo — cards only; swipe a card right (yes) or left (no), or skip. The picture card and the diagram card show the optional card extras.</p>
+  <booldeck yes="Test" no="Drop">
+    <card name="picture_card">
+      <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='40' viewBox='0 0 160 40'%3E%3Crect x='1' y='1' width='158' height='38' rx='6' fill='none' stroke='currentColor'/%3E%3Ctext x='80' y='25' font-size='13' text-anchor='middle' fill='currentColor'%3Ecard with picture%3C/text%3E%3C/svg%3E" alt="Card picture">
+      <p>This card carries an inline picture.</p>
+    </card>
+    <card name="diagram_card">
+      <pre class="mermaid">flowchart LR
+  card --> answer
+  answer --> yes</pre>
+      <p>This card carries a mermaid diagram.</p>
+    </card>
+    <card name="context_card">
+      <p>This card carries plain context.</p>
+      <ul>
+        <li>Answers arrive as true/false per card</li>
+        <li>Skipped cards are omitted</li>
+      </ul>
+    </card>
+  </booldeck>
+</form>
+</body>
+</html>
