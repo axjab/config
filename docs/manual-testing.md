@@ -116,6 +116,23 @@ syntax), the link, `no problems found`, and warns if `herdr` is not on PATH.
 It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 `VISUAL=true` validates the config; uninstall removes the link.
 
+## omp
+
+```sh
+just --justfile omp/justfile install
+readlink "$HOME/.omp/agent/config.yml" "$HOME/.omp/agent/models.yml"
+just --justfile omp/justfile doctor
+VISUAL=true just --justfile omp/justfile edit config.yml
+just --justfile omp/justfile uninstall
+```
+
+Observe: the symlinks point to `omp/config.yml` and `omp/models.yml`; `doctor`
+reports YAML syntax (or a skipped-validation note when `python3` has no `yaml`
+module), both links, `no problems found`, and warns if `omp` is not on PATH.
+It also fails if `OMP_PROFILE` or `PI_PROFILE` names a non-default profile; set
+`PI_CODING_AGENT_DIR` to link another agent directory. `edit` with
+`VISUAL=true` validates YAML syntax; uninstall removes both links.
+
 ## edit
 
 ```sh

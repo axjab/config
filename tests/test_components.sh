@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
 # jrnl, claude, ble, herdr, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
+# jrnl, claude, herdr, omp, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -27,7 +28,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | herdr | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | herdr | omp | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -407,6 +408,45 @@ check 'herdr edit: editor runs and TOML check passes' \
 rj_path "$tmp/herdr-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
 check 'herdr edit: TOML error fails and keeps the edit' \
     '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/herdr-bad/config.toml") -eq 1 ]] && has "TOML syntax error"'
+
+# --- omp (config-only) -------------------------------------------------------
+fresh debian
+rj omp -- install
+check 'omp install: links config.yml and models.yml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/.omp/agent/models.yml") == "$REPO/omp/models.yml" ]] && no_pkg_calls'
+rj omp -- doctor
+check 'omp doctor: warns when binary absent, links ok' \
+    '[[ $code -eq 0 ]] && has "warn: omp is not on PATH" && has "no problems found"'
+printf '#!/bin/sh\necho "omp 99.0 (fake)"\n' >"$home/bin/omp"
+chmod +x "$home/bin/omp"
+rj omp -- doctor
+check 'omp doctor: ok when binary present' \
+    '[[ $code -eq 0 ]] && has "ok:   omp at $home/bin/omp" && has "no problems found"'
+rj omp OMP_PROFILE=work -- doctor
+check 'omp doctor: a non-default profile fails' \
+    '[[ $code -ne 0 ]] && has "OMP_PROFILE=work" && has "links to"'
+rj omp OMP_PROFILE=default -- doctor
+check 'omp doctor: the default profile name is accepted' '[[ $code -eq 0 ]] && has "no problems found"'
+rj omp PI_CODING_AGENT_DIR="$home/custom-agent" -- install
+check 'omp install: PI_CODING_AGENT_DIR moves the links' \
+    '[[ $code -eq 0 && $(readlink "$home/custom-agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/custom-agent/models.yml") == "$REPO/omp/models.yml" ]]'
+rj omp PI_CODING_AGENT_DIR="$home/custom-agent" -- uninstall
+check 'omp uninstall: removes both links from the custom directory' \
+    '[[ $code -eq 0 && ! -L $home/custom-agent/config.yml && ! -L $home/custom-agent/models.yml ]]'
+rj omp -- uninstall
+check 'omp uninstall: removes both links' \
+    '[[ $code -eq 0 && ! -L $home/.omp/agent/config.yml && ! -L $home/.omp/agent/models.yml ]]'
+fresh debian
+mkdir -p "$home/.omp/agent" && echo mine >"$home/.omp/agent/models.yml"
+rj omp -- install
+check 'omp install: refuses foreign models.yml without linking config.yml' \
+    '[[ $code -ne 0 && ! -L $home/.omp/agent/config.yml && $(cat "$home/.omp/agent/models.yml") == mine ]]'
+rj omp -- doctor
+check 'omp doctor: foreign models.yml and missing config.yml fail' \
+    '[[ $code -ne 0 ]] && has "exists but is not a link" && has "config.yml is missing"'
+rj omp -- uninstall
+check 'omp uninstall: leaves foreign models.yml alone' \
+    '[[ $code -eq 0 && $(cat "$home/.omp/agent/models.yml") == mine ]] && has "skip:"'
 
 # --- xdg (config-only) -------------------------------------------------------
 fresh debian
@@ -793,6 +833,30 @@ for spec in shell:bash.d/10-options.sh:shell ghostty:themes/dankcolors:ghostty h
     check "$dir edit <file>: an error fails and keeps the edit" \
         '[[ $code -ne 0 ]] && has "(file left as edited)" && ! has "ok:" && grep -qx "if then" "$tmp/edit/$dir/$file"'
 done
+dir=omp visual=false
+edit_copy omp
+rj_notty edit
+check 'omp edit: without a terminal lists both files and opens nothing' \
+    '[[ $code -eq 0 ]] && has ") config.yml" && has ") models.yml"'
+rj_notty edit nope
+check 'omp edit: refuses a file it does not manage' '[[ $code -ne 0 ]] && has "is not one of"'
+if PATH=$sys python3 -c 'import yaml' 2>/dev/null; then
+    visual=$ed_append
+    rj_notty edit config.yml
+    check 'omp edit config.yml: opens and checks it' \
+        '[[ $code -eq 0 ]] && has "config.yml has valid YAML syntax" && grep -qx "# edited" "$tmp/edit/omp/config.yml"'
+    visual=$ed_break
+    rj_notty edit models.yml
+    check 'omp edit models.yml: an error fails and keeps the edit' \
+        '[[ $code -ne 0 ]] && has "(file left as edited)" && ! has "ok:" && grep -qx "if then" "$tmp/edit/omp/models.yml"'
+else
+    echo "SKIP omp edit: python3 yaml is unavailable"
+fi
+dir=omp
+edit_copy omp
+rj_path "$tmp/edit/omp/justfile" PATH="$home/bin:$nocheck" VISUAL=true EDITOR=false -- edit config.yml
+check 'omp edit: missing validator is a note, not a success claim' \
+    '[[ $code -eq 0 ]] && has "skipped YAML validation" && ! has "ok:"'
 dir=helix visual=$ed_append
 edit_copy helix
 rj_tty 2 edit

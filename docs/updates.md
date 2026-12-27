@@ -3,6 +3,23 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — omp config component
+
+- Added [../omp/](../omp/) with the host's `~/.omp/agent/config.yml` (model
+  role map, fallback chains, UI settings) and `~/.omp/agent/models.yml` (Vaaya
+  custom provider). API keys stay out of the repo; `~/.omp/agent/.env` remains
+  untracked.
+- [../omp/justfile](../omp/justfile) links both files into `~/.omp/agent` (or
+  `$PI_CODING_AGENT_DIR`), refuses foreign files, checks YAML syntax in `edit`
+  and `doctor`, and fails `doctor` when a non-default `OMP_PROFILE` or
+  `PI_PROFILE` is set. `tools/edit-files.sh` gained YAML validation for
+  multi-file components.
+- Drafted `omp` tests in `tests/test_components.sh` and manual checks in
+  [manual-testing.md](manual-testing.md). YAML accept/reject cases skip when
+  `python3` has no `yaml` module, as on this host.
+- Linked the live `~/.omp/agent/config.yml` and `models.yml` to this component;
+  `just doctor omp` reports no problems.
+
 ## 2026-12-27 — shell: flat bash.d startup
 
 - Replaced the `shell/rc` DSL loader and numbered modules with a thin

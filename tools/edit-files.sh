@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Edit one of a component's files, then check it. Used by components that
 # manage several: edit-files.sh DIR REQUESTED_FILE FORMAT:FILE...
-# FORMAT is shell, toml, niri, ghostty or none; FILE is relative to DIR.
+# FORMAT is shell, toml, yaml, niri, ghostty or none; FILE is relative to DIR.
 set -euo pipefail
 
 base=
@@ -86,6 +86,7 @@ validate_file() {
     case ${format_of[$1]} in
         shell) check_with "$path" 'shell syntax' bash bash -n -- "$path" ;;
         toml) validate_toml "$path" ;;
+        yaml) validate_yaml "$path" ;;
         # The main file includes the others, so it is what niri checks.
         niri) check_with "$path" 'niri config' niri niri validate -c "$base/config.kdl" ;;
         ghostty) check_with "$path" 'ghostty config' ghostty ghostty +validate-config "--config-file=$path" ;;
@@ -100,6 +101,15 @@ validate_toml() {
     fi
     check_with "$1" 'TOML syntax' python3 \
         python3 -c 'import sys, tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$1"
+}
+
+validate_yaml() {
+    if ! python3 -c 'import yaml' 2>/dev/null; then
+        status note 'python3 yaml unavailable; skipped YAML validation'
+        return
+    fi
+    check_with "$1" 'YAML syntax' python3 \
+        python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$1"
 }
 
 # check_with PATH LABEL TOOL COMMAND...

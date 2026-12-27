@@ -1,0 +1,115 @@
+# omp configuration component.
+#
+# Config only: links config.yml and models.yml into ~/.omp/agent (or
+# $PI_CODING_AGENT_DIR). API keys stay out of the repo in ~/.omp/agent/.env.
+#   install   link config.yml and models.yml into the omp agent directory
+#   uninstall remove the links
+#   edit      choose config.yml or models.yml, edit it, then check YAML syntax
+#   doctor    check omp, the profile override, YAML syntax, and the links (read-only)
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+config_dir := env("PI_CODING_AGENT_DIR", env("HOME") / ".omp" / "agent")
+src := justfile_directory()
+entries := "config.yml models.yml"
+
+# List recipes
+help:
+    @just --justfile {{ quote(justfile()) }} --list
+
+# Link config.yml and models.yml into the omp agent directory
+install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    # Check before changing anything: refuse early if any target is taken.
+    for name in {{ entries }}; do
+        f=$from/$name t=$to/$name
+        [[ -f $f ]] || { echo "missing $f; add your config file first" >&2; exit 1; }
+        if [[ (-e $t || -L $t) && ! ( -L $t && $(readlink -- "$t") == "$f" ) ]]; then
+            echo "refusing to replace existing $t (move it aside first)" >&2
+            exit 1
+        fi
+    done
+    mkdir -p -- "$to"
+    for name in {{ entries }}; do
+        f=$from/$name t=$to/$name
+        if [[ -L $t ]]; then
+            echo "ok: $t already links to $f"
+        else
+            ln -s -- "$f" "$t"
+            echo "changed: $t -> $f"
+        fi
+    done
+
+# Remove the omp config links
+uninstall:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    for name in {{ entries }}; do
+        f=$from/$name t=$to/$name
+        if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
+            rm -- "$t"
+            echo "changed: removed $t"
+        elif [[ -e $t || -L $t ]]; then
+            echo "skip: $t is not a link to $f"
+        fi
+    done
+
+# Choose config.yml or models.yml, edit it and check YAML syntax
+edit file="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    from={{ quote(src) }}
+    cd -- "$from"
+    bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
+        yaml:config.yml yaml:models.yml
+
+# Diagnose (read-only)
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    problems=0
+    ok()   { echo "ok:   $*"; }
+    warn() { echo "warn: $*"; }
+    fail() { echo "fail: $*"; problems=$((problems + 1)); }
+    from={{ quote(src) }} to={{ quote(config_dir) }}
+    if cmd=$(command -v omp); then
+        ok "omp at $cmd"
+    else
+        warn "omp is not on PATH"
+    fi
+    profile=${OMP_PROFILE:-${PI_PROFILE:-}}
+    if [[ -n $profile && $profile != default ]]; then
+        fail "OMP_PROFILE=$profile: named profiles ignore $to"
+    fi
+    if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
+        for name in {{ entries }}; do
+            f=$from/$name
+            if [[ ! -f $f ]]; then
+                fail "$f is missing"
+            elif python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$f" 2>/dev/null; then
+                ok "YAML syntax ok in $f"
+            else
+                fail "YAML syntax error in $f"
+            fi
+        done
+    else
+        warn "python3 yaml unavailable; skipped YAML validation"
+    fi
+    for name in {{ entries }}; do
+        f=$from/$name t=$to/$name
+        if [[ -L $t && $(readlink -- "$t") == "$f" ]]; then
+            ok "$t links to $f"
+        elif [[ -e $t || -L $t ]]; then
+            fail "$t exists but is not a link to $f"
+        else
+            fail "$t is missing; run 'just install'"
+        fi
+    done
+    if (( problems )); then
+        echo "$problems problem(s) found"
+        exit 1
+    fi
+    echo "no problems found"
