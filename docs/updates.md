@@ -3,6 +3,22 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — shell: flat bash.d startup
+
+- Replaced the `shell/rc` DSL loader and numbered modules with a thin
+  `~/.bashrc` that sources ordered fragments from `~/.bash.d/`. Removed
+  `shell/dsl/` and the dead ble installer (`shell/99-ble.sh`); aliases no
+  longer depend on DSL helpers.
+- Moved shared environment setup into `~/.bash.d/00-env.sh`, loaded by
+  `~/.profile` and interactive Bash. `just install shell` now links
+  `~/.bash.d`, `~/.profile` and `~/.bashrc`.
+- Startup timing is opt-in with `BASH_STARTUP_TIMING=1` or
+  `just --justfile shell/justfile time`; per-file and total budgets are
+  configurable and warn when exceeded. External initializers use a 200 ms
+  timeout.
+- Added a shell QA checklist to `docs/manual-testing.md` covering aliases,
+  environment variables and editing via CLI.
+
 ## 2026-12-27 — width-aware help and Bubble Tea v2
 
 - `just` (and `just help`) now fits the terminal width. Descriptions wrap in

@@ -1,6 +1,6 @@
 # Aliases component.
 #
-# Config only: links aliases.sh to ~/.aliases, which bash/rc imports.
+# Config only: links aliases.sh to ~/.aliases, which shell/bash.d sources.
 #   install   link aliases.sh to ~/.aliases
 #   uninstall remove the link
 #   edit      edit aliases.sh, then check bash syntax

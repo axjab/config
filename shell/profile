@@ -2,8 +2,8 @@
 # Login-shell configuration (~/.profile).
 # POSIX sh: environment only. Interactive settings live in ~/.bashrc.
 
-if [ -r "$HOME/.bash/env.sh" ]; then
-    . "$HOME/.bash/env.sh"
+if [ -r "$HOME/.bash.d/00-env.sh" ]; then
+    . "$HOME/.bash.d/00-env.sh"
 fi
 
 # Interactive Bash login shells load ~/.bashrc. Non-interactive login shells

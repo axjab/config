@@ -7,37 +7,49 @@ case $- in
     *) return ;;
 esac
 
-# Normally ~/.profile loaded the environment first. This covers a non-login
-# interactive shell started outside a login session.
-if [ -r "$HOME/.bash/env.sh" ]; then
-    . "$HOME/.bash/env.sh"
-fi
-
-__dsl_loader="$HOME/.bash/dsl/00-loader.sh"
-
-if [[ ! -f $__dsl_loader ]]; then
-    printf '%s\n' "$HOME/.bashrc: DSL loader not found: $__dsl_loader" >&2
+bash_d=$HOME/.bash.d
+if [[ ! -d $bash_d ]]; then
+    printf '%s\n' "$HOME/.bashrc: missing $bash_d; run 'just install shell'" >&2
     return 1
 fi
 
-if ! source "$__dsl_loader"; then
-    printf '%s\n' "$HOME/.bashrc: could not load $__dsl_loader" >&2
-    return 1
+timing=${BASH_STARTUP_TIMING:-}
+file_budget=${SHELL_STARTUP_FILE_BUDGET_MS:-100}
+total_budget=${SHELL_STARTUP_TOTAL_BUDGET_MS:-300}
+case $file_budget in ''|*[!0-9]*) file_budget=100 ;; esac
+case $total_budget in ''|*[!0-9]*) total_budget=300 ;; esac
+start=
+if [[ -n $timing && -n ${EPOCHREALTIME:-} ]]; then
+    start=${EPOCHREALTIME/./}
 fi
 
-# Interactive modules
-import ~/.aliases
-import 02-shell
-import 03-lesspipe
-import 04-dircolors
-import 05-completion
-import 06-prompt
-import 07-yazi
-import? ~/.nvm/nvm.sh  # This loads nvm
+for file in "$bash_d"/*.sh; do
+    if [[ ! -r $file ]]; then
+        continue
+    fi
+    if [[ -n $timing && -n ${EPOCHREALTIME:-} ]]; then
+        file_start=${EPOCHREALTIME/./}
+        if ! source "$file"; then
+            printf 'shell startup: failed %s\n' "${file##*/}" >&2
+        fi
+        file_end=${EPOCHREALTIME/./}
+        file_ms=$(( (file_end - file_start) / 1000 ))
+        if (( file_ms > file_budget )); then
+            printf 'shell startup: slow %s: %d ms > %d ms budget\n' "${file##*/}" "$file_ms" "$file_budget" >&2
+        fi
+        printf 'shell startup: %4d ms  %s\n' "$file_ms" "${file##*/}" >&2
+    elif ! source "$file"; then
+        printf 'shell startup: failed %s\n' "${file##*/}" >&2
+    fi
+done
 
-no_ssh activate dns shell-completion bash
-activate zoxide init bash
-
-if [[ -n ${NVM_DIR:-} && -s $NVM_DIR/bash_completion ]]; then
-    source "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+if [[ -n $start ]]; then
+    end=${EPOCHREALTIME/./}
+    total=$(( (end - start) / 1000 ))
+    if (( total > total_budget )); then
+        printf 'shell startup: total %d ms > %d ms budget\n' "$total" "$total_budget" >&2
+    fi
+    printf 'shell startup: %4d ms  total\n' "$total" >&2
 fi
+
+unset bash_d timing file_budget total_budget start file file_start file_end file_ms end total

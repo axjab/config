@@ -65,20 +65,40 @@ shell syntax, the link, and `no problems found` (warning if `claude` is not
 on PATH); `edit` with `VISUAL=true` opens nothing and prints
 `ok: .../statusline.sh has valid shell syntax`; uninstall removes the link.
 
-## ble
+## shell QA checklist
+
+Run in the disposable HOME from the top. Use a minimal `.env` and the aliases
+component, then install and diagnose the shell:
 
 ```sh
-just --justfile ble/justfile install
-readlink "$HOME/.blerc"
-just --justfile ble/justfile doctor
-VISUAL=true just --justfile ble/justfile edit
-just --justfile ble/justfile uninstall
+printf 'export QA_ENV=loaded\n' >"$HOME/.env"
+just --justfile aliases/justfile install
+just --justfile shell/justfile install
+just --justfile shell/justfile doctor
 ```
 
-Observe: the symlink points to `ble/rc`; `doctor` reports shell syntax, the
-link, `no problems found`, and warns if ble.sh is not installed at
-`~/.local/share/blesh/ble.sh`; `edit` with `VISUAL=true` validates the syntax;
-uninstall removes the link.
+Check each item:
+
+- [ ] `doctor` reports links for `~/.bash.d`, `~/.profile` and `~/.bashrc`,
+  reports `~/.aliases` and `~/.env`, and ends with `no problems found`.
+- [ ] Aliases load:
+  `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"; alias g' 2>/dev/null`
+  prints `alias g='git'`.
+- [ ] Environment loads:
+  `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"; printf "%s|%s\n" "${QA_ENV:-}" "${DOTFILES_ENV_LOADED:-}"' 2>/dev/null`
+  prints `loaded|1`.
+- [ ] Login profile loads the environment without interactive output:
+  `env -i HOME="$HOME" PATH="$PATH" bash --noprofile --norc -c '. "$HOME/.profile"; printf "%s|%s\n" "$QA_ENV" "$DOTFILES_ENV_LOADED"'`
+  prints `loaded|1`.
+- [ ] Timing works:
+  `just --justfile shell/justfile time` lists each `bash.d` file in order
+  with milliseconds and a `total` line.
+- [ ] Editing aliases is easy:
+  `VISUAL=true just edit aliases` runs the aliases editor check and reports
+  `valid shell syntax`.
+- [ ] Editing environment is easy:
+  `VISUAL=true just edit env` runs the environment editor check and reports
+  `valid shell syntax`.
 
 ## herdr
 

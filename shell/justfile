@@ -1,14 +1,13 @@
 # Bash shell configuration component.
 #
-# Config only: links this directory to ~/.bash, `profile` to ~/.profile and
-# `rc` to ~/.bashrc. Shared environment lives in `env.sh`.
-# Aliases live in the aliases component (~/.aliases, imported by rc).
-# `shell/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
-# justfile inside ~/.bash does not affect shell startup.
-#   install   link ~/.bash, ~/.profile and ~/.bashrc
+# Config only: links `bash.d` to ~/.bash.d, `profile` to ~/.profile and
+# `rc` to ~/.bashrc. Aliases and environment live in their own components
+# (~/.aliases and ~/.env, loaded by bash.d).
+#   install   link ~/.bash.d, ~/.profile and ~/.bashrc
 #   uninstall remove the links
 #   edit      choose a file, edit it, then check it
 #   doctor    check bash, links, and shell syntax (read-only)
+#   time      measure startup of ~/.bashrc and ~/.bash.d
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -19,13 +18,13 @@ src := justfile_directory()
 help:
     @just --justfile {{ quote(justfile()) }} --list
 
-# Link ~/.bash, ~/.profile and ~/.bashrc
+# Link ~/.bash.d, ~/.profile and ~/.bashrc
 install:
     #!/usr/bin/env bash
     set -euo pipefail
     from={{ quote(src) }} home={{ quote(home) }}
     pairs=(
-        "$from:$home/.bash"
+        "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
@@ -47,13 +46,13 @@ install:
         fi
     done
 
-# Remove the ~/.bash, ~/.profile and ~/.bashrc links
+# Remove the ~/.bash.d, ~/.profile and ~/.bashrc links
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
     from={{ quote(src) }} home={{ quote(home) }}
     pairs=(
-        "$from:$home/.bash"
+        "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
@@ -74,7 +73,7 @@ edit file="":
     from={{ quote(src) }}
     cd -- "$from"
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
-        shell:profile shell:env.sh shell:rc $(printf 'shell:%s ' [0-9]*.sh dsl/*.sh)
+        shell:profile shell:rc $(printf 'shell:%s ' bash.d/*.sh)
 
 # Diagnose (read-only)
 doctor:
@@ -91,7 +90,7 @@ doctor:
         fail "bash is not on PATH"
     fi
     pairs=(
-        "$from:$home/.bash"
+        "$from/bash.d:$home/.bash.d"
         "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
@@ -110,7 +109,12 @@ doctor:
     else
         warn "$home/.aliases is missing; run 'just install aliases'"
     fi
-    for script in "$from/rc" "$from/env.sh" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
+    if [[ -f $home/.env ]]; then
+        ok "$home/.env exists"
+    else
+        warn "$home/.env is missing; run 'just install env'"
+    fi
+    for script in "$from/rc" "$from"/bash.d/*.sh; do
         [[ -f $script ]] || continue
         if ! bash -n -- "$script" 2>/dev/null; then
             fail "syntax error in $script"
@@ -127,3 +131,16 @@ doctor:
         exit 1
     fi
     echo "no problems found"
+
+# Measure startup of the installed ~/.bashrc and ~/.bash.d
+time:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    home={{ quote(home) }}
+    if [[ ! -r $home/.bashrc ]]; then
+        echo "missing $home/.bashrc; run 'just install'" >&2
+        exit 1
+    fi
+    output=$(env -i HOME="$home" PATH="${PATH:-/usr/bin:/bin}" TERM="${TERM:-dumb}" \
+        BASH_STARTUP_TIMING=1 bash --noprofile --norc -ic 'source "$HOME/.bashrc"' 2>&1)
+    printf '%s\n' "$output" | sed '/^bash: cannot set terminal process group/d; /^bash: no job control in this shell$/d'

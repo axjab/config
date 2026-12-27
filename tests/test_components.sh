@@ -380,30 +380,6 @@ rj_path "$tmp/claude-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
 check 'claude edit: syntax error fails and keeps the edit' \
     '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/claude-bad/statusline.sh") -eq 1 ]] && has "syntax error"'
 
-# --- ble (config-only) -------------------------------------------------------
-fresh debian
-rj ble -- install
-check 'ble install: links ~/.blerc without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.blerc") == "$REPO/ble/rc" ]] && no_pkg_calls'
-rj ble -- doctor
-check 'ble doctor: warns when ble.sh absent, syntax and link ok' \
-    '[[ $code -eq 0 ]] && has "warn: ble.sh is not installed" && has "syntax ok in" && has "no problems found"'
-rj ble -- uninstall
-check 'ble uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.blerc ]]'
-fresh debian
-echo mine >"$home/.blerc"
-rj ble -- install
-check 'ble install: refuses foreign ~/.blerc' '[[ $code -ne 0 && $(cat "$home/.blerc") == mine ]]'
-cp -R "$REPO/ble" "$tmp/ble-ok"
-cp -R "$REPO/ble" "$tmp/ble-bad"
-fresh debian
-rj_path "$tmp/ble-ok/justfile" VISUAL="$ed_append" EDITOR="$ed_append" -- edit
-check 'ble edit: editor runs and syntax check passes' \
-    '[[ $code -eq 0 && $(grep -cx "# edited" "$tmp/ble-ok/rc") -eq 1 ]] && has "valid shell syntax"'
-rj_path "$tmp/ble-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
-check 'ble edit: syntax error fails and keeps the edit' \
-    '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/ble-bad/rc") -eq 1 ]] && has "syntax error"'
-
 # --- herdr (config-only) -----------------------------------------------------
 fresh debian
 rj herdr -- install
@@ -566,31 +542,40 @@ check 'niri uninstall: leaves foreign dms alone' \
 # --- shell (config-only) -----------------------------------------------------
 fresh debian
 rj shell -- install
-check 'shell install: links ~/.bash, ~/.profile and ~/.bashrc without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/shell" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
+check 'shell install: links ~/.bash.d, ~/.profile and ~/.bashrc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
 rj shell -- doctor
 check 'shell doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
 check 'shell doctor: warns when aliases is not installed' 'has "aliases is missing"'
+check 'shell doctor: warns when env is not installed' 'has ".env is missing"'
+rj shell -- time
+check 'shell time: lists bash.d startup timings' \
+    '[[ $code -eq 0 ]] && has "shell startup:" && has "00-env.sh" && has "total"'
 rj shell -- uninstall
 check 'shell uninstall: removes all links' \
-    '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.profile && ! -L $home/.bashrc ]]'
+    '[[ $code -eq 0 && ! -L $home/.bash.d && ! -L $home/.profile && ! -L $home/.bashrc ]]'
 fresh debian
 echo mine >"$home/.bashrc"
 rj shell -- install
-check 'shell install: refuses foreign ~/.bashrc without linking ~/.bash' \
-    '[[ $code -ne 0 && ! -L $home/.bash && $(cat "$home/.bashrc") == mine ]]'
+check 'shell install: refuses foreign ~/.bashrc without linking other paths' \
+    '[[ $code -ne 0 && ! -L $home/.bash.d && ! -L $home/.profile && $(cat "$home/.bashrc") == mine ]]'
 rj shell -- uninstall
 check 'shell uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
 fresh debian
 echo mine >"$home/.profile"
 rj shell -- install
-check 'shell install: refuses foreign ~/.profile without linking ~/.bash or ~/.bashrc' \
-    '[[ $code -ne 0 && ! -L $home/.bash && ! -L $home/.bashrc && $(cat "$home/.profile") == mine ]]'
+check 'shell install: refuses foreign ~/.profile without linking other paths' \
+    '[[ $code -ne 0 && ! -L $home/.bash.d && ! -L $home/.bashrc && $(cat "$home/.profile") == mine ]]'
 rj shell -- uninstall
 check 'shell uninstall: leaves foreign ~/.profile alone' \
     '[[ $code -eq 0 && $(cat "$home/.profile") == mine ]] && has "left alone"'
+fresh debian
+echo mine >"$home/.bash.d"
+rj shell -- install
+check 'shell install: refuses foreign ~/.bash.d' \
+    '[[ $code -ne 0 && $(cat "$home/.bash.d") == mine ]]'
 
 # --- aliases (config-only) ---------------------------------------------------
 fresh debian
@@ -785,7 +770,7 @@ rj_tty() {
         exit "${PIPESTATUS[1]}")
     code=$?
 }
-for spec in shell:dsl/03-has.sh:shell ghostty:themes/dankcolors:ghostty helix:lang.toml:TOML \
+for spec in shell:bash.d/10-options.sh:shell ghostty:themes/dankcolors:ghostty helix:lang.toml:TOML \
     niri:dms/binds.kdl:niri xdg:dirs:shell yazi:theme.toml:TOML; do
     IFS=: read -r dir file label <<<"$spec"
     edit_copy "$dir"
