@@ -102,13 +102,13 @@ It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 VISUAL=true just edit starship
 VISUAL=true just edit gh
 VISUAL=true just edit bat
-just edit bash
+just edit shell
 ```
 
 Observe: `starship` prints `ok: ... has valid TOML syntax`; `gh` prints
 `ok: ... has valid YAML syntax`, or only a `skipped YAML validation` note when
 `python3` has no `yaml` module; `bat` notes that no format validation is
-configured; `bash` lists its source files and opens no editor.
+configured; `shell` lists its source files and opens no editor.
 
 ## apt
 

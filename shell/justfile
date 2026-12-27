@@ -2,7 +2,7 @@
 #
 # Config only: links this directory to ~/.bash and `rc` to ~/.bashrc.
 # Aliases live in the aliases component (~/.aliases, imported by rc).
-# `bash/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
+# `shell/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
 # justfile inside ~/.bash does not affect shell startup.
 #   install   link this directory to ~/.bash and rc to ~/.bashrc
 #   uninstall remove the links

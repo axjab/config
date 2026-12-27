@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
-# jrnl, claude, ble, herdr, xdg, dux, nb, git, gnupg, ssh, niri, bash, aliases, env and taskdog.
+# jrnl, claude, ble, herdr, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -563,25 +563,25 @@ rj niri -- uninstall
 check 'niri uninstall: leaves foreign dms alone' \
     '[[ $code -eq 0 && $(cat "$home/.config/niri/dms") == mine ]] && has "left alone"'
 
-# --- bash (config-only) ------------------------------------------------------
+# --- shell (config-only) -----------------------------------------------------
 fresh debian
-rj bash -- install
-check 'bash install: links ~/.bash and ~/.bashrc without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/bash" && $(readlink "$home/.bashrc") == "$REPO/bash/rc" ]] && no_pkg_calls'
-rj bash -- doctor
-check 'bash doctor: checks links and syntax, exits 0' \
+rj shell -- install
+check 'shell install: links ~/.bash and ~/.bashrc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/shell" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
+rj shell -- doctor
+check 'shell doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
-check 'bash doctor: warns when aliases is not installed' 'has "aliases is missing"'
-rj bash -- uninstall
-check 'bash uninstall: removes both links' \
+check 'shell doctor: warns when aliases is not installed' 'has "aliases is missing"'
+rj shell -- uninstall
+check 'shell uninstall: removes both links' \
     '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.bashrc ]]'
 fresh debian
 echo mine >"$home/.bashrc"
-rj bash -- install
-check 'bash install: refuses foreign ~/.bashrc without linking ~/.bash' \
+rj shell -- install
+check 'shell install: refuses foreign ~/.bashrc without linking ~/.bash' \
     '[[ $code -ne 0 && ! -L $home/.bash && $(cat "$home/.bashrc") == mine ]]'
-rj bash -- uninstall
-check 'bash uninstall: leaves foreign ~/.bashrc alone' \
+rj shell -- uninstall
+check 'shell uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
 
 # --- aliases (config-only) ---------------------------------------------------
@@ -777,7 +777,7 @@ rj_tty() {
         exit "${PIPESTATUS[1]}")
     code=$?
 }
-for spec in bash:dsl/03-has.sh:shell ghostty:themes/dankcolors:ghostty helix:lang.toml:TOML \
+for spec in shell:dsl/03-has.sh:shell ghostty:themes/dankcolors:ghostty helix:lang.toml:TOML \
     niri:dms/binds.kdl:niri xdg:dirs:shell yazi:theme.toml:TOML; do
     IFS=: read -r dir file label <<<"$spec"
     edit_copy "$dir"

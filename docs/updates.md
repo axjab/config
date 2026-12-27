@@ -3,6 +3,12 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — bash component renamed to shell
+
+- Renamed `bash/` to `shell/` before the startup configuration rewrite. It
+  still links `~/.bash` and `~/.bashrc` for now.
+- Updated current docs and tests; older entries keep the old name.
+
 ## 2026-12-27 — pending work committed
 
 - Committed the changes left in the working tree since 2026-12-22: `rm` accepting

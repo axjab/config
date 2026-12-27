@@ -23,7 +23,7 @@ config/
 │   └── justfile
 ├── env/
 │   └── justfile
-├── bash/
+├── shell/
 │   └── justfile
 ├── helix/
 │   └── justfile
