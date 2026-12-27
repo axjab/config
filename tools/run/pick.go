@@ -6,8 +6,7 @@ import (
 	"os"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	tea "charm.land/bubbletea/v2"
 )
 
 type item struct {
@@ -34,13 +33,13 @@ func pickMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: run pick -op OP NAME[=PACKAGES]...")
 		return 2
 	}
-	m := &pickModel{s: newStyles(lipgloss.NewRenderer(os.Stderr)), op: *op}
+	m := &pickModel{s: newStyles(), op: *op}
 	for _, a := range fs.Args() {
 		name, needs, _ := strings.Cut(a, "=")
 		// Nothing starts selected: choose with space, or a for all.
 		m.items = append(m.items, item{name: name, needs: strings.Join(strings.Fields(needs), " ")})
 	}
-	if _, err := tea.NewProgram(m, tea.WithInputTTY(), tea.WithOutput(os.Stderr)).Run(); err != nil {
+	if _, err := tea.NewProgram(m, tea.WithOutput(os.Stderr)).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
 	}
@@ -73,7 +72,7 @@ func (m *pickModel) setAll(on bool) {
 }
 
 func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	key, ok := msg.(tea.KeyMsg)
+	key, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -90,7 +89,7 @@ func (m *pickModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.cursor < len(m.items) {
 			m.cursor++
 		}
-	case " ", "x":
+	case "space", "x":
 		if m.cursor == 0 {
 			m.setAll(!m.all())
 		} else {
@@ -119,9 +118,9 @@ func (m *pickModel) selected() int {
 	return n
 }
 
-func (m *pickModel) View() string {
+func (m *pickModel) View() tea.View {
 	if m.chosen || m.cancelled {
-		return ""
+		return tea.NewView("")
 	}
 	s := m.s
 	box := func(on bool) string {
@@ -163,5 +162,5 @@ func (m *pickModel) View() string {
 		b.WriteString("   " + s.warn.Render(m.note) + "\n")
 	}
 	b.WriteString("   " + s.faint.Render("↑/↓ move · space toggle · a all · enter "+m.op+" · esc cancel"))
-	return b.String()
+	return tea.NewView(b.String())
 }

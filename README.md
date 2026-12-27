@@ -55,8 +55,11 @@ Each component can also be run directly:
 cd helix && just install
 ```
 
-`just build` (Go 1.24+) builds the optional status view and picker; `just shell`
-opens a throwaway Debian 13 container.
+`just build` (Go 1.24.2+) builds the optional status view, picker and
+width-aware, Charm-styled help formatter; `just shell` opens a throwaway
+Debian 13 container. On a terminal, `just` wraps its recipe list to the
+terminal width (with a badge header and palette) when that helper is built;
+otherwise it prints just's own listing.
 
 ## What's in here
 

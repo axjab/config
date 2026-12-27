@@ -4,21 +4,25 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 func newTestPick(op string, items ...item) *pickModel {
 	return &pickModel{s: testStyles(), op: op, items: items}
 }
 
-func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+func runes(s string) tea.KeyPressMsg {
+	r := []rune(s)
+	return tea.KeyPressMsg{Code: r[0], Text: s}
+}
 
 var (
-	space = tea.KeyMsg{Type: tea.KeySpace}
-	enter = tea.KeyMsg{Type: tea.KeyEnter}
-	esc   = tea.KeyMsg{Type: tea.KeyEsc}
-	down  = tea.KeyMsg{Type: tea.KeyDown}
-	up    = tea.KeyMsg{Type: tea.KeyUp}
+	space = tea.KeyPressMsg{Code: tea.KeySpace}
+	enter = tea.KeyPressMsg{Code: tea.KeyEnter}
+	esc   = tea.KeyPressMsg{Code: tea.KeyEscape}
+	down  = tea.KeyPressMsg{Code: tea.KeyDown}
+	up    = tea.KeyPressMsg{Code: tea.KeyUp}
+	ctrlC = tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 )
 
 func chosenNames(m *pickModel) string {
@@ -96,7 +100,7 @@ func TestPickAllKeyAndEmptyEnter(t *testing.T) {
 	if m.chosen || cmd != nil || !strings.Contains(m.note, "Select at least one") {
 		t.Errorf("enter with none: chosen=%v note=%q", m.chosen, m.note)
 	}
-	if !strings.Contains(plain(m.View()), "Select at least one") {
+	if !strings.Contains(plain(m.View().Content), "Select at least one") {
 		t.Error("View should show the note")
 	}
 	m.Update(runes("a"))
@@ -106,13 +110,13 @@ func TestPickAllKeyAndEmptyEnter(t *testing.T) {
 }
 
 func TestPickCancel(t *testing.T) {
-	for _, k := range []tea.KeyMsg{esc, runes("q"), {Type: tea.KeyCtrlC}} {
+	for _, k := range []tea.KeyPressMsg{esc, runes("q"), ctrlC} {
 		m := sample()
 		_, cmd := m.Update(k)
 		if !m.cancelled || m.chosen || cmd == nil {
 			t.Errorf("%q: cancelled=%v chosen=%v", k.String(), m.cancelled, m.chosen)
 		}
-		if m.View() != "" {
+		if m.View().Content != "" {
 			t.Errorf("%q: View after cancel should be empty", k.String())
 		}
 	}
@@ -123,7 +127,7 @@ func TestPickView(t *testing.T) {
 	m.Update(runes("j"))
 	m.Update(runes("j"))
 	m.Update(space) // tldr off
-	v := plain(m.View())
+	v := plain(m.View().Content)
 	for _, want := range []string{
 		" dotfiles  install · choose directories",
 		"All directories",
@@ -137,7 +141,7 @@ func TestPickView(t *testing.T) {
 		}
 	}
 	p := newTestPick("pull", item{name: "yazi", needs: "yazi", on: true})
-	if v := plain(p.View()); !strings.Contains(v, "1 package to download (sudo)") || !strings.Contains(v, "enter pull") {
+	if v := plain(p.View().Content); !strings.Contains(v, "1 package to download (sudo)") || !strings.Contains(v, "enter pull") {
 		t.Errorf("pull View:\n%s", v)
 	}
 }

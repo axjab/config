@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 type status int
@@ -78,19 +78,19 @@ func runMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
 	}
-	s := newStyles(lipgloss.NewRenderer(os.Stdout))
+	s := newStyles()
 	m := &runModel{s: s, op: *op, logs: *logs, command: *command, max: *max, width: 80, begin: time.Now()}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(s.accent))
 	// A loosely damped spring: the bar springs to each new value and
 	// overshoots a little before it settles.
-	m.bar = progress.New(progress.WithGradient(string(purple), string(pink)), progress.WithWidth(30),
+	m.bar = progress.New(progress.WithColors(purple, pink), progress.WithWidth(30),
 		progress.WithoutPercentage(), progress.WithSpringOptions(10, 0.35))
 	for _, name := range fs.Args() {
 		m.jobs = append(m.jobs, &job{name: name, log: filepath.Join(*logs, *op+"-"+name+".log")})
 	}
 	n := len(m.jobs)
-	fmt.Println(s.header(*op, fmt.Sprintf("%d %s", n, plural(n, "directory", "directories"))))
-	if _, err := tea.NewProgram(m, tea.WithInputTTY()).Run(); err != nil {
+	lipgloss.Println(s.header(*op, fmt.Sprintf("%d %s", n, plural(n, "directory", "directories"))))
+	if _, err := tea.NewProgram(m).Run(); err != nil {
 		m.stopAll()
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
@@ -149,15 +149,15 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Width > 0 {
 			m.width = msg.Width
 		}
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" {
 			m.interrupted = true
 			m.stopAll()
 			return m, tea.Quit
 		}
 	case progress.FrameMsg:
-		bar, cmd := m.bar.Update(msg)
-		m.bar = bar.(progress.Model)
+		var cmd tea.Cmd
+		m.bar, cmd = m.bar.Update(msg)
 		return m, cmd
 	case quitMsg:
 		m.quitting = true
@@ -202,9 +202,9 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m *runModel) View() string {
+func (m *runModel) View() tea.View {
 	if m.interrupted || m.quitting {
-		return ""
+		return tea.NewView("")
 	}
 	s := m.s
 	var b strings.Builder
@@ -223,7 +223,7 @@ func (m *runModel) View() string {
 	}
 	b.WriteString("\n  " + m.bar.View() + "  " + s.faint.Render(count) + "\n")
 	b.WriteString("  " + s.faint.Render(fit("ctrl+c stop · logs "+home(m.logs), m.width-3)))
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // final is the permanent line printed when a job ends.
@@ -279,7 +279,7 @@ func (m *runModel) summary() int {
 	total := took(time.Since(m.begin))
 	n := len(m.jobs)
 	if m.interrupted {
-		fmt.Println(s.box.BorderForeground(amber).Render(
+		lipgloss.Println(s.box.BorderForeground(amber).Render(
 			s.warn.Render("■") + fmt.Sprintf(" interrupted after %s", total) + "\n" + s.faint.Render("logs "+home(m.logs))))
 		return 130
 	}
@@ -290,7 +290,7 @@ func (m *runModel) summary() int {
 		}
 	}
 	if len(bad) > 0 {
-		fmt.Println(s.box.BorderForeground(red).Render(
+		lipgloss.Println(s.box.BorderForeground(red).Render(
 			s.bad.Render("✗") + fmt.Sprintf(" %d/%d done in %s · failed: %s", n-len(bad), n, total, strings.Join(bad, " ")) +
 				"\n" + s.faint.Render("logs "+home(m.logs))))
 		return 1
@@ -299,7 +299,7 @@ func (m *runModel) summary() int {
 	if w := m.count(warned); w > 0 {
 		text += s.warn.Render(fmt.Sprintf(" · %d with warnings", w))
 	}
-	fmt.Println(s.box.BorderForeground(mint).Render(text))
+	lipgloss.Println(s.box.BorderForeground(mint).Render(text))
 	return 0
 }
 

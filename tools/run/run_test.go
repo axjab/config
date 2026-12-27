@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,16 +8,14 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 var testANSI = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
 func plain(s string) string { return testANSI.ReplaceAllString(s, "") }
 
-// testStyles renders without colour, so output can be compared as text.
-func testStyles() styles { return newStyles(lipgloss.NewRenderer(io.Discard)) }
+// testStyles builds the palette; output is compared after stripping colour.
+func testStyles() styles { return newStyles() }
 
 func write(t *testing.T, content string) string {
 	t.Helper()
@@ -190,13 +187,13 @@ func TestJobsAndSummary(t *testing.T) {
 		t.Errorf("summary with a failure = %d, want 1", got)
 	}
 	// The view stays while the bar settles at 100%, then clears on quit.
-	if v := m.View(); !strings.Contains(v, "3/3") {
+	if v := m.View().Content; !strings.Contains(v, "3/3") {
 		t.Errorf("View while settling = %q, want the 3/3 count", v)
 	}
 	if _, cmd := m.Update(quitMsg{}); cmd == nil {
 		t.Error("quitMsg returned no command, want tea.Quit")
 	}
-	if v := m.View(); v != "" {
+	if v := m.View().Content; v != "" {
 		t.Errorf("View after quitting = %q, want empty", v)
 	}
 
@@ -226,7 +223,7 @@ func TestViewWhileRunning(t *testing.T) {
 	m := newTestRun(t, "true", "a", "b", "c")
 	m.max = 1
 	m.jobs[0].st, m.jobs[0].start, m.jobs[0].last = running, time.Now(), "Building 219 grammars"
-	v := plain(m.View())
+	v := plain(m.View().Content)
 	for _, want := range []string{"a ", "install", "Building 219 grammars", "0/3 · 2 waiting", "ctrl+c stop · logs "} {
 		if !strings.Contains(v, want) {
 			t.Errorf("View lacks %q:\n%s", want, v)

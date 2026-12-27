@@ -247,6 +247,39 @@ Observe: after `install` the status says installed but not running. Starting
 the service runs one real `just sync`, which publishes your commits; the status
 then shows its result. `journalctl --user -u dotfiles-sync` has the output.
 
+## help (width-aware)
+
+```sh
+just build
+just
+stty cols 50; just
+stty cols 120
+just help | cat
+```
+
+Observe: `just build` succeeds (Go 1.24.2+). In a wide terminal `just` shows
+the `dotfiles help · N recipes` badge header, a full-width rule, and the same
+listing text as before, with bold recipe names, faint parameters and `#`, a
+pink heading and amber group labels. At 50 columns the usage line wraps,
+descriptions stack below their recipes instead of running past the edge, and
+no line reaches the right edge; no line is hard-wrapped by the terminal
+itself. `just help | cat` prints the plain `just --list --unsorted` output,
+unchanged. `NO_COLOR=1 just` drops the colours (same text and layout). After
+resizing back, run `stty cols 120` (or open a fresh terminal) if your shell
+line editing looks odd.
+
+```sh
+just --justfile /dev/stdin --list --unsorted <<'EOF' | .cache/bin/run help -w 30
+Available recipes:
+    help                       # List recipes
+    pull dir=""                # Update this repository, then fetch prerequisites (no dir: choose)
+EOF
+```
+
+Observe: every line is at most 30 columns, the header and rule are present,
+the long description is split under the recipe, and the pipe drops the ANSI
+colours.
+
 ## Refusal check
 
 Install a foreign file, for example:

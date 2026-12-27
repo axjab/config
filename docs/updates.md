@@ -3,6 +3,27 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — width-aware help and Bubble Tea v2
+
+- `just` (and `just help`) now fits the terminal width. Descriptions wrap in
+  their aligned column when it has room, stack below the recipe on narrow
+  terminals, and every line is cut to the width so the terminal never
+  auto-wraps. The usage line wraps too. On a wide terminal the text is
+  unchanged.
+- On a terminal the help now wears the Charm palette: a `dotfiles help ·
+  N recipes` badge header, a full-width faint rule, pink `Usage:` label and
+  heading, bold recipe names, faint parameters and `#`, and amber group
+  labels. Colour is dropped by `NO_COLOR` or when output is a pipe.
+- The layout lives in a new `tools/run help` subcommand; the root `help`
+  recipe pipes `just --list --unsorted` into it when the runner is built and
+  fresh and stdout is a terminal. Otherwise it prints the plain listing as
+  before (`just help | cat` is unchanged).
+- `tools/run` now uses Bubble Tea, Bubbles and Lip Gloss v2
+  (`charm.land/bubbletea/v2` v2.0.2, `charm.land/bubbles/v2` v2.0.0,
+  `charm.land/lipgloss/v2` v2.0.0); the picker and the live status view were
+  migrated to the v2 API. `just build` now requires Go 1.24.2+ (the minimum
+  of those modules) and explains that when it is missing.
+
 ## 2026-12-27 — shell: login and interactive startup split
 
 - Added `shell/profile` (linked to `~/.profile`) for login-only environment

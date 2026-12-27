@@ -3,8 +3,19 @@
 
 # List recipes
 help:
-    @echo 'Usage: just <recipe> [dir|.]  (edit: one dir; bare pull/install: choose)'
-    @just --justfile {{ quote(justfile()) }} --list --unsorted
+    #!/usr/bin/env bash
+    set -euo pipefail
+    usage='Usage: just <recipe> [dir|.]  (edit: one dir; bare pull/install: choose)'
+    runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
+    # The built runner formats the list to the terminal width. Skip it when
+    # its sources changed since it was built: an older build has no `help`.
+    if [[ -t 1 && -x $runner ]] &&
+        [[ -z $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
+        just --justfile {{ quote(justfile()) }} --list --unsorted | "$runner" help -usage "$usage"
+    else
+        echo "$usage"
+        just --justfile {{ quote(justfile()) }} --list --unsorted
+    fi
 
 # How many directories `.` runs at once.
 jobs := env("JOBS", "5")
@@ -119,23 +130,24 @@ upgrade:
 cli:
     @bash tools/planned.sh cli
 
-# tools/run is the live status view for pull and install, built into the
-# gitignored .cache/bin. The first build downloads its Charm modules.
+# tools/run is the terminal interface for help, pull and install, built into
+# the gitignored .cache/bin. The first build downloads its Charm v2 modules.
 
-# Build the live status view (needs Go 1.24+)
+# Build the terminal views and width-aware help (needs Go 1.24.2+)
 build:
     #!/usr/bin/env bash
     set -euo pipefail
     if ! command -v go >/dev/null 2>&1; then
-        echo "build: Go 1.24+ is not on PATH." >&2
-        echo "build: tools/run is optional; pull and install use plain output without it." >&2
+        echo "build: Go 1.24.2+ is not on PATH." >&2
+        echo "build: tools/run is optional; pull, install and help use plain output without it." >&2
         exit 1
     fi
     version=$(go version | awk '{print $3}')
-    if [[ $version =~ ^go([0-9]+)\.([0-9]+) ]]; then
-        if (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 24) )); then
-            echo "build: Go 1.24+ is required (found $version)." >&2
-            echo "build: tools/run is optional; pull and install use plain output without it." >&2
+    if [[ $version =~ ^go([0-9]+)\.([0-9]+)(\.([0-9]+))? ]]; then
+        major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[4]:-0}
+        if (( major < 1 || (major == 1 && (minor < 24 || (minor == 24 && patch < 2))) )); then
+            echo "build: Go 1.24.2+ is required (found $version)." >&2
+            echo "build: tools/run is optional; pull, install and help use plain output without it." >&2
             exit 1
         fi
     else

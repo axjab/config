@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // The Charm palette.
@@ -23,24 +23,20 @@ type styles struct {
 	box                                           lipgloss.Style
 }
 
-// newStyles renders for one output (stdout for the status view, stderr
-// for the picker), so colour detection looks at the right terminal.
-// The palette needs no adaptive colours, so the background is set rather
-// than asked of the terminal again. (Bubble Tea v1 still asks once when it
-// loads, if stdout is a terminal; the picker's stdout is a pipe.)
-func newStyles(r *lipgloss.Renderer) styles {
-	r.SetHasDarkBackground(true)
-	lipgloss.SetHasDarkBackground(true)
+// newStyles uses the palette's explicit colours, so no background query is
+// needed. Lip Gloss v2 down-samples colours when output is written through
+// lipgloss.Println/Fprintln or rendered by Bubble Tea.
+func newStyles() styles {
 	return styles{
-		badge:  r.NewStyle().Bold(true).Foreground(cream).Background(purple).Padding(0, 1),
-		op:     r.NewStyle().Bold(true).Foreground(pink),
-		name:   r.NewStyle().Bold(true),
-		ok:     r.NewStyle().Foreground(mint),
-		warn:   r.NewStyle().Foreground(amber),
-		bad:    r.NewStyle().Foreground(red),
-		faint:  r.NewStyle().Foreground(gray),
-		accent: r.NewStyle().Bold(true).Foreground(pink),
-		box:    r.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
+		badge:  lipgloss.NewStyle().Bold(true).Foreground(cream).Background(purple).Padding(0, 1),
+		op:     lipgloss.NewStyle().Bold(true).Foreground(pink),
+		name:   lipgloss.NewStyle().Bold(true),
+		ok:     lipgloss.NewStyle().Foreground(mint),
+		warn:   lipgloss.NewStyle().Foreground(amber),
+		bad:    lipgloss.NewStyle().Foreground(red),
+		faint:  lipgloss.NewStyle().Foreground(gray),
+		accent: lipgloss.NewStyle().Bold(true).Foreground(pink),
+		box:    lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
 	}
 }
 
