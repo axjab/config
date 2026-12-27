@@ -1,0 +1,19 @@
+# shellcheck shell=sh
+# Login-shell configuration (~/.profile).
+# POSIX sh: environment only. Interactive settings live in ~/.bashrc.
+
+if [ -r "$HOME/.bash/env.sh" ]; then
+    . "$HOME/.bash/env.sh"
+fi
+
+# Interactive Bash login shells load ~/.bashrc. Non-interactive login shells
+# (for example, `ssh host command`) must not load interactive settings.
+if [ -n "${BASH_VERSION:-}" ]; then
+    case $- in
+        *i*)
+            if [ -r "$HOME/.bashrc" ]; then
+                . "$HOME/.bashrc"
+            fi
+            ;;
+    esac
+fi

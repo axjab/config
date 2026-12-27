@@ -3,6 +3,19 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — shell: login and interactive startup split
+
+- Added `shell/profile` (linked to `~/.profile`) for login-only environment
+  setup. It sources the shared `shell/env.sh`, adds user bin directories when
+  needed, and loads `~/.bashrc` only for interactive Bash login shells.
+- `shell/env.sh` loads `~/.env` and optional cargo/QMK environments, guarded
+  once per session. `shell/rc` is interactive-only, starts with the
+  non-interactive guard, and no longer prints startup messages or timing.
+- Moved `HISTCONTROL`, `HISTSIZE` and `HISTFILESIZE` from `env/env.tmpl` to
+  `shell/02-shell.sh`, since they are interactive-shell settings.
+- `just install shell` now also links `~/.profile`; an existing foreign
+  `~/.profile` is refused, like `~/.bashrc` and `~/.bash`.
+
 ## 2026-12-27 — bash component renamed to shell
 
 - Renamed `bash/` to `shell/` before the startup configuration rewrite. It

@@ -1,10 +1,11 @@
 # Bash shell configuration component.
 #
-# Config only: links this directory to ~/.bash and `rc` to ~/.bashrc.
+# Config only: links this directory to ~/.bash, `profile` to ~/.profile and
+# `rc` to ~/.bashrc. Shared environment lives in `env.sh`.
 # Aliases live in the aliases component (~/.aliases, imported by rc).
 # `shell/dsl/00-loader.sh` loads only ~/.bash/dsl/*.sh, so having this
 # justfile inside ~/.bash does not affect shell startup.
-#   install   link this directory to ~/.bash and rc to ~/.bashrc
+#   install   link ~/.bash, ~/.profile and ~/.bashrc
 #   uninstall remove the links
 #   edit      choose a file, edit it, then check it
 #   doctor    check bash, links, and shell syntax (read-only)
@@ -18,13 +19,14 @@ src := justfile_directory()
 help:
     @just --justfile {{ quote(justfile()) }} --list
 
-# Link ~/.bash and ~/.bashrc
+# Link ~/.bash, ~/.profile and ~/.bashrc
 install:
     #!/usr/bin/env bash
     set -euo pipefail
     from={{ quote(src) }} home={{ quote(home) }}
     pairs=(
         "$from:$home/.bash"
+        "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
     # Check before changing anything: refuse early if any target is taken.
@@ -45,13 +47,14 @@ install:
         fi
     done
 
-# Remove the ~/.bash and ~/.bashrc links
+# Remove the ~/.bash, ~/.profile and ~/.bashrc links
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
     from={{ quote(src) }} home={{ quote(home) }}
     pairs=(
         "$from:$home/.bash"
+        "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
     for pair in "${pairs[@]}"; do
@@ -71,7 +74,7 @@ edit file="":
     from={{ quote(src) }}
     cd -- "$from"
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} \
-        shell:rc $(printf 'shell:%s ' [0-9]*.sh dsl/*.sh)
+        shell:profile shell:env.sh shell:rc $(printf 'shell:%s ' [0-9]*.sh dsl/*.sh)
 
 # Diagnose (read-only)
 doctor:
@@ -89,6 +92,7 @@ doctor:
     fi
     pairs=(
         "$from:$home/.bash"
+        "$from/profile:$home/.profile"
         "$from/rc:$home/.bashrc"
     )
     for pair in "${pairs[@]}"; do
@@ -106,12 +110,17 @@ doctor:
     else
         warn "$home/.aliases is missing; run 'just install aliases'"
     fi
-    for script in "$from/rc" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
+    for script in "$from/rc" "$from/env.sh" "$from"/[0-9]*.sh "$from"/dsl/*.sh; do
         [[ -f $script ]] || continue
         if ! bash -n -- "$script" 2>/dev/null; then
             fail "syntax error in $script"
         fi
     done
+    if [[ -f $from/profile ]]; then
+        if ! sh -n -- "$from/profile" 2>/dev/null; then
+            fail "syntax error in $from/profile"
+        fi
+    fi
     ok "syntax check complete"
     if (( problems )); then
         echo "$problems problem(s) found"

@@ -566,15 +566,15 @@ check 'niri uninstall: leaves foreign dms alone' \
 # --- shell (config-only) -----------------------------------------------------
 fresh debian
 rj shell -- install
-check 'shell install: links ~/.bash and ~/.bashrc without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/shell" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
+check 'shell install: links ~/.bash, ~/.profile and ~/.bashrc without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash") == "$REPO/shell" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
 rj shell -- doctor
 check 'shell doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
 check 'shell doctor: warns when aliases is not installed' 'has "aliases is missing"'
 rj shell -- uninstall
-check 'shell uninstall: removes both links' \
-    '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.bashrc ]]'
+check 'shell uninstall: removes all links' \
+    '[[ $code -eq 0 && ! -L $home/.bash && ! -L $home/.profile && ! -L $home/.bashrc ]]'
 fresh debian
 echo mine >"$home/.bashrc"
 rj shell -- install
@@ -583,6 +583,14 @@ check 'shell install: refuses foreign ~/.bashrc without linking ~/.bash' \
 rj shell -- uninstall
 check 'shell uninstall: leaves foreign ~/.bashrc alone' \
     '[[ $code -eq 0 && $(cat "$home/.bashrc") == mine ]] && has "left alone"'
+fresh debian
+echo mine >"$home/.profile"
+rj shell -- install
+check 'shell install: refuses foreign ~/.profile without linking ~/.bash or ~/.bashrc' \
+    '[[ $code -ne 0 && ! -L $home/.bash && ! -L $home/.bashrc && $(cat "$home/.profile") == mine ]]'
+rj shell -- uninstall
+check 'shell uninstall: leaves foreign ~/.profile alone' \
+    '[[ $code -eq 0 && $(cat "$home/.profile") == mine ]] && has "left alone"'
 
 # --- aliases (config-only) ---------------------------------------------------
 fresh debian

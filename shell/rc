@@ -1,31 +1,31 @@
 #!/bin/bash
+# Interactive Bash configuration (~/.bashrc).
 
-# Current average startup: 60ms (>300ms with ble.sh)
+# Non-interactive shells inherit the environment and read nothing here.
+case $- in
+    *i*) ;;
+    *) return ;;
+esac
 
-# === TODO
-# 1. Set timeout for every script
-# import 99-xxxxxx 300ms
+# Normally ~/.profile loaded the environment first. This covers a non-login
+# interactive shell started outside a login session.
+if [ -r "$HOME/.bash/env.sh" ]; then
+    . "$HOME/.bash/env.sh"
+fi
 
-echo "User bashrc started"
-
-# NON-INTERACTIVE GUARD
-[[ $- != *i* ]] && return
-
-DEBUG_BASHRC=
-__bashrc_start=$(date +%s%N)
 __dsl_loader="$HOME/.bash/dsl/00-loader.sh"
 
-[[ -f "$__dsl_loader" ]] || {
-    printf '%s\n' "~/.bashrc: DSL LOADER NOT FOUND" >&2
+if [[ ! -f $__dsl_loader ]]; then
+    printf '%s\n' "$HOME/.bashrc: DSL loader not found: $__dsl_loader" >&2
     return 1
-}
+fi
 
-source $__dsl_loader
+if ! source "$__dsl_loader"; then
+    printf '%s\n' "$HOME/.bashrc: could not load $__dsl_loader" >&2
+    return 1
+fi
 
-# modules
-set -a
-import ~/.env   # ---> import!: EXIT on failure
-set +a
+# Interactive modules
 import ~/.aliases
 import 02-shell
 import 03-lesspipe
@@ -33,24 +33,11 @@ import 04-dircolors
 import 05-completion
 import 06-prompt
 import 07-yazi
-import? ~/.cargo/env
-import? ~/.nvm/nvm.sh  # This loads nvm 
-import? ~/.local/bin/env  # QMK
+import? ~/.nvm/nvm.sh  # This loads nvm
 
 no_ssh activate dns shell-completion bash
 activate zoxide init bash
 
-# +300 ms delay, too expensive, perhaps try:
-# load in background then attach to active TTY?
-# ditch completely in favour of straship $fill?
-# MUST BE LAST
-# import 99-ble
-
-__bashrc_end=$(date +%s%N)
-
-# is there a ble.sh post-attach script?
-printf 'bashrc: %d ms\n' \
-  "$(( (__bashrc_end - __bashrc_start) / 1000000 ))"
-
-# magentish: \033[35m
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+if [[ -n ${NVM_DIR:-} && -s $NVM_DIR/bash_completion ]]; then
+    source "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+fi
