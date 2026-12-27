@@ -1,0 +1,45 @@
+providers:
+  vaaya:
+    baseUrl: https://vaaya.ai/api/llm/v1
+    api: openai-completions
+    apiKey: VAAYA_API_KEY
+    models:
+      - id: vaaya/free
+        name: Vaaya Free (DeepSeek V4.1 Flash)
+        reasoning: true
+        input: [text]
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        contextWindow: 1000000
+        maxTokens: 16384
+
+      - id: deepseek/deepseek-v4.1-flash:free
+        name: DeepSeek V4.1 Flash (free)
+        reasoning: true
+        input: [text]
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        contextWindow: 1000000
+        maxTokens: 16384
+
+      - id: openai/gpt-oss-120b:free
+        name: GPT-OSS 120B (free)
+        reasoning: true
+        input: [text]
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        contextWindow: 131072
+        maxTokens: 16384
+
+      - id: google/gemma-4-26b-a4b-it:free
+        name: Gemma 4 26B (free)
+        reasoning: false
+        input: [text, image]
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        contextWindow: 262144
+        maxTokens: 16384
+
+      - id: openai/gpt-oss-20b:free
+        name: GPT-OSS 20B (free)
+        reasoning: true
+        input: [text]
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        contextWindow: 131072
+        maxTokens: 16384
