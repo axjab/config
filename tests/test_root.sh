@@ -39,7 +39,7 @@ cp "$REPO/tools/palette.sh" "$tmp/tools/"
 # c: only install. p: pull fails, install would pass.
 # plain has no justfile; a/nested is a grandchild that must be ignored.
 mkdir -p "$tmp/a/nested" "$tmp/b" "$tmp/c" "$tmp/d" "$tmp/p" "$tmp/plain"
-for op in pull install uninstall doctor; do
+for op in pull install uninstall health; do
     printf '%s:\n    @echo "a %s"; echo "a %s" >>%q\n\n' "$op" "$op" "$op" "$log" >>"$tmp/a/justfile"
     printf '%s:\n    @echo "b %s"; echo "b %s" >>%q; exit 3\n\n' "$op" "$op" "$op" "$log" >>"$tmp/b/justfile"
     printf '%s:\n    @echo "d %s"; echo "d %s" >>%q\n\n' "$op" "$op" "$op" "$log" >>"$tmp/d/justfile"
@@ -48,7 +48,7 @@ printf 'edit:\n    @echo "a edit"; echo "a edit" >>%q\n\n' "$log" >>"$tmp/a/just
 printf 'install:\n    @echo "c install"; echo "c install" >>%q\n' "$log" >"$tmp/c/justfile"
 printf 'pull:\n    @echo "p pull"; echo "p pull" >>%q; exit 4\n\ninstall:\n    @echo "p install"; echo "p install" >>%q\n' \
     "$log" "$log" >"$tmp/p/justfile"
-printf 'doctor:\n    @echo NESTED\n' >"$tmp/a/nested/justfile"
+printf 'health:\n    @echo NESTED\n' >"$tmp/a/nested/justfile"
 
 # Each pull/install job's output goes to its own log; the terminal shows
 # one line per directory.
@@ -73,20 +73,28 @@ for op in pull install; do
     check "$op .: no _forward failure line" '! has "_forward"'
 done
 
-# --- doctor and uninstall with `.` stream their output ----------------------
-for op in uninstall doctor; do
+# --- health and uninstall with `.` stream their output ----------------------
+for op in uninstall health; do
     : >"$log"; rm -rf "$state"
-    run "$op" .
+    if [[ $op == health ]]; then
+        run doctor .
+    else
+        run "$op" .
+    fi
     check "$op .: runs every directory that has it" 'logged "a $op" && logged "b $op" && logged "d $op"'
     check "$op .: output reaches the terminal" 'has "a $op" && has "d $op"'
-    check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just $op . failed in: b"'
+    if [[ $op == health ]]; then
+        check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just doctor . failed in: b"'
+    else
+        check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just $op . failed in: b"'
+    fi
     check "$op .: no log files" '[[ ! -e $logs/$op-a.log ]]'
     check "$op .: ignores nested justfiles" '! has NESTED'
     check "$op .: no _forward failure line" '! has "_forward"'
 done
 : >"$log"; rm -rf "$state"
 run doctor .
-check 'doctor .: skips a directory without the recipe' '! logged "c doctor" && ! has "p pull"'
+check 'doctor .: skips a directory without the recipe' '! logged "c health" && ! has "p pull"'
 
 # --- pull: stamps, re-runs ------------------------------------------------
 : >"$log"; rm -rf "$state"
@@ -170,7 +178,7 @@ check "JOBS=2 needs two rounds (${secs}s)" '[[ $code -eq 0 && $secs -ge 6 && $se
 
 mkdir "$par/in"
 printf 'install:\n    #!/usr/bin/env bash\n    if read -r -t 5 x; then echo "got stdin: $x"; else echo "no stdin"; fi\n' >"$par/in/justfile"
-printf 'doctor:\n    #!/usr/bin/env bash\n    if read -r -t 5 x; then echo "got stdin: $x"; else echo "no stdin"; fi\n' >>"$par/in/justfile"
+printf 'health:\n    #!/usr/bin/env bash\n    if read -r -t 5 x; then echo "got stdin: $x"; else echo "no stdin"; fi\n' >>"$par/in/justfile"
 for d in s1 s2 s3; do mv "$par/$d" "$par/.$d"; done
 out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" install . 2>&1); code=$?
 check 'install .: jobs do not read the caller stdin (questions come first)' \
@@ -393,13 +401,13 @@ for d in a b c d p; do mv "$tmp/$d" "$tmp/.off/$d"; done
 mkdir "$tmp/only"; printf 'install:\n    @true\n' >"$tmp/only/justfile"
 run doctor .
 check 'no recipe anywhere: says so and exits 1' \
-    '[[ $code -eq 1 ]] && has "no directory has a '"'"'doctor'"'"' recipe" && ! has "_forward"'
+    '[[ $code -eq 1 ]] && has "no directory has a '"'"'health'"'"' recipe" && ! has "_forward"'
 rm -rf "$tmp/only"
 for d in a b c d p; do mv "$tmp/.off/$d" "$tmp/$d"; done
 
 : >"$log"
 run doctor a/
-check 'a trailing slash dir forwards' '[[ $code -eq 0 ]] && logged "a doctor"'
+check 'a trailing slash dir forwards' '[[ $code -eq 0 ]] && logged "a health"'
 run doctor nope
 check 'unknown dir: one-line error listing dirs' \
     '[[ $code -eq 1 && $out == "no directory '"'"'nope'"'"'. Directories with a justfile: a b c d p" ]]'
@@ -408,9 +416,9 @@ check 'dir without justfile: one-line error' \
     '[[ $code -eq 1 && $out == "'"'"'plain'"'"' has no justfile yet. Directories with a justfile: a b c d p" ]]'
 run doctor c
 check 'dir without the recipe: one-line error' \
-    '[[ $code -eq 1 && $out == "c has no '"'"'doctor'"'"' recipe. It has: install" ]]'
+    '[[ $code -eq 1 && $out == "c has no '"'"'health'"'"' recipe. It has: install" ]]'
 run doctor b
-check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b doctor" && ! has "_forward"'
+check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b health" && ! has "_forward"'
 run
 check 'help shows the usage line' 'has "Usage: just <recipe> [dir|.]" && has "Available recipes:"'
 

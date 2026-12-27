@@ -20,8 +20,8 @@ var (
 )
 
 type styles struct {
-	badge, op, name, ok, warn, bad, faint, accent, group lipgloss.Style
-	box                                                  lipgloss.Style
+	badge, op, name, ok, warn, bad, changed, faint, accent, group lipgloss.Style
+	box                                                           lipgloss.Style
 }
 
 // newStyles uses the palette's explicit colours, so no background query is
@@ -29,16 +29,17 @@ type styles struct {
 // lipgloss.Println/Fprintln or rendered by Bubble Tea.
 func newStyles() styles {
 	return styles{
-		badge:  lipgloss.NewStyle().Bold(true).Foreground(cream).Background(purple).Padding(0, 1),
-		op:     lipgloss.NewStyle().Bold(true).Foreground(pink),
-		name:   lipgloss.NewStyle().Bold(true),
-		ok:     lipgloss.NewStyle().Foreground(mint),
-		warn:   lipgloss.NewStyle().Foreground(amber),
-		bad:    lipgloss.NewStyle().Foreground(red),
-		faint:  lipgloss.NewStyle().Foreground(gray),
-		accent: lipgloss.NewStyle().Bold(true).Foreground(pink),
-		group:  lipgloss.NewStyle().Bold(true).Foreground(amber),
-		box:    lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
+		badge:   lipgloss.NewStyle().Bold(true).Foreground(cream).Background(purple).Padding(0, 1),
+		op:      lipgloss.NewStyle().Bold(true).Foreground(pink),
+		name:    lipgloss.NewStyle().Bold(true),
+		ok:      lipgloss.NewStyle().Foreground(mint),
+		warn:    lipgloss.NewStyle().Foreground(amber),
+		bad:     lipgloss.NewStyle().Foreground(red),
+		changed: lipgloss.NewStyle().Foreground(pink),
+		faint:   lipgloss.NewStyle().Foreground(gray),
+		accent:  lipgloss.NewStyle().Bold(true).Foreground(pink),
+		group:   lipgloss.NewStyle().Bold(true).Foreground(amber),
+		box:     lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1),
 	}
 }
 

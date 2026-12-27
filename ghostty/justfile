@@ -1,12 +1,12 @@
 # Ghostty terminal emulator component.
 #
 # Config only: ghostty is not in Debian 13 apt, so this directory only
-# manages the user configuration links and doctor warns if ghostty is not
+# manages the user configuration links and health warns if ghostty is not
 # on PATH.
 #   install   link config and themes into ~/.config/ghostty
 #   uninstall remove the links
 #   edit      choose a file, edit it, then check it
-#   doctor    check ghostty and the links (read-only)
+#   health    check ghostty and the links (read-only)
 #
 # `config` and `themes` are linked individually (not the whole directory)
 # so this justfile stays out of ~/.config/ghostty.
@@ -25,6 +25,7 @@ help:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     from={{ quote(src) }} to={{ quote(config_dir) }}
     # Check before changing anything: refuse early if any target is taken.
     for name in {{ entries }}; do
@@ -49,6 +50,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     from={{ quote(src) }} to={{ quote(config_dir) }}
     for name in {{ entries }}; do
         f=$from/$name t=$to/$name
@@ -70,11 +72,12 @@ edit file="":
         ghostty:config $(printf 'ghostty:%s ' themes/*)
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     warn() { echo "warn: $*"; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_dir) }}

@@ -3,6 +3,42 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — component health rename
+
+- Renamed every component recipe from `doctor` to `health`; the root keeps
+  `just doctor` and forwards to `health`. `tools/ui.sh` and `run report` now
+  label component checks as `health`.
+- Component `health` is quiet by default: it prints failures, warnings and the
+  final summary; `DOTFILES_HEALTH_VERBOSE=1` includes the `ok:` rows.
+- Renamed the daemon/hosts script subcommands and template recipe to `health`.
+
+## 2026-12-27 — terminal report view
+
+- Added `tools/run report` (Bubble Tea v2): a single-component view with a
+  spinner while the command runs, then a badge header, faint rule, symbol rows
+  and a rounded summary box. Result lines use `✓` mint, `!` amber, `✗` red,
+  `◆` pink and `–`/`·` gray.
+- Reports shorten `$HOME` to `~`, show links as `A → B` or `A ↛ B`, print
+  binary locations as `X @ /path`, turn `removed X` into `− X`, and drop
+  just's own `error: recipe … failed` lines and `N problem(s) found` summaries.
+- Added `tools/ui.sh` and wrapped every component's `health` (root `doctor`),
+  `install` and `uninstall` recipes (including the template) so interactive
+  runs use the report view. Non-terminal runs, and the root's job captures
+  (`DOTFILES_UI_PLAIN=1`), keep plain `ok:`/`warn:` output for logs and pipes.
+- Root `doctor .` and `uninstall .` now use the same Bubble Tea status view and
+  per-directory logs as `install .` on a terminal, grouping warnings and
+  failures under each directory instead of interleaving raw output. Single
+  named `doctor`/`uninstall` runs show the component report; `install` keeps
+  the status view and expands details for a single directory.
+- Filtered Bubble Tea terminal capability queries out of `run report` output:
+  because the report keeps input disabled so child prompts still work, replies
+  to the synchronized-output, Unicode-core and Kitty-keyboard queries used to
+  echo at the shell prompt as `2026;2$y…` / `^[[?1u` garbage. A PTY test now
+  drives a responding terminal and verifies no query or garbage is emitted.
+- `tools/run` Go tests, `tests/test_components.sh`, `tests/test_root.sh` and
+  `tests/test_add.sh` pass; PTY checks verified the direct, single-root and
+  aggregate views plus the plain pipe fallback.
+
 ## 2026-12-27 — omp config component
 
 - Added [../omp/](../omp/) with the host's `~/.omp/agent/config.yml` (model

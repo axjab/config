@@ -25,5 +25,5 @@ Contract for requests such as "populate `<name>` with my host's configuration" o
 ## Check
 
 - `just --justfile <component>/justfile --summary` lists the intended interface.
-- Tests cover install, foreign-target refusal, uninstall, doctor, and edit when present; execute them at the checkpoint.
+- Tests cover install, foreign-target refusal, uninstall, health, and edit when present; execute them at the checkpoint.
 - `docs/updates.md` records the result and any open questions.

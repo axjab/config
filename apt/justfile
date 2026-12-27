@@ -9,7 +9,7 @@
 #   uninstall not implemented: explains what to check first
 #   packages  list the repositories step, so the root asks before running it
 #   edit      say where the repository list is maintained
-#   doctor    check the apt.alj.cx source and every signing key (read-only)
+#   health    check the apt.alj.cx source and every signing key (read-only)
 #
 # The installer is not pinned: pull trusts HTTPS and prints its SHA-256.
 # It refuses files that differ from its own, so install skips a configured host.
@@ -71,6 +71,7 @@ pull:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     etc={{ quote(etc) }} installer={{ quote(installer) }}
     {{ lib }}
     if ! supported; then echo "skip: apt.alj.cx supports Debian 13 amd64 only"; exit 0; fi
@@ -83,6 +84,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     echo "skip: APT repositories in {{ etc }}/apt/sources.list.d"
     echo "note: removing them is not implemented; installed packages would stop getting updates"
 
@@ -103,11 +105,12 @@ edit:
     @echo "The repository list is maintained in the pkgcli repository: edit repos/*.sh there, run ./do/compile, and publish install.sh."
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     etc={{ quote(etc) }}
     {{ lib }}

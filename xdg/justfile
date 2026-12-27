@@ -4,7 +4,7 @@
 #   dirs         -> ~/.config/user-dirs.dirs
 #   portals.conf -> ~/.config/xdg-desktop-portal/niri-portals.conf
 #
-# Recipes: install, uninstall, edit, doctor. `edit` asks which of the
+# Recipes: install, uninstall, edit, health. `edit` asks which of the
 # two files to open.
 #
 # `xdg/locale` is not listed in the Hostfile and is not linked here.
@@ -22,6 +22,7 @@ help:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     from={{ quote(src) }} to={{ quote(config_home) }}
     pairs=(
         dirs:user-dirs.dirs
@@ -50,6 +51,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     from={{ quote(src) }} to={{ quote(config_home) }}
     pairs=(
         dirs:user-dirs.dirs
@@ -73,11 +75,12 @@ edit file="":
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} shell:dirs none:portals.conf
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_home) }}
     pairs=(

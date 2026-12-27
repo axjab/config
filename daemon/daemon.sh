@@ -20,9 +20,9 @@ main() {
         start) start_timer ;;
         stop) stop_timer ;;
         status) print_status ;;
-        doctor) diagnose ;;
+        health) diagnose ;;
         *)
-            echo 'usage: daemon.sh install|uninstall|start|stop|status|doctor' >&2
+            echo 'usage: daemon.sh install|uninstall|start|stop|status|health' >&2
             exit 2
             ;;
     esac
@@ -144,16 +144,20 @@ diagnose() {
     local unit result problems=0
     for unit in "${UNITS[@]}"; do
         if is_current "$unit"; then
-            echo "ok:   $TARGET/$unit is up to date"
+            if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then
+                echo "ok:   $TARGET/$unit is up to date"
+            fi
         else
             echo "fail: $TARGET/$unit is missing or outdated; run 'just install daemon'"
             problems=$((problems + 1))
         fi
     done
-    if is_running; then
-        echo 'ok:   the hourly sync is running'
-    else
-        echo "ok:   the hourly sync is off ('just daemon start' starts it)"
+    if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then
+        if is_running; then
+            echo 'ok:   the hourly sync is running'
+        else
+            echo "ok:   the hourly sync is off ('just daemon start' starts it)"
+        fi
     fi
     result=$(read_property Result)
     if [[ -n $result && $result != success ]]; then

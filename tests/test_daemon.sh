@@ -39,7 +39,7 @@ run() {
     : >"$tmp/calls"
     out=$(cd "$repo" && env HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home/.config" \
         XDG_STATE_HOME="$tmp/home/state" CALLS="$tmp/calls" STATE="$tmp" \
-        PATH="$tmp/bin:$PATH" "$JUST" "$@" 2>&1 </dev/null)
+        PATH="$tmp/bin:$PATH" DOTFILES_HEALTH_VERBOSE=1 "$JUST" "$@" 2>&1 </dev/null)
     code=$?
 }
 

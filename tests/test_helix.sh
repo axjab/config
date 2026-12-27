@@ -167,6 +167,7 @@ run() {
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
         FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" FAKE_BAT="$fakes/bat" \
+        DOTFILES_HEALTH_VERBOSE=1 \
         "${vars[@]}" "$JUST" "$@" 2>&1)
     code=$?
 }
@@ -179,9 +180,9 @@ hj() {
 no_pkg_calls() { ! logged_re '^(sudo|apt-get|pacman) '; }
 no_grammar_calls() { ! logged_re '^hx grammar'; }
 
-# --- doctor on a fresh HOME -------------------------------------------------
+# --- health on a fresh HOME -------------------------------------------------
 debian_all
-hj -- doctor
+hj -- health
 check 'doctor: fresh HOME exits 1' '[[ $code -eq 1 ]]'
 check 'doctor: reports no compiled grammars' 'has "fail: no compiled grammars in any runtime directory"'
 check 'doctor: reports missing config.toml link' 'has "fail: $cfg/config.toml is missing"'
@@ -192,40 +193,41 @@ check 'doctor: strips ANSI colors from hx --health' \
 check 'doctor: reports theme missing from runtime' 'has "fail: theme kaolin-valley-dark not found"'
 check 'doctor: makes no package or grammar calls' 'no_pkg_calls && no_grammar_calls'
 
-# --- doctor with the real hx (read-only) ------------------------------------
+# --- health with the real hx (read-only) ------------------------------------
 if [[ -x /usr/bin/hx ]]; then
     fresh none
     out=$(env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-        PATH="/usr/bin:$PATH" "$JUST" --justfile "$REPO/helix/justfile" doctor 2>&1)
+        PATH="/usr/bin:$PATH" DOTFILES_HEALTH_VERBOSE=1 \
+        "$JUST" --justfile "$REPO/helix/justfile" health 2>&1)
     code=$?
     check 'doctor (real hx): reads its runtime directories' \
         'has "runtime directory /usr/lib/hx/runtime" && [[ $code -eq 1 ]]'
 fi
 
-# --- doctor passing ----------------------------------------------------------
+# --- health passing ----------------------------------------------------------
 debian_all
 mkdir -p "$cfg"
 ln -s "$REPO/helix/config.toml" "$cfg/config.toml"
 ln -s "$REPO/helix/lang.toml" "$cfg/languages.toml"
 : >"$rt/grammars/rust.so"
 : >"$rt/themes/kaolin-valley-dark.toml"
-hj -- doctor
+hj -- health
 check 'doctor: links + grammar + theme exits 0' '[[ $code -eq 0 ]] && has "no problems found"'
 check 'doctor: counts grammars' 'has "ok:   runtime directory $rt (1 grammars)"'
 check 'doctor: finds theme' 'has "ok:   theme kaolin-valley-dark found at $rt/themes/kaolin-valley-dark.toml"'
 
-hj HELIX_RUNTIME="$home/nope" -- doctor
+hj HELIX_RUNTIME="$home/nope" -- health
 check 'doctor: warns about missing HELIX_RUNTIME' 'has "warn: HELIX_RUNTIME=$home/nope does not exist"'
 
 # Wrong link target is a failure.
 rm "$cfg/languages.toml"
 ln -s /etc/hostname "$cfg/languages.toml"
-hj -- doctor
+hj -- health
 check 'doctor: foreign link fails' '[[ $code -eq 1 ]] && has "fail: $cfg/languages.toml exists but is not a link"'
 
 # doctor without hx says how to get it.
 fresh debian
-hj -- doctor
+hj -- health
 check 'doctor: without hx says to run just install' \
     '[[ $code -ne 0 ]] && has "hx is not installed; run '"'"'just install'"'"'" && no_pkg_calls'
 
@@ -421,7 +423,7 @@ root_out=$out root_code=$code
 check 'root: doctor helix forwards' '[[ $code -eq 1 ]] && has "fail: no compiled grammars"'
 out=$(cd "$REPO/helix" && env -u HELIX_RUNTIME HOME="$home" XDG_CONFIG_HOME="$home/.config" \
     PATH="$(path_for)" FAKE_RT="$cfg/runtime;$rt" CALLS="$home/calls.log" \
-    FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" "$JUST" doctor 2>&1)
+    FAKE_DB="$home/installed" FAKE_HX="$fakes/hx" DOTFILES_HEALTH_VERBOSE=1 "$JUST" health 2>&1)
 code=$?
 comp_out=$(printf '%s\n' "$out" | grep -v '^error:')
 check 'root: doctor matches running inside helix/' \
@@ -525,14 +527,14 @@ check 'bat install: apt-get -y bat, links config' \
     '[[ $code -eq 0 && $(readlink "$(bcfg)") == "$REPO/bat/config" ]] && logged "sudo apt-get install -y bat"'
 bj -- install
 check 'bat install again: no package call, link kept' '[[ $code -eq 0 ]] && has "already links" && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
-bj -- doctor
+bj -- health
 check 'bat doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   bat 99.0 (fake) at $home/bin/batcat" && has "no problems found"'
-bj BAT_CONFIG_PATH=/elsewhere -- doctor
+bj BAT_CONFIG_PATH=/elsewhere -- health
 check 'bat doctor: BAT_CONFIG_PATH elsewhere is a problem' '[[ $code -ne 0 ]] && has "BAT_CONFIG_PATH=/elsewhere"'
 bj -- uninstall
 check 'bat uninstall: removes the link and the package' \
     '[[ $code -eq 0 && ! -e $(bcfg) && ! -L $(bcfg) && ! -e $home/bin/batcat ]] && logged "sudo apt-get remove bat"'
-bj -- doctor
+bj -- health
 check 'bat doctor after uninstall: reports both problems' '[[ $code -ne 0 ]] && has "2 problem(s) found"'
 fresh debian
 mkdir -p "$home/.config/bat" && echo mine >"$(bcfg)"

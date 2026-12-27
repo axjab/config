@@ -7,7 +7,7 @@
 #   uninstall remove the link and keep the clone
 #   packages  list host-doctor until it is cloned, so the root asks first
 #   edit      say where the source is maintained
-#   doctor    check the clone, the link, PATH and jq (read-only; it does not
+#   health    check the clone, the link, PATH and jq (read-only; it does not
 #             run hostdr, which contacts external services)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -53,6 +53,7 @@ pull:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     link={{ quote(link) }} src={{ quote(src) }}
     if [[ ! -x $src ]]; then
         echo "missing $src; run 'just pull hostdr' first" >&2
@@ -73,6 +74,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}
     if [[ -L $link && $(readlink -- "$link") == "$src" ]]; then
         rm -- "$link"
@@ -93,11 +95,12 @@ edit:
     @echo "hostdr is maintained in {{ url }}; change it there, then run 'just pull hostdr'."
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     warn() { echo "warn: $*"; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     link={{ quote(link) }} src={{ quote(src) }} dir={{ quote(dir) }}

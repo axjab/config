@@ -20,9 +20,9 @@ main() {
         install) install_entries ;;
         uninstall) uninstall_entries ;;
         pending) print_pending ;;
-        doctor) diagnose_entries ;;
+        health) diagnose_entries ;;
         *)
-            echo 'Usage: hosts.sh check|install|uninstall|pending|doctor' >&2
+            echo 'Usage: hosts.sh check|install|uninstall|pending|health' >&2
             exit 2
             ;;
     esac
@@ -203,7 +203,7 @@ diagnose_entries() {
         elif [[ $current != "$address" ]]; then
             echo "fail: $service is ${current//$'\n'/, }, but $target is $address"
             problems=$((problems + 1))
-        else
+        elif [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then
             echo "ok:   $service is $current ($target)"
         fi
     done

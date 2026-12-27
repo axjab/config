@@ -35,7 +35,7 @@ config/
 
 The layout is illustrative, not a required inventory.
 
-A component can define whichever recipes make sense for it. One component may implement `pull`, `install`, `uninstall`, `edit`, and `sync`; another may implement only `install` and `doctor`. There is no requirement that all components expose identical behavior.
+A component can define whichever recipes make sense for it. One component may implement `pull`, `install`, `uninstall`, `edit`, `health`, and `sync`; another may implement only `install` and `health`. There is no requirement that all components expose identical behavior.
 
 The component must work when operated directly from its directory. Root-level convenience must not become a dependency for using it.
 
@@ -85,7 +85,7 @@ The root should support aggregate operations such as:
 - `just pull .` — update this repository, then pull dependencies for all eligible components.
 - `just push` — publish this repository's commits.
 - `just sync` — `pull .`, every component's own `sync`, then `push`.
-- `just doctor` — run diagnostics for components that define `doctor`.
+- `just doctor` — run diagnostics for components that define `health`; the root only exposes `doctor`, and each component exposes `health`.
 
 The key requirement is **discovery, not a maintained list**. A root operation should inspect immediate child directories for `justfile` files, ask each Justfile which public recipes it provides (for example, using `just --summary`), and run only those that implement the requested operation.
 
@@ -135,15 +135,15 @@ Only parallelize independent work. Serialize operations that mutate shared resou
 
 This records the implemented behavior of the root `justfile` (tested by `tests/test_root.sh`, against Just 1.60). Read the recipe comments for the details.
 
-**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Ops: `pull`, `install`, `uninstall`, `doctor`, `edit`. `edit` only takes one named directory: there is no `.` aggregate because editor sessions are interactive. A bare `just doctor`, `just uninstall` or `just edit` prints a one-line usage.
+**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Root ops: `pull`, `install`, `uninstall`, `doctor`, `edit`. Root `doctor` forwards to each component's `health` recipe; components do not define `doctor`. `edit` only takes one named directory: there is no `.` aggregate because editor sessions are interactive. A bare `just doctor`, `just uninstall` or `just edit` prints a one-line usage.
 
 **Concurrency.** Directories run in parallel in a plain bash loop that starts one job per directory, up to `JOBS` at a time (default 5) with `wait -n`. Each failing directory is recorded, and the aggregate fails naming them. No GNU Parallel or `xargs` is needed.
 
 **Order.** Directories are independent, except that an aggregate `install` first runs each directory whose justfile has a `first` recipe, one at a time, then the rest in parallel. The recipe is only a marker and is never run. If such a directory fails, the others still run, because most do not depend on it, and the whole run exits 1. `apt` uses it, because other directories install packages from the repositories it adds. `pull .` has no such order: on a new host, packages from those repositories can only be downloaded after `apt` is installed.
 
 **Output.**
-- `doctor` and `uninstall` print their output as it comes, so the package manager can ask during `uninstall`.
-- `pull` and `install` send each directory's output to `~/.local/state/dotfiles/logs/<op>-<dir>.log` (under `$XDG_STATE_HOME` when set) and print one line per finished directory. A line beginning `warn:` in a log is shown next to that directory's result. A failure prints the log's last ten lines and its path.
+- On a terminal, `pull`, `install`, `doctor` and `uninstall` run through `tools/run`'s Bubble Tea status view when it is built. Each directory's output goes to `~/.local/state/dotfiles/logs/<op>-<dir>.log` (under `$XDG_STATE_HOME` when set) and the view prints a symbol row per finished directory (`✓`, `!`, `✗`). Warnings and failures are expanded as indented result lines, with home paths shortened to `~` and links shown as arrows; failures name their log. A single named `doctor` or `uninstall` forwards to the component's own report view instead of a one-row aggregate. Component `health` is quiet by default: it prints failures, warnings and the final summary; `DOTFILES_HEALTH_VERBOSE=1` includes the `ok:` rows.
+- Without a terminal (or without the runner), `pull` and `install` keep the per-directory logs and one-line shell fallback, while `doctor` and `uninstall` stream output as it comes. That keeps pipes plain and lets a package-manager prompt reach the user during `uninstall`. In the terminal status view, `uninstall` leaves the terminal in cooked mode and shares stdin with jobs for the same reason.
 - The shell fallback uses `tools/palette.sh`, which mirrors the Charm palette in ANSI-256 (mint 36, amber 215, red 203, gray 243, pink 204). It honors `NO_COLOR`, `CLICOLOR=0` and non-terminal output, so plain runs stay plain and the fallback matches the status view without requiring Go.
 
 **Choosing directories.** A bare `just pull` or `just install` on a terminal asks which directories to run: in the `tools/run` picker when it is built, otherwise as a numbered prompt. The picker tracks `WindowSizeMsg`, computes the directory-name column from the actual names, truncates package lists by display width, and stacks `needs ...` under each name below about 50 columns. An empty answer or cancelling changes nothing. With no terminal, a bare `pull` or `install` is the same as `.`.
@@ -165,7 +165,7 @@ When there is no terminal to ask on, an aggregate `install` refuses unless `DOTF
 - A directory may keep its own state beside it, for example `helix/packages` lists the packages helix's `install` added, so that `uninstall` removes only those.
 - `logs/` holds the per-directory logs.
 
-**`tools/run`: optional terminal interface.** A small Go program built with Bubble Tea v2, Bubbles v2 and Lip Gloss v2 (`charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2`). `just build` compiles it into the gitignored `.cache/bin/run`; it needs Go 1.24.2 or newer. When it is built and output is a terminal, the root uses it for the directory picker (`run pick`), a live status view with a progress bar while jobs run, and `run help`, which lays `just --list --unsorted` out for the terminal width in the Charm palette (badge header, rule, coloured names and groups): descriptions wrap in their aligned column when it has room, stack below the recipe on narrow terminals, and every line is cut to the width so the terminal never wraps on its own. The picker is width-aware too: it computes the name column from the data, truncates needs by display width, and stacks needs below the name below about 50 columns. The status view computes job-name and operation columns from the jobs (so `uninstall` keeps its 9 columns), derives the progress bar width from the terminal (dropping the count when there is no room), and wraps a long failed-directory list in the summary box. `run help` prints once and exits; it is not an interactive screen. It does no work of its own: each job is still `just _job <op> <dir>`, with output in the same logs. When `tools/run` is missing, or output is not a terminal, the root's plain shell output is used; `help` also falls back to `just --list --unsorted` when the build is older than its sources. The root warns when `tools/run` sources are newer than the build in `pull` and `install`.
+**`tools/run`: optional terminal interface.** A small Go program built with Bubble Tea v2, Bubbles v2 and Lip Gloss v2 (`charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2`). `just build` compiles it into the gitignored `.cache/bin/run`; it needs Go 1.24.2 or newer. When it is built and output is a terminal, the root uses it for the directory picker (`run pick`), a live status view with a progress bar while jobs run, and `run help`, which lays `just --list --unsorted` out for the terminal width in the Charm palette (badge header, rule, coloured names and groups): descriptions wrap in their aligned column when it has room, stack below the recipe on narrow terminals, and every line is cut to the width so the terminal never wraps on its own. `run report` is the single-component view: it runs one command under a spinner header and then prints a badge header, rule, symbol rows and a rounded summary box. `tools/ui.sh` calls it from the `install`, `uninstall` and `health` recipes of every component (the root exposes `health` as `just doctor`) when stdout is a terminal, the runner is current, and `DOTFILES_UI_PLAIN` is not set; the root sets that variable while capturing jobs so component output stays in the log. The picker is width-aware too: it computes the name column from the data, truncates needs by display width, and stacks needs below the name below about 50 columns. The status view computes job-name and operation columns from the jobs (so `uninstall` keeps its 9 columns), derives the progress bar width from the terminal (dropping the count when there is no room), and wraps a long failed-directory list in the summary box. `run help` prints once and exits; it is not an interactive screen. It does no work of its own: each job is still `just _job <op> <dir>`, with output in the same logs. When `tools/run` is missing, or output is not a terminal, the root's plain shell output is used; `help` also falls back to `just --list --unsorted` when the build is older than its sources. The root warns when `tools/run` sources are newer than the build in `pull`, `install`, `doctor` and `uninstall`.
 
 **Output vocabulary and palette.** Result lines across root tools and components use a small shared vocabulary:
 
@@ -178,7 +178,7 @@ When there is no terminal to ask on, an aggregate `install` refuses unless `DOTF
 | `note:` | gray | informational detail or advice |
 | `changed:` | pink | created, updated, removed or published something |
 
-The status view and shell fallback use `✓`, `!` and `✗` with the same mint/amber/red mapping. `tools/run/styles.go` defines the Charm truecolor palette; `tools/palette.sh` mirrors it in ANSI-256 for root scripts and the no-Go fallback and honors `NO_COLOR`, `CLICOLOR=0` and pipes. Component justfiles use the prefix vocabulary independently and never source the root palette helper; the runner supplies the per-directory status framing (`✓`, `!`, `✗`) in aggregate views. The status view recognizes a `warn:` line in a log for its warning status.
+The single-component report and aggregate status view use `✓` (mint), `!` (amber), `✗` (red), `–` (gray, skipped), `·` (gray, note/raw) and `◆` (pink, changed). Result text is shortened consistently: `$HOME` becomes `~`, `X links to Y` and `X already links to Y` become `X → Y`, `X is not a link to Y` becomes `X ↛ Y`, `X at /path` becomes `X @ /path`, and `removed X` becomes `− X`. The report also drops just's own `error: recipe … failed` banner and component `no problems found` / `N problem(s) found` summaries, replacing them with the rounded summary box. `tools/run/styles.go` defines the Charm truecolor palette; `tools/palette.sh` mirrors it in ANSI-256 for root scripts and the no-Go fallback and honors `NO_COLOR`, `CLICOLOR=0` and pipes. Component justfiles keep emitting the prefix vocabulary and never source the root palette helper; the report layer supplies the symbols, colour, tilde paths and per-directory status framing. The status view recognizes a `warn:` line in a log for its warning status.
 
 **`just shell`** builds `tools/container` (Debian 13) and opens a throwaway shell with the repository mounted read-only at `/src`, for trying operations on a clean host.
 
@@ -221,9 +221,9 @@ The design should support Debian and Arch Linux, with OS-specific implementation
 
 Reverse the component's installation, as far as safely and reliably possible. Each component defines what reversal means. Avoid deleting user data or overwriting user modifications without explicit policy and confirmation.
 
-### `doctor`
+### `health`
 
-Run local diagnostics, using `host-doctor` where appropriate. Report findings and propose repairs. Do not silently install packages, rewrite configuration, or otherwise mutate the host as part of diagnosis. A repair should be a separate, explicit action.
+Run local diagnostics, using `host-doctor` where appropriate. Report findings and propose repairs. Do not silently install packages, rewrite configuration, or otherwise mutate the host as part of diagnosis. A repair should be a separate, explicit action. Each component exposes this as `health`; only the root exposes the user-facing `just doctor` wrapper. By default `health` prints failures, warnings and the summary, not every successful check; set `DOTFILES_HEALTH_VERBOSE=1` to include `ok:` rows.
 
 ### `daemon`
 
@@ -389,7 +389,7 @@ These were raised but not finalized:
 
 1. Supported Just version. The root justfile is tested with Just 1.60; no minimum has been chosen.
 2. Whether aggregate discovery should support opt-in deeper nesting. Today it inspects immediate child directories only.
-3. Output mode for `doctor` and `uninstall` with `.`: they currently stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
+3. Settled: terminal `doctor` and `uninstall` with `.` use the Bubble Tea status view and logs; non-terminal runs still stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
 5. Settled: `sync` covers component data as defined by each component's `sync` recipe.
 6. Settled for `edit`: ask, then commit only that component. Whether other operations should commit is open.

@@ -74,9 +74,9 @@ install dir="": (_forward "install" dir)
 [group('components')]
 uninstall dir="": (_forward "uninstall" dir)
 
-# Diagnose (read-only)
+# Diagnose (read-only); components expose this as `health`
 [group('components')]
-doctor dir="": (_forward "doctor" dir)
+doctor dir="": (_forward "health" dir)
 
 # Edit one component's config (some have several files), then offer to commit
 [group('components')]
@@ -208,6 +208,10 @@ _forward op dir arg="":
     source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     op={{ quote(op) }} name={{ quote(dir) }} jobs={{ quote(jobs) }}
     self={{ quote(justfile()) }}
+    display=$op
+    if [[ $op == health ]]; then
+        display=doctor
+    fi
     name=${name%/}
     logs=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/logs
     # Candidates are the immediate child directories that have a justfile.
@@ -225,7 +229,7 @@ _forward op dir arg="":
         if [[ $op != pull && $op != install ]]; then
             scope='<dir|.>'
             [[ $op == edit ]] && scope='<dir>'
-            echo "usage: just $op $scope  (dirs: $(dirs))" >&2
+            echo "usage: just $display $scope  (dirs: $(dirs))" >&2
             exit 1
         fi
         # No directory: choose from all of them (below), when there is a
@@ -265,9 +269,23 @@ _forward op dir arg="":
         targets=("$name")
     fi
 
-    # doctor and uninstall show their output as it comes: doctor's output is
-    # the point, and uninstall lets the package manager ask.
+    # health and uninstall stream their output when plain output is needed;
+    # on a terminal the report view takes over, and a single named component
+    # renders its own report.
     if [[ $op != pull && $op != install ]]; then
+        runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
+        if [[ -t 1 && -x $runner ]]; then
+            if [[ -n $(find tools/run -newer "$runner" \( -name '*.go' -o -name 'go.*' \) 2>/dev/null | head -n1) ]]; then
+                status note "tools/run changed since it was built; run 'just build' to update it"
+            fi
+            if (( ${#targets[@]} == 1 )); then
+                exec just --justfile "$self" _job "$op" "${targets[0]}" {{ quote(arg) }}
+            fi
+            code=0
+            "$runner" -op "$op" -logs "$logs" -j "$jobs" \
+                -cmd "DOTFILES_UI_PLAIN=1 just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}" || code=$?
+            exit "$code"
+        fi
         if (( ${#targets[@]} == 1 )); then
             exec just --justfile "$self" _job "$op" "${targets[0]}" {{ quote(arg) }}
         fi
@@ -282,7 +300,7 @@ _forward op dir arg="":
         done
         wait
         failed=$(cd "$fails" && ls)
-        [[ -z $failed ]] || { echo "just $op . failed in:" $failed >&2; exit 1; }
+        [[ -z $failed ]] || { echo "just $display . failed in:" $failed >&2; exit 1; }
         exit 0
     fi
 
@@ -399,7 +417,7 @@ _forward op dir arg="":
         fi
         code=0
         "$runner" -op "$op" -logs "$logs" -j "$jobs" \
-            -cmd "just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}" || code=$?
+            -cmd "DOTFILES_UI_PLAIN=1 just --justfile $(printf %q "$self") _job $(printf %q "$op")" "${targets[@]}" || code=$?
         require_early
         exit "$code"
     fi

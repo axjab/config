@@ -27,6 +27,8 @@ func main() {
 			os.Exit(helpMain(os.Args[2:]))
 		case "pick":
 			os.Exit(pickMain(os.Args[2:]))
+		case "report":
+			os.Exit(reportMain(os.Args[2:]))
 		}
 	}
 	os.Exit(runMain(os.Args[1:]))

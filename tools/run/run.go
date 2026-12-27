@@ -36,6 +36,7 @@ type job struct {
 	st         status
 	start, end time.Time
 	last, warn string
+	lines      []reportLine
 	err        error
 	cmd        *exec.Cmd
 }
@@ -91,7 +92,13 @@ func runMain(args []string) int {
 	}
 	n := len(m.jobs)
 	lipgloss.Println(s.header(*op, fmt.Sprintf("%d %s", n, plural(n, "directory", "directories"))))
-	if _, err := tea.NewProgram(m).Run(); err != nil {
+	var opts []tea.ProgramOption
+	if *op == "uninstall" {
+		// Keep the terminal in cooked mode so a package manager can still
+		// read an answer; Bubble Tea handles SIGINT itself.
+		opts = append(opts, tea.WithInput(nil))
+	}
+	if _, err := tea.NewProgram(m, opts...).Run(); err != nil {
 		m.stopAll()
 		fmt.Fprintln(os.Stderr, "run:", err)
 		return 1
@@ -131,6 +138,9 @@ func (m *runModel) launch(i int) tea.Cmd {
 	}
 	c := exec.Command("bash", "-c", m.command+` "$1"`, "run", j.name)
 	c.Stdout, c.Stderr = f, f
+	if m.op == "uninstall" {
+		c.Stdin = os.Stdin
+	}
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := c.Start(); err != nil {
 		f.Close()
@@ -156,6 +166,10 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.stopAll()
 			return m, tea.Quit
 		}
+	case tea.InterruptMsg:
+		m.interrupted = true
+		m.stopAll()
+		return m, tea.Quit
 	case progress.FrameMsg:
 		var cmd tea.Cmd
 		m.bar, cmd = m.bar.Update(msg)
@@ -170,7 +184,9 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		for _, j := range m.jobs {
 			if j.st == running {
-				j.last = lastLine(j.log)
+				if l := lastLine(j.log); l != "" {
+					j.last = normalizeReportText(lineRaw, l)
+				}
 			}
 		}
 		return m, tick()
@@ -184,6 +200,7 @@ func (m *runModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			j.st = succeeded
 		}
+		j.lines = readReportFile(j.log, j.st == failed)
 		line := tea.Println(m.final(j))
 		grow := m.bar.SetPercent(float64(m.finished()) / float64(len(m.jobs)))
 		if m.finished() == len(m.jobs) {
@@ -266,7 +283,7 @@ func (m *runModel) columns() (nameW, opW int) {
 	return nameW, ansi.StringWidth(m.op)
 }
 
-// final is the permanent line printed when a job ends.
+// final is the permanent block printed when a job ends.
 func (m *runModel) final(j *job) string {
 	s := m.s
 	width := m.width
@@ -274,28 +291,85 @@ func (m *runModel) final(j *job) string {
 		width = defaultHelpWidth
 	}
 	nameW, opW := m.columns()
-	if w := ansi.StringWidth(j.name); w > nameW {
-		nameW = w
+	if j.lines == nil && j.log != "" {
+		j.lines = readReportFile(j.log, j.st == failed)
 	}
-	cols := func(mark string) string {
-		return mark + " " + s.name.Render(pad(j.name, nameW)) + " " + s.faint.Render(pad(m.op, opW)) + " " +
+	cols := func(mark, extra string) string {
+		line := mark + " " + s.name.Render(pad(j.name, nameW)) + " " +
+			s.faint.Render(pad(m.op, opW)) + " " +
 			fmt.Sprintf("%6s", took(j.end.Sub(j.start)))
+		if extra != "" {
+			line += "  " + extra
+		}
+		return fit(line, width)
 	}
+	single := len(m.jobs) == 1
+	var out []string
 	switch j.st {
 	case succeeded:
-		return cols(s.ok.Render("✓"))
+		out = append(out, cols(s.ok.Render("✓"), ""))
+		if single {
+			out = m.appendDetails(out, j.lines, width)
+		}
 	case warned:
-		return fit(cols(s.warn.Render("!"))+"  "+s.warn.Render(j.warn), width)
+		out = append(out, cols(s.warn.Render("!"), ""))
+		details := j.lines
+		if !single {
+			details = warnFailLines(j.lines, false)
+		}
+		if len(details) == 0 && j.warn != "" {
+			details = []reportLine{{lineWarn, normalizeReportText(lineWarn, strings.TrimSpace(strings.TrimPrefix(j.warn, "warn:")))}}
+		}
+		out = m.appendDetails(out, details, width)
+	case failed:
+		why := "failed"
+		if _, isExit := j.err.(*exec.ExitError); !isExit && j.err != nil {
+			why += ": " + j.err.Error()
+		}
+		out = append(out, cols(s.bad.Render("✗"), s.bad.Render(why)))
+		details := j.lines
+		if !single {
+			details = warnFailLines(j.lines, true)
+		}
+		if len(details) == 0 && why != "failed" {
+			details = []reportLine{{lineFail, normalizeReportText(lineFail, why)}}
+		}
+		out = m.appendDetails(out, details, width)
+		out = append(out, s.faint.Render(fit("    log "+home(j.log), width)))
 	}
-	why := "failed"
-	if _, isExit := j.err.(*exec.ExitError); !isExit && j.err != nil {
-		why += ": " + j.err.Error()
+	return strings.Join(out, "\n")
+}
+
+// appendDetails indents parsed result lines under a completed job row.
+func (m *runModel) appendDetails(out []string, lines []reportLine, width int) []string {
+	for _, l := range lines {
+		out = append(out, m.s.reportRow(l, width, 4))
 	}
-	out := fit(cols(s.bad.Render("✗"))+"  "+s.bad.Render(why), width)
-	for _, l := range lastLines(j.log, 10) {
-		out += "\n" + s.faint.Render(fit("    │ "+l, width))
+	return out
+}
+
+// warnFailLines selects the lines an aggregate row expands: warnings and
+// failures (and raw failures when the command printed no fail: line).
+func warnFailLines(lines []reportLine, failed bool) []reportLine {
+	var out []reportLine
+	for _, l := range lines {
+		switch l.kind {
+		case lineWarn, lineFail:
+			out = append(out, l)
+		}
 	}
-	return out + "\n" + s.faint.Render(fit("    log "+home(j.log), width))
+	if failed && len(out) == 0 {
+		for _, l := range lines {
+			if l.kind == lineRaw {
+				out = append(out, reportLine{lineFail, l.text})
+			}
+		}
+	}
+	if len(out) > 12 {
+		rest := len(out) - 12
+		out = append(out[:12], reportLine{lineNote, fmt.Sprintf("… %d more", rest)})
+	}
+	return out
 }
 
 func (m *runModel) count(st status) int {

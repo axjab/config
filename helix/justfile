@@ -17,7 +17,7 @@
 #            install added them (recorded in ~/.local/state/dotfiles/helix);
 #            grammars are kept for a future purge
 #   edit     choose a file, edit it, then check it
-#   doctor   check hx, its runtime directories, grammars, theme and links
+#   health   check hx, its runtime directories, grammars, theme and links
 #
 # Config files are linked individually (not the whole directory) so the
 # runtime directory and its build output stay out of this repository.
@@ -68,6 +68,7 @@ pull:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     from={{ quote(src) }} to={{ quote(config_dir) }}
     pairs=(config.toml:config.toml lang.toml:languages.toml)
     # Check before changing anything: refuse early if a target is taken.
@@ -118,6 +119,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     unlink_ours() {
         local from={{ quote(src) }}/$1 to={{ quote(config_dir) }}/$2
         if [[ -L $to && $(readlink -- "$to") == "$from" ]]; then
@@ -175,11 +177,12 @@ edit file="":
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} toml:config.toml toml:lang.toml
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     warn() { echo "warn: $*"; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
 

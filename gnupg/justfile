@@ -6,7 +6,7 @@
 #   install   link gpg-agent.conf into ~/.gnupg
 #   uninstall remove the link
 #   edit      edit gpg-agent.conf (no format validator)
-#   doctor    check gpg-agent, permissions, pinentry, and the link (read-only)
+#   health    check gpg-agent, permissions, pinentry, and the link (read-only)
 #
 # `gnupg/config` is not listed in the Hostfile and is not linked here.
 
@@ -24,6 +24,7 @@ help:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     gnupg_dir={{ quote(gnupg_dir) }} config={{ quote(config) }} src={{ quote(src) }}
     # Check before changing anything: refuse early if the target is taken.
     if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
@@ -42,6 +43,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     config={{ quote(config) }} src={{ quote(src) }}
     if [[ -L $config && $(readlink -- "$config") == "$src" ]]; then
         rm -- "$config"
@@ -62,11 +64,12 @@ edit:
     echo "note: no format validation is configured for $src"
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     warn() { echo "warn: $*"; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     gnupg_dir={{ quote(gnupg_dir) }} config={{ quote(config) }} src={{ quote(src) }}

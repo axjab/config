@@ -5,7 +5,7 @@
 #   install   render env.tmpl and write ~/.env (back up a changed one)
 #   uninstall remove ~/.env only if it still matches the rendered template
 #   edit      edit env.tmpl, then check shell syntax after replacing placeholders
-#   doctor    check gopass, template syntax, and ~/.env (read-only)
+#   health    check gopass, template syntax, and ~/.env (read-only)
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -34,6 +34,7 @@ _check:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
     if command -v gopass >/dev/null; then
         gopass=$(command -v gopass)
@@ -74,6 +75,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
     if [[ ! -e $config && ! -L $config ]]; then
         echo "ok: $config does not exist"
@@ -112,11 +114,12 @@ edit:
     echo "ok: $src has valid shell syntax"
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     src={{ quote(src) }} config={{ quote(config) }} bundled={{ quote(bundled_gopass) }}
     if cmd=$(command -v gopass); then

@@ -9,10 +9,10 @@
 #   stop      disable the timer
 #   status    show whether it is installed, running and healthy
 #   edit      list the unit sources (multiple files)
-#   doctor    check the units and the last run (read-only)
+#   health    check the units and the last run (read-only)
 #
 # Known gaps: a sync that needs sudo, a passphrase or a touch of a key fails
-# instead of asking, and a failure is only visible in status, doctor and
+# instead of asking, and a failure is only visible in status, health and
 # `journalctl --user -u dotfiles-sync`.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -25,10 +25,12 @@ help:
 
 # Write the units without starting them
 install:
+    @if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- bash {{ script }} install; fi
     @bash {{ script }} install
 
 # Stop the timer and remove the units
 uninstall:
+    @if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- bash {{ script }} uninstall; fi
     @bash {{ script }} uninstall
 
 # Enable the hourly sync
@@ -49,5 +51,6 @@ edit:
     @printf '  %s\n' {{ quote(justfile_directory()) }}/dotfiles-sync.{service,timer}
 
 # Diagnose (read-only)
-doctor:
-    @bash {{ script }} doctor
+health:
+    @if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- bash {{ script }} health; fi
+    @bash {{ script }} health

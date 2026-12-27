@@ -6,7 +6,7 @@
 #   install   install the package, link config (offline once pull has run)
 #   uninstall remove the config links and the yazi package
 #   edit      choose a file, edit it, then check it
-#   doctor    check the command and the config links (read-only)
+#   health    check the command and the config links (read-only)
 #
 # Config files are linked individually (not the whole directory) so this
 # justfile and any app-created state stay out of ~/.config/yazi and git.
@@ -43,6 +43,7 @@ pull:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     from={{ quote(src) }} to={{ quote(config_dir) }}
     files=({{ files }})
     # Check before changing anything: refuse early if any target is taken.
@@ -76,6 +77,7 @@ install:
 uninstall:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} uninstall {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} uninstall; fi
     from={{ quote(src) }} to={{ quote(config_dir) }}
     for name in {{ files }}; do
         f=$from/$name t=$to/$name
@@ -116,11 +118,12 @@ edit file="":
     bash "$from/../tools/edit-files.sh" "$from" {{ quote(file) }} $(printf 'toml:%s ' {{ files }})
 
 # Diagnose (read-only)
-doctor:
+health:
     #!/usr/bin/env bash
     set -uo pipefail
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} health {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} health; fi
     problems=0
-    ok()   { echo "ok:   $*"; }
+    ok()   { if [[ -n ${DOTFILES_HEALTH_VERBOSE:-} ]]; then echo "ok:   $*"; fi; }
     fail() { echo "fail: $*"; problems=$((problems + 1)); }
     from={{ quote(src) }} to={{ quote(config_dir) }}
     if cmd=$(command -v yazi); then

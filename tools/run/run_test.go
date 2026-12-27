@@ -157,15 +157,15 @@ func TestFinalLines(t *testing.T) {
 	if got := plain(m.final(ok)); got != "✓ tldr  install    14s" {
 		t.Errorf("✓ line = %q", got)
 	}
-	if got := plain(m.final(warn)); got != "! helix install  1m48s  warn: some grammars could not be fetched" {
-		t.Errorf("! line = %q", got)
+	if got := plain(m.final(warn)); got != "! helix install  1m48s\n    ! some grammars could not be fetched" {
+		t.Errorf("! block = %q", got)
 	}
 	got := plain(m.final(bad))
 	rows := strings.Split(got, "\n")
 	if rows[0] != "✗ bad   install     1s  failed" {
 		t.Errorf("✗ first line = %q", rows[0])
 	}
-	if len(rows) != 12 || !strings.HasPrefix(rows[1], "    │ ") || !strings.HasPrefix(rows[11], "    log ") {
+	if len(rows) != 12 || !strings.HasPrefix(rows[1], "    ✗ ") || !strings.HasPrefix(rows[11], "    log ") {
 		t.Errorf("✗ block should be 1 + 10 log lines + log path, got %d rows:\n%s", len(rows), got)
 	}
 	if got := plain(m.final(startErr)); !strings.Contains(got, "failed: file does not exist") {

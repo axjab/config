@@ -31,10 +31,10 @@ Configuration directories are distinguished by behavior (`justfile` presence), n
 Each active component:
 
 - owns its files and its `justfile`;
-- defines only the lifecycle recipes it needs (`pull`, `install`, `uninstall`, `doctor`, `edit`, `sync`);
+- defines only the lifecycle recipes it needs (`pull`, `install`, `uninstall`, `health`, `edit`, `sync`);
 - supports invocation without required arguments when selected by an aggregate;
 - states its purpose and recipes in the `justfile` header;
-- checks itself through `doctor` and the drafted tests in [tests/](tests/).
+- checks itself through `health` (the root exposes `just doctor`, which forwards to it) and the drafted tests in [tests/](tests/).
 
 Status lives in [docs/roadmap.md](docs/roadmap.md), with the newest user communication in [docs/updates.md](docs/updates.md).
 

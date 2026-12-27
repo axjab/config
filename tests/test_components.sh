@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
-# jrnl, claude, ble, herdr, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
 # jrnl, claude, herdr, omp, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
@@ -172,6 +171,7 @@ rj_path() {
     out=$(env HOME="$home" XDG_CONFIG_HOME="$home/.config" \
         XDG_STATE_HOME="$home/.local/state" PATH="$(path_for)" \
         CALLS="$home/calls.log" FAKE_DB="$home/installed" FAKE_BINS="$fakes/bins" \
+        DOTFILES_HEALTH_VERBOSE=1 \
         "${vars[@]}" "$JUST" --justfile "$file" "$@" 2>&1)
     code=$?
 }
@@ -192,9 +192,9 @@ check 'yazi install: apt-get -y yazi and links all 4 files' \
     '[[ $code -eq 0 && $(readlink "$home/.config/yazi/keymap.toml") == "$REPO/yazi/keymap.toml" && $(readlink "$home/.config/yazi/yazi.toml") == "$REPO/yazi/yazi.toml" && $(readlink "$home/.config/yazi/theme.toml") == "$REPO/yazi/theme.toml" && $(readlink "$home/.config/yazi/vfs.toml") == "$REPO/yazi/vfs.toml" && ! -e $home/.config/yazi/justfile ]] && logged "sudo apt-get install -y yazi"'
 rj yazi -- install
 check 'yazi install again: no package call, links kept' '[[ $code -eq 0 ]] && [[ $(grep -c "^apt-get install" "$home/calls.log") -eq 1 ]]'
-rj yazi -- doctor
+rj yazi -- health
 check 'yazi doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   yazi 99.0 (fake)" && has "no problems found"'
-rj yazi YAZI_CONFIG_HOME=/elsewhere -- doctor
+rj yazi YAZI_CONFIG_HOME=/elsewhere -- health
 check 'yazi doctor: YAZI_CONFIG_HOME elsewhere fails' '[[ $code -ne 0 ]] && has "YAZI_CONFIG_HOME=/elsewhere"'
 rj yazi -- uninstall
 check 'yazi uninstall: removes links and package' \
@@ -220,9 +220,9 @@ fresh debian
 rj starship DOTFILES_YES=1 -- install
 check 'starship install: apt-get -y starship and links starship.toml' \
     '[[ $code -eq 0 && $(readlink "$home/.config/starship.toml") == "$REPO/starship/config" ]] && logged "sudo apt-get install -y starship"'
-rj starship -- doctor
+rj starship -- health
 check 'starship doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   starship 99.0 (fake)" && has "no problems found"'
-rj starship STARSHIP_CONFIG=/elsewhere -- doctor
+rj starship STARSHIP_CONFIG=/elsewhere -- health
 check 'starship doctor: STARSHIP_CONFIG elsewhere fails' '[[ $code -ne 0 ]] && has "STARSHIP_CONFIG=/elsewhere"'
 rj starship -- uninstall
 check 'starship uninstall: removes link and package' \
@@ -246,9 +246,9 @@ fresh debian
 rj gopass DOTFILES_YES=1 -- install
 check 'gopass install: apt-get -y gopass and links config only' \
     '[[ $code -eq 0 && $(readlink "$home/.config/gopass/config") == "$REPO/gopass/config" && ! -e $home/.config/gopass/reset-gopass.sh ]] && logged "sudo apt-get install -y gopass"'
-rj gopass -- doctor
+rj gopass -- health
 check 'gopass doctor after install: no problems' '[[ $code -eq 0 ]] && has "ok:   gopass 99.0 (fake)" && has "no problems found"'
-rj gopass GOPASS_CONFIG=/elsewhere -- doctor
+rj gopass GOPASS_CONFIG=/elsewhere -- health
 check 'gopass doctor: GOPASS_CONFIG elsewhere fails' '[[ $code -ne 0 ]] && has "GOPASS_CONFIG=/elsewhere"'
 rj gopass -- uninstall
 check 'gopass uninstall: removes link and package' \
@@ -267,11 +267,11 @@ fresh debian
 rj ghostty -- install
 check 'ghostty install: links config and themes without justfile or pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/ghostty/config") == "$REPO/ghostty/config" && $(readlink "$home/.config/ghostty/themes") == "$REPO/ghostty/themes" && ! -e $home/.config/ghostty/justfile ]] && no_pkg_calls'
-rj ghostty -- doctor
+rj ghostty -- health
 check 'ghostty doctor: warns when binary absent, still exits 0' \
     '[[ $code -eq 0 ]] && has "warn: ghostty is not on PATH" && has "no problems found"'
 cp "$fakes/bins/ghostty" "$home/bin/ghostty"
-rj ghostty -- doctor
+rj ghostty -- health
 check 'ghostty doctor: ok when binary present' '[[ $code -eq 0 ]] && has "ok:   ghostty 99.0 (fake)"'
 rj ghostty -- uninstall
 check 'ghostty uninstall: removes both links' '[[ $code -eq 0 && ! -L $home/.config/ghostty/config && ! -L $home/.config/ghostty/themes ]]'
@@ -286,12 +286,12 @@ fresh debian
 rj chroncal -- install
 check 'chroncal install: links config.toml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/chroncal/config.toml") == "$REPO/chroncal/config.toml" && ! -e $home/.config/chroncal/justfile ]] && no_pkg_calls'
-rj chroncal -- doctor
+rj chroncal -- health
 check 'chroncal doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: chroncal is not on PATH" && has "no problems found"'
 rj chroncal -- uninstall
 check 'chroncal uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/chroncal/config.toml ]]'
-rj chroncal -- doctor
+rj chroncal -- health
 check 'chroncal doctor after uninstall: fails missing link' '[[ $code -ne 0 ]] && has "1 problem(s) found"'
 
 # --- dtop (config-only) ------------------------------------------------------
@@ -299,7 +299,7 @@ fresh debian
 rj dtop -- install
 check 'dtop install: links config.yml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/dtop/config.yml") == "$REPO/dtop/config.yml" && ! -e $home/.config/dtop/justfile ]] && no_pkg_calls'
-rj dtop -- doctor
+rj dtop -- health
 check 'dtop doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: dtop is not on PATH" && has "no problems found"'
 rj dtop -- uninstall
@@ -310,10 +310,10 @@ fresh debian
 rj gh -- install
 check 'gh install: links config.yml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/gh/config.yml") == "$REPO/gh/config.yml" ]] && no_pkg_calls'
-rj gh -- doctor
+rj gh -- health
 check 'gh doctor: warns when binary absent, link ok, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: gh is not on PATH" && has "no problems found"'
-rj gh GH_CONFIG_DIR=/elsewhere -- doctor
+rj gh GH_CONFIG_DIR=/elsewhere -- health
 check 'gh doctor: GH_CONFIG_DIR elsewhere fails' \
     '[[ $code -ne 0 ]] && has "GH_CONFIG_DIR=/elsewhere"'
 rj gh -- uninstall
@@ -329,7 +329,7 @@ fresh debian
 rj glow -- install
 check 'glow install: links .yml to glow.yml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/glow/glow.yml") == "$REPO/glow/.yml" ]] && no_pkg_calls'
-rj glow -- doctor
+rj glow -- health
 check 'glow doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: glow is not on PATH" && has "no problems found"'
 rj glow -- uninstall
@@ -345,7 +345,7 @@ fresh debian
 rj jrnl -- install
 check 'jrnl install: links jrnl.yaml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/jrnl/jrnl.yaml") == "$REPO/jrnl/jrnl.yaml" ]] && no_pkg_calls'
-rj jrnl -- doctor
+rj jrnl -- health
 check 'jrnl doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: jrnl is not on PATH" && has "no problems found"'
 rj jrnl -- uninstall
@@ -361,7 +361,7 @@ fresh debian
 rj claude -- install
 check 'claude install: links statusline.sh without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.claude/statusline.sh") == "$REPO/claude/statusline.sh" ]] && no_pkg_calls'
-rj claude -- doctor
+rj claude -- health
 check 'claude doctor: warns when binary absent, syntax and link ok' \
     '[[ $code -eq 0 ]] && has "warn: claude is not on PATH" && has "syntax ok in" && has "no problems found"'
 rj claude -- uninstall
@@ -386,10 +386,10 @@ fresh debian
 rj herdr -- install
 check 'herdr install: links config.toml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/herdr/config.toml") == "$REPO/herdr/config.toml" ]] && no_pkg_calls'
-rj herdr -- doctor
+rj herdr -- health
 check 'herdr doctor: warns when binary absent, TOML and link ok' \
     '[[ $code -eq 0 ]] && has "warn: herdr is not on PATH" && has "TOML syntax ok" && has "no problems found"'
-rj herdr HERDR_CONFIG_PATH=/elsewhere -- doctor
+rj herdr HERDR_CONFIG_PATH=/elsewhere -- health
 check 'herdr doctor: HERDR_CONFIG_PATH elsewhere fails' \
     '[[ $code -ne 0 ]] && has "HERDR_CONFIG_PATH=/elsewhere"'
 rj herdr -- uninstall
@@ -414,18 +414,18 @@ fresh debian
 rj omp -- install
 check 'omp install: links config.yml and models.yml without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/.omp/agent/models.yml") == "$REPO/omp/models.yml" ]] && no_pkg_calls'
-rj omp -- doctor
+rj omp -- health
 check 'omp doctor: warns when binary absent, links ok' \
     '[[ $code -eq 0 ]] && has "warn: omp is not on PATH" && has "no problems found"'
 printf '#!/bin/sh\necho "omp 99.0 (fake)"\n' >"$home/bin/omp"
 chmod +x "$home/bin/omp"
-rj omp -- doctor
+rj omp -- health
 check 'omp doctor: ok when binary present' \
     '[[ $code -eq 0 ]] && has "ok:   omp at $home/bin/omp" && has "no problems found"'
-rj omp OMP_PROFILE=work -- doctor
+rj omp OMP_PROFILE=work -- health
 check 'omp doctor: a non-default profile fails' \
     '[[ $code -ne 0 ]] && has "OMP_PROFILE=work" && has "links to"'
-rj omp OMP_PROFILE=default -- doctor
+rj omp OMP_PROFILE=default -- health
 check 'omp doctor: the default profile name is accepted' '[[ $code -eq 0 ]] && has "no problems found"'
 rj omp PI_CODING_AGENT_DIR="$home/custom-agent" -- install
 check 'omp install: PI_CODING_AGENT_DIR moves the links' \
@@ -441,7 +441,7 @@ mkdir -p "$home/.omp/agent" && echo mine >"$home/.omp/agent/models.yml"
 rj omp -- install
 check 'omp install: refuses foreign models.yml without linking config.yml' \
     '[[ $code -ne 0 && ! -L $home/.omp/agent/config.yml && $(cat "$home/.omp/agent/models.yml") == mine ]]'
-rj omp -- doctor
+rj omp -- health
 check 'omp doctor: foreign models.yml and missing config.yml fail' \
     '[[ $code -ne 0 ]] && has "exists but is not a link" && has "config.yml is missing"'
 rj omp -- uninstall
@@ -453,7 +453,7 @@ fresh debian
 rj xdg -- install
 check 'xdg install: links dirs and portals.conf without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/user-dirs.dirs") == "$REPO/xdg/dirs" && $(readlink "$home/.config/xdg-desktop-portal/niri-portals.conf") == "$REPO/xdg/portals.conf" ]] && no_pkg_calls'
-rj xdg -- doctor
+rj xdg -- health
 check 'xdg doctor: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 rj xdg -- uninstall
 check 'xdg uninstall: removes both links' \
@@ -472,7 +472,7 @@ fresh debian
 rj dux -- install
 check 'dux install: links dankcal without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/dankcal") == "$REPO/dux/dankcal" ]] && no_pkg_calls'
-rj dux -- doctor
+rj dux -- health
 check 'dux doctor: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 rj dux -- uninstall
 check 'dux uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/dankcal ]]'
@@ -486,7 +486,7 @@ fresh debian
 rj nb -- install
 check 'nb install: links cli.nbrc to ~/.nbrc without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.nbrc") == "$REPO/nb/cli.nbrc" ]] && no_pkg_calls'
-rj nb -- doctor
+rj nb -- health
 check 'nb doctor: warns when nb absent, checks syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: nb is not on PATH" && has "syntax ok" && has "no problems found"'
 rj nb -- uninstall
@@ -501,10 +501,10 @@ fresh debian
 rj git -- install
 check 'git install: links config.toml to ~/.gitconfig without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.gitconfig") == "$REPO/git/config.toml" ]] && no_pkg_calls'
-rj git -- doctor
+rj git -- health
 check 'git doctor: checks git, link, and config syntax' \
     '[[ $code -eq 0 ]] && has "syntax ok" && has "no problems found"'
-rj git GIT_CONFIG_GLOBAL=/elsewhere -- doctor
+rj git GIT_CONFIG_GLOBAL=/elsewhere -- health
 check 'git doctor: GIT_CONFIG_GLOBAL elsewhere fails' \
     '[[ $code -ne 0 ]] && has "GIT_CONFIG_GLOBAL=/elsewhere"'
 rj git -- uninstall
@@ -519,14 +519,14 @@ fresh debian
 rj gnupg -- install
 check 'gnupg install: creates ~/.gnupg mode 700 and links gpg-agent.conf' \
     '[[ $code -eq 0 && $(stat -c "%a" "$home/.gnupg") == 700 && $(readlink "$home/.gnupg/gpg-agent.conf") == "$REPO/gnupg/gpg-agent.conf" ]] && no_pkg_calls'
-rj gnupg -- doctor
+rj gnupg -- health
 check 'gnupg doctor: warns when gpg-agent absent, mode 700 ok, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: gpg-agent is not on PATH" && has "permissions are 700" && has "no problems found"'
-rj gnupg GNUPGHOME=/elsewhere -- doctor
+rj gnupg GNUPGHOME=/elsewhere -- health
 check 'gnupg doctor: GNUPGHOME elsewhere fails' \
     '[[ $code -ne 0 ]] && has "GNUPGHOME=/elsewhere"'
 chmod 755 "$home/.gnupg"
-rj gnupg -- doctor
+rj gnupg -- health
 check 'gnupg doctor: flags insecure ~/.gnupg permissions' \
     '[[ $code -ne 0 ]] && has "permissions are 755"'
 chmod 700 "$home/.gnupg"
@@ -543,11 +543,11 @@ fresh debian
 rj ssh -- install
 check 'ssh install: creates ~/.ssh mode 700 and links config' \
     '[[ $code -eq 0 && $(stat -c "%a" "$home/.ssh") == 700 && $(readlink "$home/.ssh/config") == "$REPO/ssh/config" ]] && no_pkg_calls'
-rj ssh -- doctor
+rj ssh -- health
 check 'ssh doctor: warns when ssh absent, checks ~/.ssh mode, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: ssh is not on PATH" && has "permissions are 700" && has "no problems found"'
 chmod 755 "$home/.ssh"
-rj ssh -- doctor
+rj ssh -- health
 check 'ssh doctor: flags group/other accessible ~/.ssh' \
     '[[ $code -ne 0 ]] && has "permissions are 755"'
 chmod 700 "$home/.ssh"
@@ -564,7 +564,7 @@ fresh debian
 rj niri -- install
 check 'niri install: links config.kdl and dms without justfile or pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.config/niri/config.kdl") == "$REPO/niri/config.kdl" && $(readlink "$home/.config/niri/dms") == "$REPO/niri/dms" && ! -e $home/.config/niri/justfile && ! -e $home/.config/niri/default.zip ]] && no_pkg_calls'
-rj niri -- doctor
+rj niri -- health
 check 'niri doctor: warns when niri absent, outputs.kdl resolves, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: niri is not on PATH" && has "outputs.kdl resolves" && has "no problems found"'
 rj niri -- uninstall
@@ -584,7 +584,7 @@ fresh debian
 rj shell -- install
 check 'shell install: links ~/.bash.d, ~/.profile and ~/.bashrc without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(readlink "$home/.bashrc") == "$REPO/shell/rc" ]] && no_pkg_calls'
-rj shell -- doctor
+rj shell -- health
 check 'shell doctor: checks links and syntax, exits 0' \
     '[[ $code -eq 0 ]] && has "syntax check complete" && has "no problems found"'
 check 'shell doctor: warns when aliases is not installed' 'has "aliases is missing"'
@@ -622,9 +622,14 @@ fresh debian
 rj aliases -- install
 check 'aliases install: links ~/.aliases without pkg calls' \
     '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]] && no_pkg_calls'
-rj aliases -- doctor
+rj aliases -- health
 check 'aliases doctor: link and syntax ok' \
     '[[ $code -eq 0 ]] && has "links to $REPO/aliases/aliases.sh" && has "syntax ok" && has "no problems found"'
+out=$(env -u DOTFILES_HEALTH_VERBOSE HOME="$home" PATH="$(path_for)" \
+    "$JUST" --justfile "$REPO/aliases/justfile" health 2>&1)
+code=$?
+check 'aliases health: quiet by default' \
+    '[[ $code -eq 0 && $out == "no problems found" ]]'
 rj aliases -- uninstall
 check 'aliases uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.aliases ]]'
 fresh debian
@@ -650,20 +655,20 @@ cp -R "$REPO/env" "$tmp/env-bad"
 cp -R "$REPO/env" "$tmp/env-edit-bad"
 fresh debian
 cp "$fakes/bins/gopass" "$home/bin/gopass"
-rj env -- doctor
+rj env -- health
 check 'env doctor: missing ~/.env fails' \
     '[[ $code -ne 0 ]] && has "fail: $home/.env is missing; run '"'"'just install'"'"'"'
 rj env -- install
 check 'env install: renders secret placeholders, writes mode 600' \
     '[[ $code -eq 0 && -f $home/.env && $(stat -c "%a" "$home/.env") == 600 ]] && grep -q "ARTIFACTORY_AUTH=secret-thales/artifactory" "$home/.env" && ! grep -q "{{" "$home/.env" && logged "gopass process $REPO/env/env.tmpl"'
-rj env -- doctor
+rj env -- health
 check 'env doctor after install: no problems' \
     '[[ $code -eq 0 ]] && has "ok:   $home/.env permissions are 600" && has "no problems found"'
 rj env -- install
 check 'env install again: unchanged, no backup' \
     '[[ $code -eq 0 ]] && has "up to date" && ! ls "$home"/.env.*.bak >/dev/null 2>&1'
 chmod 644 "$home/.env"
-rj env -- doctor
+rj env -- health
 check 'env doctor: flags insecure ~/.env permissions' \
     '[[ $code -ne 0 ]] && has "permissions are 644"'
 chmod 600 "$home/.env"
@@ -709,7 +714,7 @@ check 'taskdog install: installs pipx, taskdog-ui, taskdog-mcp and links cli.tom
 rj taskdog -- install
 check 'taskdog install again: skips already-installed pipx packages' \
     '[[ $code -eq 0 && $(grep -c "^pipx install" "$home/calls.log") -eq 2 ]]'
-rj taskdog -- doctor
+rj taskdog -- health
 check 'taskdog doctor after install: no problems' \
     '[[ $code -eq 0 ]] && has "ok:   pipx" && has "ok:   taskdog " && has "ok:   taskdog-mcp " && has "no problems found"'
 rj taskdog -- uninstall
@@ -905,7 +910,7 @@ rj_apt packages
 check 'apt packages: lists the repositories step when missing' '[[ $code -eq 0 && $out == apt-repositories ]]'
 rj_apt install
 check 'apt install: needs a pulled installer' '[[ $code -ne 0 ]] && has "just pull apt" && ! logged "installer ran"'
-rj_apt doctor
+rj_apt health
 check 'apt doctor: fails when not configured' '[[ $code -ne 0 ]] && has "not configured"'
 body=$tmp/apt-error-page rj_apt pull
 check 'apt pull: rejects an error page and keeps nothing' \
@@ -920,13 +925,13 @@ check 'apt install again: skips a configured host' \
     '[[ $code -eq 0 && $(grep -c "installer ran" "$home/calls.log") -eq 1 ]] && has "already configured"'
 rj_apt packages
 check 'apt packages: empty once configured' '[[ $code -eq 0 && -z $out ]]'
-rj_apt doctor
+rj_apt health
 check 'apt doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 rj_apt uninstall
 check 'apt uninstall: leaves the repositories alone' \
     '[[ $code -eq 0 && -f $aptetc/apt/sources.list.d/pkg.sources ]] && has "not implemented"'
 printf 'URIs: https://example.org\nSigned-By: /etc/apt/keyrings/gone.asc\n' >"$aptetc/apt/sources.list.d/other.sources"
-rj_apt doctor
+rj_apt health
 check 'apt doctor: flags a missing signing key' '[[ $code -ne 0 ]] && has "fail: other.sources: signing key /etc/apt/keyrings/gone.asc"'
 for os_id in "arch rolling" "debian 12"; do
     fresh_apt $os_id
@@ -934,7 +939,7 @@ for os_id in "arch rolling" "debian 12"; do
     check "apt packages: empty on $os_id" '[[ $code -eq 0 && -z $out ]]'
     rj_apt pull; c1=$code
     rj_apt install; c2=$code
-    rj_apt doctor
+    rj_apt health
     check "apt: pull, install and doctor skip $os_id" \
         '[[ $c1$c2$code == 000 && ! -s $home/calls.log ]] && has "skip:"'
 done
@@ -963,7 +968,7 @@ check 'hostdr packages: empty once cloned' '[[ $code -eq 0 && -z $out ]]'
 rj_hostdr install
 check 'hostdr install: links into ~/.local/bin' \
     '[[ $code -eq 0 && $(readlink "$home/.local/bin/hostdr") == "$home/opt/host-doctor/hostdr" ]]'
-rj_hostdr doctor
+rj_hostdr health
 check 'hostdr doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 printf '#!/bin/sh\necho two\n' >"$upstream/hostdr"
 git_up commit -am two
@@ -1021,7 +1026,7 @@ fresh_hosts
 rj_hosts packages
 check 'hosts packages: pending before install, file untouched' \
     '[[ $code -eq 0 && $out == hosts-entries ]] && cmp -s "$home/hosts" "$home/hosts.orig"'
-rj_hosts doctor
+rj_hosts health
 check 'hosts doctor: fails before install' '[[ $code -ne 0 ]] && has "fail: charm"'
 rj_hosts install
 check 'hosts install: adds the services and keeps other lines' \
@@ -1032,10 +1037,10 @@ rj_hosts install
 check 'hosts install again: no change, no sudo' '[[ $code -eq 0 && ! -s $home/calls.log ]] && has "up to date"'
 rj_hosts packages
 check 'hosts packages: empty once installed' '[[ $code -eq 0 && -z $out ]]'
-rj_hosts doctor
+rj_hosts health
 check 'hosts doctor after install: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
 echo 100.64.0.2 >"$home/firelink"
-rj_hosts doctor
+rj_hosts health
 check 'hosts doctor: reports a changed address' '[[ $code -ne 0 ]] && has "fail: charm is 100.64.0.1, but firelink is 100.64.0.2"'
 rj_hosts install
 check 'hosts install: replaces a changed address' \

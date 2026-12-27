@@ -17,13 +17,14 @@ mkdir -p "$HOME"
 ```sh
 just --justfile gh/justfile install
 readlink "$XDG_CONFIG_HOME/gh/config.yml"
-just --justfile gh/justfile doctor
+just --justfile gh/justfile health
 just --justfile gh/justfile uninstall
 ```
 
 Observe: `install` prints `changed: ...`; `readlink` points into this repo's
-`gh/config.yml`; `doctor` prints the link check and `no problems found`
-(it warns if `gh` is not on PATH); `uninstall` prints `changed: removed ...`
+`gh/config.yml`; `health` prints `no problems found` by default (with
+`DOTFILES_HEALTH_VERBOSE=1` it also prints the link check; it warns if `gh` is
+not on PATH); `uninstall` prints `changed: removed ...`
 and the link disappears.
 
 ## glow
@@ -31,38 +32,38 @@ and the link disappears.
 ```sh
 just --justfile glow/justfile install
 readlink "$XDG_CONFIG_HOME/glow/glow.yml"
-just --justfile glow/justfile doctor
+just --justfile glow/justfile health
 just --justfile glow/justfile uninstall
 ```
 
-Observe: the symlink points to `glow/.yml`; `doctor` reports the link and
-`no problems found` (warning if `glow` is not on PATH); uninstall removes it.
+Observe: the symlink points to `glow/.yml`; `health` reports `no problems found`
+(warning if `glow` is not on PATH); uninstall removes it.
 
 ## jrnl
 
 ```sh
 just --justfile jrnl/justfile install
 readlink "$XDG_CONFIG_HOME/jrnl/jrnl.yaml"
-just --justfile jrnl/justfile doctor
+just --justfile jrnl/justfile health
 just --justfile jrnl/justfile uninstall
 ```
 
-Observe: the symlink points to `jrnl/jrnl.yaml`; `doctor` reports the link
-and `no problems found` (warning if `jrnl` is not on PATH); uninstall removes it.
+Observe: the symlink points to `jrnl/jrnl.yaml`; `health` reports
+`no problems found` (warning if `jrnl` is not on PATH); uninstall removes it.
 
 ## claude
 
 ```sh
 just --justfile claude/justfile install
 readlink "$HOME/.claude/statusline.sh"
-just --justfile claude/justfile doctor
+just --justfile claude/justfile health
 VISUAL=true just --justfile claude/justfile edit
 just --justfile claude/justfile uninstall
 ```
 
-Observe: the symlink points to `claude/statusline.sh`; `doctor` reports jq,
-shell syntax, the link, and `no problems found` (warning if `claude` is not
-on PATH); `edit` with `VISUAL=true` opens nothing and prints
+Observe: the symlink points to `claude/statusline.sh`; `health` reports
+`no problems found` (warning if `claude` is not on PATH; `DOTFILES_HEALTH_VERBOSE=1`
+adds the jq, syntax and link rows); `edit` with `VISUAL=true` opens nothing and prints
 `ok: .../statusline.sh has valid shell syntax`; uninstall removes the link.
 
 ## shell QA checklist
@@ -72,15 +73,16 @@ component, then install and diagnose the shell:
 
 ```sh
 printf 'export QA_ENV=loaded\n' >"$HOME/.env"
-just --justfile aliases/justfile install
-just --justfile shell/justfile install
-just --justfile shell/justfile doctor
+just install shell
+just install aliases
+just doctor shell
 ```
 
 Check each item:
 
-- [ ] `doctor` reports links for `~/.bash.d`, `~/.profile` and `~/.bashrc`,
+- [ ] `health` reports links for `~/.bash.d`, `~/.profile` and `~/.bashrc`,
   reports `~/.aliases` and `~/.env`, and ends with `no problems found`.
+  By default it suppresses `ok:` rows; `DOTFILES_HEALTH_VERBOSE=1` shows them.
 - [ ] Aliases load:
   `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"; alias g' 2>/dev/null`
   prints `alias g='git'`.
@@ -105,14 +107,14 @@ Check each item:
 ```sh
 just --justfile herdr/justfile install
 readlink "$XDG_CONFIG_HOME/herdr/config.toml"
-just --justfile herdr/justfile doctor
+just --justfile herdr/justfile health
 VISUAL=true just --justfile herdr/justfile edit
 just --justfile herdr/justfile uninstall
 ```
 
-Observe: the symlink points to `herdr/config.toml`; `doctor` reports config
-validation (`herdr config check` when `herdr` is installed, otherwise TOML
-syntax), the link, `no problems found`, and warns if `herdr` is not on PATH.
+Observe: the symlink points to `herdr/config.toml`; `health` reports
+`no problems found` and warns if `herdr` is not on PATH.
+`DOTFILES_HEALTH_VERBOSE=1` shows the config validation and link rows.
 It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 `VISUAL=true` validates the config; uninstall removes the link.
 
@@ -121,14 +123,14 @@ It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 ```sh
 just --justfile omp/justfile install
 readlink "$HOME/.omp/agent/config.yml" "$HOME/.omp/agent/models.yml"
-just --justfile omp/justfile doctor
+just --justfile omp/justfile health
 VISUAL=true just --justfile omp/justfile edit config.yml
 just --justfile omp/justfile uninstall
 ```
 
-Observe: the symlinks point to `omp/config.yml` and `omp/models.yml`; `doctor`
-reports YAML syntax (or a skipped-validation note when `python3` has no `yaml`
-module), both links, `no problems found`, and warns if `omp` is not on PATH.
+Observe: the symlinks point to `omp/config.yml` and `omp/models.yml`; `health`
+reports `no problems found` and warns if `omp` is not on PATH.
+`DOTFILES_HEALTH_VERBOSE=1` shows the YAML validation and link rows.
 It also fails if `OMP_PROFILE` or `PI_PROFILE` names a non-default profile; set
 `PI_CODING_AGENT_DIR` to link another agent directory. `edit` with
 `VISUAL=true` validates YAML syntax; uninstall removes both links.
@@ -150,14 +152,15 @@ validation is configured; `shell` lists its source files and opens no editor.
 ## apt
 
 ```sh
-just --justfile apt/justfile doctor
+just --justfile apt/justfile health
 just --justfile apt/justfile packages
 just pull apt
 just install apt
 ```
 
-Observe on a configured Debian 13 host: `doctor` lists each source's signing
-key and `no problems found`; `packages` prints nothing; `pull` and `install`
+Observe on a configured Debian 13 host: `health` reports `no problems found`
+(`DOTFILES_HEALTH_VERBOSE=1` lists each source's signing key); `packages`
+prints nothing; `pull` and `install`
 print `ok: repositories are already configured`. On a new Debian 13 host,
 `pull` prints the installer's SHA-256 and `install` asks for sudo, adds the
 repositories and runs `apt-get update`.
@@ -190,7 +193,7 @@ diff /etc/hosts ~/.local/state/dotfiles/hosts/hosts.bak
 ```
 
 Observe: `install` shows the lines it changes and asks for sudo; `getent`
-prints the address of `firelink`; `doctor` then finds no problems. Uninstall
+prints the address of `firelink`; `just doctor` then finds no problems. Uninstall
 removes only lines tagged `# env:service`, so the final `diff` lists exactly
 those.
 
@@ -339,6 +342,26 @@ failed directory list in the summary box. `just connect` uses `ok:`, `fail:`
 and `note:` with mint, red and gray; `NO_COLOR=1` and `CLICOLOR=0` drop the
 colours while keeping the same text. The plain shell fallback for `pull` and
 `install` uses the same colours and vocabulary without requiring Go.
+
+## omp report view
+
+On a terminal (or under `script -qec`):
+
+```sh
+just build
+just doctor omp
+just doctor .
+just install omp
+PI_CODING_AGENT_DIR="$(mktemp -d)" just --justfile omp/justfile install
+```
+
+Observe: every line has the `dotfiles OP · NAME` badge header, a faint rule and
+a rounded summary box. `✓` is mint, `!` amber, `✗` red, `◆` pink, `–` and `·`
+gray. Paths under `$HOME` print as `~`, links print as `A → B` or `A ↛ B`, and
+`links to` never appears. `DOTFILES_HEALTH_VERBOSE=1` adds the `ok` rows to the
+report. `just doctor .` groups each directory's result lines under its row
+instead of interleaving them. Piping (`just doctor omp | cat`) keeps the plain
+`ok:`/`warn:` output (and health stays quiet unless verbose).
 
 ## Refusal check
 
