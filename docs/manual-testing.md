@@ -128,6 +128,7 @@ It also fails if `HERDR_CONFIG_PATH` points somewhere else. `edit` with
 ## omp
 
 ```sh
+just --justfile omp/justfile packages
 just --justfile omp/justfile install
 readlink "$HOME/.omp/agent/config.yml" "$HOME/.omp/agent/models.yml"
 just --justfile omp/justfile health
@@ -135,8 +136,12 @@ VISUAL=true just --justfile omp/justfile edit config.yml
 just --justfile omp/justfile uninstall
 ```
 
-Observe: the symlinks point to `omp/config.yml` and `omp/models.yml`; `health`
-reports `no problems found` and warns if `omp` is not on PATH.
+Observe: `packages` prints `python3-yaml` (or `python-yaml` on Arch) while
+`python3` cannot import `yaml`, and nothing otherwise; `install` installs that
+package when missing, then links both files. `health` reports `no problems
+found` and warns if `omp` is not on PATH. When `python3` still has no `yaml`
+module, `health` prints a `note:` that YAML validation was skipped rather than
+a warning.
 `DOTFILES_HEALTH_VERBOSE=1` shows the YAML validation and link rows.
 It also fails if `OMP_PROFILE` or `PI_PROFILE` names a non-default profile; set
 `PI_CODING_AGENT_DIR` to link another agent directory. `edit` with

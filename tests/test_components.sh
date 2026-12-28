@@ -108,8 +108,9 @@ for a in "$@"; do [ "$a" = --download-only ] && exit 0; done
 for p in "$@"; do
     case $p in -*) continue ;; esac
     echo "$p" >>"$FAKE_DB"
-    [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p"
+    [ -f "$FAKE_BINS/$p" ] && cp "$FAKE_BINS/$p" "$HOME/bin/$p" || true
 done
+exit 0
 EOF
 cat >"$fakes/arch/pacman" <<'EOF'
 #!/bin/sh
@@ -422,11 +423,32 @@ rj_path "$tmp/herdr-bad/justfile" VISUAL="$ed_break" EDITOR="$ed_break" -- edit
 check 'herdr edit: TOML error fails and keeps the edit' \
     '[[ $code -ne 0 && $(grep -cx "if then" "$tmp/herdr-bad/config.toml") -eq 1 ]] && has "TOML syntax error"'
 
-# --- omp (config-only) -------------------------------------------------------
+# --- omp ---------------------------------------------------------------------
+yaml_missing=
+if ! PATH=$sys python3 -c 'import yaml' 2>/dev/null; then
+    yaml_missing=1
+fi
 fresh debian
-rj omp -- install
-check 'omp install: links config.yml and models.yml without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/.omp/agent/models.yml") == "$REPO/omp/models.yml" ]] && no_pkg_calls'
+rj omp -- packages
+if [[ -n $yaml_missing ]]; then
+    check 'omp packages: python3-yaml when missing' '[[ $code -eq 0 && $out == python3-yaml ]] && no_pkg_calls'
+else
+    check 'omp packages: empty when yaml is available' '[[ $code -eq 0 && -z $out ]] && no_pkg_calls'
+fi
+if [[ -n $yaml_missing ]]; then
+    rj omp DOTFILES_YES=1 -- pull
+    check 'omp pull: downloads python3-yaml without installing' \
+        '[[ $code -eq 0 ]] && logged "sudo apt-get install -y --download-only python3-yaml" && [[ ! -L $home/.omp/agent/config.yml ]]'
+fi
+fresh debian
+rj omp DOTFILES_YES=1 -- install
+if [[ -n $yaml_missing ]]; then
+    check 'omp install: links config.yml, models.yml, and installs python3-yaml' \
+        '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/.omp/agent/models.yml") == "$REPO/omp/models.yml" ]] && logged "sudo apt-get install -y python3-yaml"'
+else
+    check 'omp install: links config.yml and models.yml without pkg calls' \
+        '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" && $(readlink "$home/.omp/agent/models.yml") == "$REPO/omp/models.yml" ]] && no_pkg_calls'
+fi
 rj omp -- health
 check 'omp doctor: warns when binary absent, links ok' \
     '[[ $code -eq 0 ]] && has "warn: omp is not on PATH" && has "no problems found"'
@@ -447,19 +469,28 @@ rj omp PI_CODING_AGENT_DIR="$home/custom-agent" -- uninstall
 check 'omp uninstall: removes both links from the custom directory' \
     '[[ $code -eq 0 && ! -L $home/custom-agent/config.yml && ! -L $home/custom-agent/models.yml ]]'
 rj omp -- uninstall
-check 'omp uninstall: removes both links' \
-    '[[ $code -eq 0 && ! -L $home/.omp/agent/config.yml && ! -L $home/.omp/agent/models.yml ]]'
+check 'omp uninstall: removes both links, leaves PyYAML' \
+    '[[ $code -eq 0 && ! -L $home/.omp/agent/config.yml && ! -L $home/.omp/agent/models.yml ]] && ! logged "sudo apt-get remove python3-yaml"'
 fresh debian
 mkdir -p "$home/.omp/agent" && echo mine >"$home/.omp/agent/models.yml"
 rj omp -- install
-check 'omp install: refuses foreign models.yml without linking config.yml' \
-    '[[ $code -ne 0 && ! -L $home/.omp/agent/config.yml && $(cat "$home/.omp/agent/models.yml") == mine ]]'
+check 'omp install: refuses foreign models.yml before any link or package call' \
+    '[[ $code -ne 0 && ! -L $home/.omp/agent/config.yml && $(cat "$home/.omp/agent/models.yml") == mine ]] && no_pkg_calls'
 rj omp -- health
 check 'omp doctor: foreign models.yml and missing config.yml fail' \
     '[[ $code -ne 0 ]] && has "exists but is not a link" && has "config.yml is missing"'
 rj omp -- uninstall
 check 'omp uninstall: leaves foreign models.yml alone' \
     '[[ $code -eq 0 && $(cat "$home/.omp/agent/models.yml") == mine ]] && has "skip:"'
+fresh arch
+rj omp DOTFILES_YES=1 -- install
+if [[ -n $yaml_missing ]]; then
+    check 'omp arch install: pacman --noconfirm python-yaml and links' \
+        '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" ]] && logged "sudo pacman -S --needed --noconfirm python-yaml"'
+else
+    check 'omp arch install: links without pkg calls when yaml is available' \
+        '[[ $code -eq 0 && $(readlink "$home/.omp/agent/config.yml") == "$REPO/omp/config.yml" ]] && no_pkg_calls'
+fi
 
 # --- xdg (config-only) -------------------------------------------------------
 fresh debian

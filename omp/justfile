@@ -1,9 +1,12 @@
 # omp configuration component.
 #
-# Config only: links config.yml and models.yml into ~/.omp/agent (or
-# $PI_CODING_AGENT_DIR). API keys stay out of the repo in ~/.omp/agent/.env.
-#   install   link config.yml and models.yml into the omp agent directory
-#   uninstall remove the links
+# Links config.yml and models.yml into ~/.omp/agent (or
+# $PI_CODING_AGENT_DIR). Installs the PyYAML Python module when missing
+# (`python3-yaml` on Debian, `python-yaml` on Arch) so YAML validation runs.
+# API keys stay out of the repo in ~/.omp/agent/.env.
+#   pull      download the PyYAML package without installing it (network)
+#   install   install PyYAML if missing, link config.yml and models.yml
+#   uninstall remove the links (leaves PyYAML installed)
 #   edit      choose config.yml or models.yml, edit it, then check YAML syntax
 #   health    check omp, the profile override, YAML syntax, and the links (read-only)
 
@@ -12,10 +15,32 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 config_dir := env("PI_CODING_AGENT_DIR", env("HOME") / ".omp" / "agent")
 src := justfile_directory()
 entries := "config.yml models.yml"
+pkg_lock := env("XDG_RUNTIME_DIR", "/tmp") / "dotfiles-packages.lock"
+apt_yes := if env("DOTFILES_YES", "") == "1" { "-y" } else { "" }
+pacman_yes := if env("DOTFILES_YES", "") == "1" { "--noconfirm" } else { "" }
+has_yaml := "python3 -c 'import yaml' 2>/dev/null"
 
 # List recipes
 help:
     @just --justfile {{ quote(justfile()) }} --list
+
+# Download the PyYAML package if needed
+pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if {{ has_yaml }}; then
+        exit 0
+    fi
+    if command -v apt-get >/dev/null; then
+        echo "Downloading without installing: python3-yaml"
+        flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} --download-only python3-yaml
+    elif command -v pacman >/dev/null; then
+        echo "Downloading without installing: python-yaml"
+        flock {{ quote(pkg_lock) }} sudo pacman -Sw --needed {{ pacman_yes }} python-yaml
+    else
+        echo "no supported package manager (apt-get or pacman)" >&2
+        exit 1
+    fi
 
 # Check link conflicts before the root starts its status view
 [private]
@@ -44,7 +69,23 @@ install:
         fi
         exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install
     fi
-    bash "$installer" "${pairs[@]}"
+    if ! bash "$installer" --check "${pairs[@]}"; then
+        exit 1
+    fi
+    if ! {{ has_yaml }}; then
+        if command -v apt-get >/dev/null; then
+            echo "note: Installing python3-yaml"
+            flock {{ quote(pkg_lock) }} sudo apt-get install {{ apt_yes }} python3-yaml
+        elif command -v pacman >/dev/null; then
+            echo "note: Installing python-yaml"
+            flock {{ quote(pkg_lock) }} sudo pacman -S --needed {{ pacman_yes }} python-yaml
+        else
+            echo "no supported package manager (apt-get or pacman)" >&2
+            exit 1
+        fi
+        hash -r
+    fi
+    DOTFILES_LINKS_CONFIRMED=1 bash "$installer" "${pairs[@]}"
 
 # Remove the omp config links
 uninstall:
@@ -61,6 +102,19 @@ uninstall:
             echo "skip: $t is not a link to $f"
         fi
     done
+
+# List packages install would add (read-only)
+packages:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if {{ has_yaml }}; then
+        exit 0
+    fi
+    if command -v apt-get >/dev/null; then
+        echo python3-yaml
+    elif command -v pacman >/dev/null; then
+        echo python-yaml
+    fi
 
 # Choose config.yml or models.yml, edit it and check YAML syntax
 edit file="":
