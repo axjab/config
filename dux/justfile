@@ -16,12 +16,21 @@ src := justfile_directory() / "dankcal"
 help:
     @just --justfile {{ quote(justfile()) }} --list
 
+# Check link conflicts before the root starts its status view
+[private]
+[no-exit-message]
+preflight:
+    @DOTFILES_UI_PREFLIGHT=1 just --justfile {{ quote(justfile()) }} install
+
 # Link config
 install:
     #!/usr/bin/env bash
     set -euo pipefail
     config={{ quote(config) }} src={{ quote(src) }}
     installer={{ quote(justfile_directory() / ".." / "tools" / "install-links.sh") }}
+    if [[ -n ${DOTFILES_UI_PREFLIGHT:-} ]]; then
+        exec bash "$installer" --check "$src:$config"
+    fi
     if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then
         if ! bash "$installer" --needs-confirmation "$src:$config"; then
             export DOTFILES_UI_PLAIN=1

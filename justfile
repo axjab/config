@@ -420,6 +420,23 @@ _forward op dir arg="":
             fi
         fi
         sudo -v
+    fi
+
+    # Confirm link conflicts while the terminal is free, before the status
+    # view or logs take over; the install run itself then skips the prompt.
+    if [[ $op == install ]]; then
+        preflight_done=
+        for d in "${targets[@]}"; do
+            if just --justfile "$d/justfile" --show preflight >/dev/null 2>&1; then
+                just --justfile "$d/justfile" preflight || exit 1
+                preflight_done=1
+            fi
+        done
+        if [[ -n $preflight_done ]]; then
+            export DOTFILES_LINKS_CONFIRMED=1
+        fi
+    fi
+    if (( total )); then
         export DOTFILES_YES=1
     fi
 

@@ -457,6 +457,32 @@ check 'named failure: no _forward failure line' '[[ $code -ne 0 ]] && has "b hea
 run
 check 'help shows the usage line' 'has "Usage: just <recipe> [dir|.]" && has "Available recipes:"'
 
+# --- install link preflight runs before jobs, outside logs -------------------
+pre=$(mktemp -d)
+trap 'rm -rf "$tmp" "$par" "$ord" "$pre"' EXIT
+cp "$REPO/justfile" "$pre/"
+mkdir -p "$pre/tools" "$pre/q" "$pre/r"
+cp "$REPO/tools/palette.sh" "$REPO/tools/host-exclude.sh" "$pre/tools/"
+prelog=$pre/calls.log
+plogged() { grep -qx -- "$1" "$prelog"; }
+prerun() { out=$(cd "$pre" && env XDG_STATE_HOME="$pre/state" "$JUST" "$@" 2>&1 </dev/null); code=$?; }
+printf 'preflight:\n    @echo "q preflight" >>%q; echo "PROMPT Q"\n\ninstall:\n    @echo "q install links=${DOTFILES_LINKS_CONFIRMED:-unset} yes=${DOTFILES_YES:-unset}" >>%q\n' \
+    "$prelog" "$prelog" >"$pre/q/justfile"
+printf 'preflight:\n    @echo "PROMPT R"; exit 7\n\ninstall:\n    @echo "r install" >>%q\n' "$prelog" >"$pre/r/justfile"
+prerun install q
+check 'install preflight: prompt reaches the terminal before logs' \
+    '[[ $code -eq 0 ]] && has "PROMPT Q" && plogged "q preflight" && plogged "q install links=1 yes=unset"'
+check 'install preflight: runs before the install job' \
+    '[[ $(grep -n "" "$prelog" | head -1) == *"q preflight" ]]'
+: >"$prelog"
+prerun install r
+check 'install preflight: a refusal stops before install jobs' \
+    '[[ $code -ne 0 ]] && has "PROMPT R" && ! plogged "r install"'
+: >"$prelog"
+prerun install .
+check 'install preflight: aggregate runs all preflights before any install' \
+    '[[ $code -ne 0 ]] && ! plogged "q install" && ! plogged "r install"'
+
 # --- build preflight (no Go, old Go, old patch) -----------------------------
 mkdir -p "$tmp/bin-nogo" "$tmp/bin-oldgo" "$tmp/bin-patchgo"
 for b in bash awk sh; do

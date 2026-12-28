@@ -3,6 +3,12 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — install link confirmations run before the status view
+
+- Root `install` now runs each component's private `preflight` recipe before starting the Bubble Tea status view or job logs. Link conflict prompts appear cleanly on the terminal; approving exports `DOTFILES_LINKS_CONFIRMED=1` so jobs do not prompt again, and declining stops before any install runs.
+- `tools/install-links.sh --check` honors `DOTFILES_LINKS_CONFIRMED=1`.
+- Added root tests for preflight order, refusal, and aggregate preflight-before-install.
+
 ## 2026-12-27 — host targeting proposal recorded
 
 - Added [proposals/host-targeting.md](proposals/host-targeting.md), a design

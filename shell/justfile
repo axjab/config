@@ -18,6 +18,12 @@ src := justfile_directory()
 help:
     @just --justfile {{ quote(justfile()) }} --list
 
+# Check link conflicts before the root starts its status view
+[private]
+[no-exit-message]
+preflight:
+    @DOTFILES_UI_PREFLIGHT=1 just --justfile {{ quote(justfile()) }} install
+
 # Link ~/.bash.d, ~/.profile and ~/.bashrc
 install:
     #!/usr/bin/env bash
@@ -29,6 +35,9 @@ install:
         "$from/profile:$home/.profile"
         "$from/bashrc:$home/.bashrc"
     )
+    if [[ -n ${DOTFILES_UI_PREFLIGHT:-} ]]; then
+        exec bash "$installer" --check "${pairs[@]}"
+    fi
     if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then
         if ! bash "$installer" --needs-confirmation "${pairs[@]}"; then
             export DOTFILES_UI_PLAIN=1

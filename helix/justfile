@@ -62,6 +62,12 @@ pull:
         {{ self }} _fetch
     fi
 
+# Check link conflicts before the root starts its status view
+[private]
+[no-exit-message]
+preflight:
+    @DOTFILES_UI_PREFLIGHT=1 just --justfile {{ quote(justfile()) }} install
+
 # Install packages, build grammars, link config
 install:
     #!/usr/bin/env bash
@@ -72,6 +78,9 @@ install:
     for pair in config.toml:config.toml lang.toml:languages.toml; do
         pairs+=("$from/${pair%%:*}:$to/${pair#*:}")
     done
+    if [[ -n ${DOTFILES_UI_PREFLIGHT:-} ]]; then
+        exec bash "$installer" --check "${pairs[@]}"
+    fi
     if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then
         if ! bash "$installer" --needs-confirmation "${pairs[@]}"; then
             export DOTFILES_UI_PLAIN=1

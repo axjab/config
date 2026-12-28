@@ -18,7 +18,9 @@ main() {
         shift
         validate_arguments "$@"
         classify_pairs "$@"
-        confirm_different_targets
+        if [[ ${DOTFILES_LINKS_CONFIRMED:-} != 1 ]]; then
+            confirm_different_targets
+        fi
         exit 0
         ;;
     esac
