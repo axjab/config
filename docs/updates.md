@@ -8,6 +8,11 @@ open questions. Newest first.
 - `omp` now installs `python3-yaml` on Debian or `python-yaml` on Arch when `python3 -c 'import yaml'` fails. `install` does this before linking, `packages` lists the missing package for the root prompt, and `pull` downloads it without installing.
 - `omp uninstall` removes only the config links and leaves PyYAML installed. Updated the component tests for Debian, Arch, `packages`, `pull`, and refusal before any package call.
 
+## 2026-12-28 — omp health reports skipped YAML validation as a note
+
+- `omp` health now prints `note: python3 yaml unavailable; skipped YAML validation` instead of a warning. A missing optional validator no longer marks `doctor` as warned; `edit` already used a note for the same condition.
+- Added a regression check for the note in the `omp` doctor tests.
+
 ## 2026-12-28 — install link confirmations run before the status view
 
 - Root `install` now runs each component's private `preflight` recipe before starting the Bubble Tea status view or job logs. Link conflict prompts appear cleanly on the terminal; approving exports `DOTFILES_LINKS_CONFIRMED=1` so jobs do not prompt again, and declining stops before any install runs.

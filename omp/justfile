@@ -156,7 +156,7 @@ health:
             fi
         done
     else
-        warn "python3 yaml unavailable; skipped YAML validation"
+        echo "note: python3 yaml unavailable; skipped YAML validation"
     fi
     for name in {{ entries }}; do
         f=$from/$name t=$to/$name

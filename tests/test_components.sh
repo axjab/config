@@ -457,6 +457,10 @@ chmod +x "$home/bin/omp"
 rj omp -- health
 check 'omp doctor: ok when binary present' \
     '[[ $code -eq 0 ]] && has "ok:   omp at $home/bin/omp" && has "no problems found"'
+if ! PATH=$sys python3 -c 'import yaml' 2>/dev/null; then
+    check 'omp doctor: missing yaml parser is a note, not a warning' \
+        '[[ $code -eq 0 ]] && has "note: python3 yaml unavailable; skipped YAML validation" && ! has "warn: python3 yaml"'
+fi
 rj omp OMP_PROFILE=work -- health
 check 'omp doctor: a non-default profile fails' \
     '[[ $code -ne 0 ]] && has "OMP_PROFILE=work" && has "links to"'
