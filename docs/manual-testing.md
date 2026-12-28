@@ -210,6 +210,23 @@ spinner showing `checking connectivity (n/4)`; `just connect | cat` prints the
 result lines without the spinner. Disconnect Tailscale and run it again: the
 two hosts fail, it suggests `hostdr`, and exits 1.
 
+## upgrade
+
+Run on a disposable Debian or Arch container:
+
+```sh
+just upgrade
+just upgrade | cat
+DOTFILES_YES=1 just upgrade
+```
+
+Observe: without `DOTFILES_YES=1`, `upgrade` asks `Upgrade system packages with
+apt-get?` (or `pacman?`) and a decline prints `Nothing changed.` and exits 1.
+On a terminal with `y`, Debian runs `apt-get update` then `apt-get upgrade`, and
+Arch runs `pacman -Syu`; `DOTFILES_YES=1` adds `-y` or `--noconfirm` and works
+without a terminal. Package-manager output streams directly, and the shared
+package lock prevents parallel component installs from running at the same time.
+
 ## add
 
 ```sh

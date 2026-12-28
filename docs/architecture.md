@@ -261,6 +261,10 @@ Publish this repository's existing commits to the upstream branch (`tools/repo.s
 
 OS package upgrades belong to none of these operations.
 
+### `upgrade`
+
+Upgrade installed OS packages without changing this repository or component installs. `just upgrade` runs `tools/upgrade.sh`. It selects `apt-get` on Debian or `pacman` on Arch, asks for confirmation on a terminal (honoring `DOTFILES_YES=1` when no terminal is available), refreshes sudo credentials, and holds the shared package lock for the whole transaction. On Debian it runs `apt-get update` then `apt-get upgrade`; on Arch it runs `pacman -Syu`; `-y` and `--noconfirm` are passed only with `DOTFILES_YES=1`. Output streams directly so package-manager prompts remain usable. It never reboots, runs `full-upgrade`, `dist-upgrade`, `autoremove`, or forces changes. `pull`, `install`, `sync`, and the daemon never invoke it, and it covers OS packages only; pipx and Go tools remain component operations.
+
 Git operations that share a working tree must be serialized. A single worker should own commit/push operations for a given repository rather than allowing every concurrent component to race.
 
 ### `kindle`

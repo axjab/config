@@ -20,7 +20,6 @@ describe_command() {
         kindle) echo 'enroll and bootstrap this host' ;;
         server) echo 'provision a server' ;;
         purge) echo 'remove what uninstall keeps, such as downloaded data' ;;
-        upgrade) echo 'upgrade system packages' ;;
         cli) echo 'a standalone command that works without this checkout' ;;
         *)
             status_err fail "planned.sh: unknown command '$1'"

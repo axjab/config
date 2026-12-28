@@ -3,6 +3,12 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — just upgrade implements OS package upgrades
+
+- `just upgrade` now runs `tools/upgrade.sh`: it asks before changing packages, refreshes sudo, and holds the shared package lock while running `apt-get update` + `apt-get upgrade` on Debian or `pacman -Syu` on Arch. `DOTFILES_YES=1` enables `-y`/`--noconfirm` for non-interactive runs.
+- `pull`, `install`, `sync`, and the daemon do not invoke `upgrade`; OS package upgrades remain an explicit action.
+- Removed the `upgrade` placeholder from `tools/planned.sh`, `docs/planned.md`, and the daemon placeholder test; added offline tests in `tests/test_upgrade.sh` and updated architecture/roadmap/manual testing.
+
 ## 2026-12-28 — connect shows a spinner while checks run in parallel
 
 - `just connect` keeps its four checks running in parallel and now shows a terminal spinner with a completion count while they run. Piped or redirected output stays plain and the result lines and order are unchanged.

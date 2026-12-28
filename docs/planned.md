@@ -39,13 +39,6 @@ and the host-doctor clone.
 - Open: whether each component defines its own `purge` recipe; how to confirm;
   whether logs, state and backups count.
 
-## upgrade
-
-Upgrade system packages. It was part of `update` in the Hostfile and is kept
-apart from `pull` and `sync`, because it carries different risks.
-
-- Open: whether it covers only apt and pacman or also `pipx` and Go tools.
-
 ## cli
 
 A standalone command, to be discussed. The owner's direction (2026-12-22):

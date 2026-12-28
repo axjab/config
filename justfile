@@ -95,6 +95,11 @@ edit dir="" file="":
 connect:
     @bash {{ quote(justfile_directory() / "tools" / "connect.sh") }}
 
+# Upgrade installed OS packages with apt-get or pacman (asks first)
+[no-exit-message]
+upgrade:
+    @bash {{ quote(justfile_directory() / "tools" / "upgrade.sh") }}
+
 alias new := add
 
 # Create a config-only component from the template
@@ -131,12 +136,6 @@ server:
 [no-exit-message]
 purge dir="":
     @bash tools/planned.sh purge
-
-# Upgrade system packages
-[group('planned, not built')]
-[no-exit-message]
-upgrade:
-    @bash tools/planned.sh upgrade
 
 # Standalone command that works without this checkout
 [group('planned, not built')]

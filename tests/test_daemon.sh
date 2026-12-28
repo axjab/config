@@ -81,7 +81,7 @@ check 'install: refuses a foreign unit before writing' \
 run uninstall daemon
 check 'uninstall: leaves a foreign unit alone' '[[ $code -eq 0 && $(cat "$units/dotfiles-sync.timer") == mine ]] && has "skip: $units/dotfiles-sync.timer is not managed here"'
 
-for name in kindle server purge upgrade cli; do
+for name in kindle server purge cli; do
     run "$name"
     check "$name: placeholder explains itself and exits 1" \
         '[[ $code -eq 1 ]] && has "just $name is planned, not built" && grep -qx "## $name" "$REPO/docs/planned.md"'
