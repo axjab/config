@@ -628,6 +628,17 @@ echo mine >"$home/.bash.d"
 rj shell -- install
 check 'shell install: refuses foreign ~/.bash.d' \
     '[[ $code -ne 0 && $(cat "$home/.bash.d") == mine ]]'
+cp -R "$REPO/shell/bash.d" "$tmp/old-bash.d"
+fresh debian
+ln -s "$tmp/old-bash.d" "$home/.bash.d"
+rj shell -- install
+check 'shell install: silently relinks identical ~/.bash.d' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" ]] && ! has "changed: $home/.bash.d"'
+fresh debian
+echo mine >"$home/.profile"
+rj_path "$REPO/shell/justfile" DOTFILES_YES=1 -- install
+check 'shell install: confirms overwrite and backs up differing ~/.profile' \
+    '[[ $code -eq 0 && $(readlink "$home/.profile") == "$REPO/shell/profile" && $(ls "$home"/.profile.*.bak 2>/dev/null | wc -l) -eq 1 ]] && has "changed: backup $home/.profile."'
 
 # --- aliases (config-only) ---------------------------------------------------
 fresh debian
@@ -653,6 +664,19 @@ check 'aliases install: refuses foreign ~/.aliases' '[[ $code -ne 0 && $(cat "$h
 rj aliases -- uninstall
 check 'aliases uninstall: leaves foreign ~/.aliases alone' \
     '[[ $code -eq 0 && $(cat "$home/.aliases") == mine ]] && has "skip:"'
+cp "$REPO/aliases/aliases.sh" "$tmp/old-aliases"
+fresh debian
+rj shell -- install
+ln -s "$tmp/old-aliases" "$home/.aliases"
+rj aliases -- install
+check 'aliases install: silently relinks identical ~/.aliases' \
+    '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]]'
+fresh debian
+rj shell -- install
+echo mine >"$home/.aliases"
+rj_path "$REPO/aliases/justfile" DOTFILES_YES=1 -- install
+check 'aliases install: confirms overwrite and backs up differing ~/.aliases' \
+    '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" && $(cat "$(ls "$home"/.aliases.*.bak | head -n1)") == mine ]] && has "changed: backup $home/.aliases."'
 fresh debian
 rj aliases -- install
 check 'aliases install: refuses without shell loader' \
