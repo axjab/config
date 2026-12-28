@@ -106,7 +106,7 @@ install:
     fi
 
     if [[ -z $({{ self }} _package-has-grammars) ]]; then
-        if [[ -z $(ls -A -- {{ quote(sources) }} 2>/dev/null) ]]; then
+        if [[ -z $({{ self }} _has-sources) ]]; then
             echo "Fetching grammar sources (network; 'just pull' does this ahead of time)"
             {{ self }} _fetch
         fi
@@ -243,6 +243,16 @@ health:
     fi
     echo "no problems found"
 
+# Print "yes" if any grammar source is checked out, not just an empty git
+# skeleton left behind when a fetch fails or is interrupted.
+_has-sources:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ -d {{ quote(sources) }} ]] &&
+        [[ -n $(find {{ quote(sources) }} -name .git -prune -o -path '*/src/parser.c' -print -quit 2>/dev/null) ]]; then
+        echo yes
+    fi
+
 # Fetch grammar sources without ever asking for credentials. A few grammar
 # repositories Helix lists are no longer public, and git would otherwise
 # prompt for a GitHub login; those are reported and skipped.
@@ -253,7 +263,7 @@ _fetch:
     export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
     hx --grammar fetch </dev/null
     code=$?
-    if [[ -z $(ls -A -- {{ quote(sources) }} 2>/dev/null) ]]; then
+    if [[ -z $({{ self }} _has-sources) ]]; then
         echo "no grammar sources were fetched (offline?)" >&2
         exit 1
     fi

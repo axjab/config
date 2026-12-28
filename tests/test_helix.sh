@@ -55,7 +55,12 @@ case "$1" in
     g=$XDG_CONFIG_HOME/helix/runtime/grammars
     # FAKE_FETCH / FAKE_BUILD: ok (default), partial (some fail), none (all fail).
     case $2 in
-    fetch) mode=${FAKE_FETCH:-ok}; [ "$mode" = none ] || mkdir -p "$g/sources/rust" ;;
+    fetch)
+        # Mirror hx: create a git skeleton even when the fetch fails.
+        mkdir -p "$g/sources/rust/.git"
+        mode=${FAKE_FETCH:-ok}
+        [ "$mode" = none ] || { mkdir -p "$g/sources/rust/src"; : >"$g/sources/rust/src/parser.c"; }
+        ;;
     build) mode=${FAKE_BUILD:-ok}; [ "$mode" = none ] || { mkdir -p "$g"; : >"$g/rust.so"; } ;;
     esac
     [ "$mode" = ok ] || exit 1 ;;
@@ -289,7 +294,8 @@ check 'debian pull (all installed): no package calls, fetches sources' \
     '[[ $code -eq 0 ]] && no_pkg_calls && logged "hx grammar fetch (linked=no)"'
 
 debian_all
-mkdir -p "$cfg/runtime/grammars/sources/rust"
+mkdir -p "$cfg/runtime/grammars/sources/rust/src"
+: >"$cfg/runtime/grammars/sources/rust/src/parser.c"
 hj -- install
 check 'debian install (sources present): builds without fetching, no package calls' \
     '[[ $code -eq 0 ]] && no_pkg_calls && logged "hx grammar build (linked=no)" && ! logged_re "^hx grammar fetch"'
@@ -298,6 +304,13 @@ check 'debian install (sources present): links both files' '[[ -L $cfg/config.to
 hj -- install
 check 'install: idempotent' \
     '[[ $code -eq 0 ]] && no_pkg_calls && ! has "changed:"'
+
+# Empty git skeletons are not fetched sources: fetch again before building.
+debian_all
+mkdir -p "$cfg/runtime/grammars/sources/rust/.git"
+hj -- install
+check 'debian install (git skeletons only): fetches before building' \
+    '[[ $code -eq 0 ]] && [[ $(grep "^hx grammar" "$home/calls.log") == $'"'"'hx grammar fetch (linked=no)\nhx grammar build (linked=no)'"'"' ]]'
 
 # --- Arch --------------------------------------------------------------------
 fresh arch

@@ -8,6 +8,12 @@ open questions. Newest first.
 - `just connect` keeps its four checks running in parallel and now shows a terminal spinner with a completion count while they run. Piped or redirected output stays plain and the result lines and order are unchanged.
 - Added offline tests asserting the checks start concurrently and the PTY view shows the spinner.
 
+## 2026-12-28 — helix install recognizes incomplete grammar sources
+
+- `helix install` no longer treats any nonempty `runtime/grammars/sources/` as fetched: it requires a checked-out `src/parser.c` (including subpath grammars) before skipping `hx --grammar fetch`.
+- `_fetch` uses the same check, so empty git skeleton directories left by a failed fetch no longer pass as success and fall through to a build that cannot find sources.
+- Updated the helix test fake to create git skeletons on failed fetches and added a regression case for sources containing only `.git`.
+
 ## 2026-12-28 — forge host exclusions added
 
 - Added the `forge` exclusion list for components not used on that host.
