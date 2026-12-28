@@ -2,3 +2,4 @@
 # Format: <host> <component> [component...]
 # Use the short hostname from `hostname -s`; override with DOTFILES_HOST.
 catalyst claude omp jrnl xdg taskdog niri hosts hostdr daemon
+forge hosts niri herdr xdg tldr hostdr starship nb gopass ghostty daemon dtop dux

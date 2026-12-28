@@ -3,6 +3,10 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — forge host exclusions added
+
+- Added the `forge` exclusion list for components not used on that host.
+
 ## 2026-12-28 — jrnl component removed
 
 - Removed `jrnl/jrnl.yaml` and `jrnl/justfile`, along with its test cases, manual-testing section, and roadmap listing.
