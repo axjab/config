@@ -3,6 +3,10 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — jrnl component removed
+
+- Removed `jrnl/jrnl.yaml` and `jrnl/justfile`, along with its test cases, manual-testing section, and roadmap listing.
+
 ## 2026-12-28 — claude status line uses the portable HUD renderer
 
 - Replaced `claude/statusline.sh` with the portable HUD renderer reading `hud-state` v1 or Claude Code status line JSON.

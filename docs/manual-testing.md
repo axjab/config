@@ -39,18 +39,6 @@ just --justfile glow/justfile uninstall
 Observe: the symlink points to `glow/config.yml`; `health` reports `no problems found`
 (warning if `glow` is not on PATH); uninstall removes it.
 
-## jrnl
-
-```sh
-just --justfile jrnl/justfile install
-readlink "$XDG_CONFIG_HOME/jrnl/jrnl.yaml"
-just --justfile jrnl/justfile health
-just --justfile jrnl/justfile uninstall
-```
-
-Observe: the symlink points to `jrnl/jrnl.yaml`; `health` reports
-`no problems found` (warning if `jrnl` is not on PATH); uninstall removes it.
-
 ## claude
 
 ```sh

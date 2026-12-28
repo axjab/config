@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Offline tests for yazi, starship, gopass, ghostty, chroncal, dtop, gh, glow,
-# jrnl, claude, herdr, omp, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
+# claude, herdr, omp, xdg, dux, nb, git, gnupg, ssh, niri, shell, aliases, env and taskdog.
 #
 # Every case runs with HOME and XDG_CONFIG_HOME in a fresh temp dir, so no
 # real user config is touched. PATH is built from scratch with fakes for
@@ -27,7 +27,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 sys=$tmp/sys
 mkdir -p "$sys"
 for f in /usr/bin/*; do
-    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | jrnl | claude | herdr | omp | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
+    case ${f##*/} in yazi | starship | gopass | ghostty | chroncal | dtop | gh | glow | claude | herdr | omp | nb | niri | ssh | gpg-agent | taskdog | taskdog-mcp | pipx | sudo | apt-get | dpkg-query | pacman) continue ;; esac
     ln -s "$f" "$sys/${f##*/}"
 done
 ln -sf "$JUST" "$sys/just"
@@ -353,22 +353,6 @@ mkdir -p "$home/.config/glow" && echo mine >"$home/.config/glow/glow.yml"
 rj glow -- install
 check 'glow install: refuses foreign glow.yml' \
     '[[ $code -ne 0 && $(cat "$home/.config/glow/glow.yml") == mine ]]'
-
-# --- jrnl (config-only) ------------------------------------------------------
-fresh debian
-rj jrnl -- install
-check 'jrnl install: links jrnl.yaml without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.config/jrnl/jrnl.yaml") == "$REPO/jrnl/jrnl.yaml" ]] && no_pkg_calls'
-rj jrnl -- health
-check 'jrnl doctor: warns when binary absent, exits 0' \
-    '[[ $code -eq 0 ]] && has "warn: jrnl is not on PATH" && has "no problems found"'
-rj jrnl -- uninstall
-check 'jrnl uninstall: removes link' '[[ $code -eq 0 && ! -L $home/.config/jrnl/jrnl.yaml ]]'
-fresh debian
-mkdir -p "$home/.config/jrnl" && echo mine >"$home/.config/jrnl/jrnl.yaml"
-rj jrnl -- install
-check 'jrnl install: refuses foreign jrnl.yaml' \
-    '[[ $code -ne 0 && $(cat "$home/.config/jrnl/jrnl.yaml") == mine ]]'
 
 # --- claude (config-only) ----------------------------------------------------
 fresh debian
