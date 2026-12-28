@@ -2,16 +2,11 @@
 
 # === TODO ===
 
-# See README also
+# Items completed here must be moved OUT of Hostfile
 
-# RENAME THIS REPO. Canonically refered to as 'etc' but has since grown
-# beyond a configuration directory. What should I name it?
+# - [ ] Write proposition for this repository's CLI
 
-# NOTE: OFFLINE UNKINDLED MACHINES NEED TO USE axjab/bootstrap
-#   to establish a connection to the internet first.
-#   The commands below need internet to work properly.
-
-# make cli:
+# just cli:
 #   But what should the CLI's name be?
 #   Builds the CLI to this directory to avoid having to cd
 #   In short, <cli> edit env is shortcut to:
@@ -21,12 +16,12 @@
 #   ```
 #   Prompts user to install to PATH
 
-# make connect:
+# - [ ] Ensure just connect is done and tested
+# just connect:
 #   If online: tests connection to Internet and alj.cx special hosts
 #   If offline: Troubleshoot connectivity using axjab/host-doctor
 
-# Beyond this point: need internet
-
+# - [x] Done
 # make pull:
 #   Internet required.
 #   download dependencies WITHOUT installing them according to simple instructions in each dir
@@ -38,6 +33,7 @@
 #
 #   make pull . pulls EVERYTHING
 
+# - [x] Done
 # make install:
 #   Internet optional as long as make pull ran successfully at least once.
 #   When invoked without args, start in INTERACTIVE MODE. User selects what to install.
@@ -49,9 +45,11 @@
 #   Must work on other operating systems at least partially, aliases at least.
 #   At minimum: support Debian and Arch
 
+# - [x] Done
 # make uninstall:
 #   Reverse of install
 
+# - [x] Done
 # make doctor:
 #   Internet optional if already pulled.
 #   Invokes hostdr from axjab/host-doctor. If not present, offers to
@@ -62,6 +60,7 @@
 #   changes of this host, etc, etc. Do not reinvent the wheel, find a service which
 #   already does that, if not, build)
 
+# - [ ] Create proposition, daemon or cronjob?
 # make daemon:
 #   Internet optional if already pulled.
 #   Check if daemon is downloaded, installed, running, and healthy.
@@ -69,21 +68,25 @@
 #   Source of daemon is unknown yet. host-doctor?
 #   Runs make sync in the background once running and connected
 
+# - [x] Done
 # make add:
 #   Alias: new
 #   Creates a new directory and launches a wizard to guide user
 #   to define the pull, install, edit, and other custom behaviours
 
+# - [x] Done
 # make edit:
 #   Executes the edit logic of a file
 #   make edit
 #   make edit alias
 #   make edit env
 
+# - [x] Done
 # make rm:
 #   Restores default configuration on filesystem, and optionally archive
 #   the custom repository in the repo, with flag for permanent removal.
 
+# - [ ] Todo later, move it
 # make update:
 #   Prereq: make connect
 #   initiates sync workflow:
@@ -91,6 +94,7 @@
 #   sudo apt update + upgrade
 # 
 
+# - [ ] Todo
 # make sync:
 #   LONG RUNNING COMMAND
 #   Prereq: make update
@@ -98,6 +102,7 @@
 #   Pulls AND pushes scripts, configuration
 #   Local untracked changes --> local repo --> remote repo
 
+# - [ ] Todo
 # make kindle:
 #   Prereq: make install
 #   Run https://hosts.alj.cx/kindle.sh
@@ -105,14 +110,8 @@
 #   establish Tailscale, SSH, and HTTPS connections.
 #   Does all the above
 
-# TODO: replace make sync, move to daemon
-sudo apt update
-sudo apt upgrade
-# gopass sync
-# sync /data/helix
 
-
-# TODO: move to make install (or kindle)
+# - [~] Install: In progress
 #   Up to coding agent's discretion to use either copy/overwrite or symlinks
 #     for Link commands.
 #   Anything ending with a special template extension automatically invokes

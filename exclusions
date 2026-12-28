@@ -1,4 +1,4 @@
 # Host-specific component exclusions.
 # Format: <host> <component> [component...]
 # Use the short hostname from `hostname -s`; override with DOTFILES_HOST.
-catalyst claude omp jrnl
+catalyst claude omp jrnl xdg taskdog niri hosts hostdr daemon

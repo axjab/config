@@ -34,7 +34,6 @@ Host github
 
 # Professional git server for work
 # Use namespace fname.lname/ for private repos
-# Use namespace pdc2/ for PDC2 work
 Host gitlab
 	Hostname gitlab.thalesdigital.io
 	User git

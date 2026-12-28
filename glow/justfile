@@ -9,7 +9,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 config := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "glow" / "glow.yml"
-src := justfile_directory() / ".yml"
+src := justfile_directory() / "config.yml"
 self := "just --justfile " + quote(justfile())
 
 # List recipes
