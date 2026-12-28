@@ -3,6 +3,14 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — host targeting proposal recorded
+
+- Added [proposals/host-targeting.md](proposals/host-targeting.md), a design
+  proposal to replace the current hostname denylist with tags, conditions and
+  combined rules.
+- Added the proposal as a `needs decision` item in [roadmap.md](roadmap.md);
+  no behavior changed.
+
 ## 2026-12-27 — every link component relinks identical copies
 
 - Switched every link-based component's `install` from inlined refusal to
