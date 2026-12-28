@@ -4,7 +4,8 @@
 set -euo pipefail
 
 main() {
-    if [[ ${1:-} == --needs-confirmation ]]; then
+    case ${1:-} in
+    --needs-confirmation)
         shift
         validate_arguments "$@"
         classify_pairs "$@"
@@ -12,10 +13,20 @@ main() {
             exit 1
         fi
         exit 0
-    fi
+        ;;
+    --check)
+        shift
+        validate_arguments "$@"
+        classify_pairs "$@"
+        confirm_different_targets
+        exit 0
+        ;;
+    esac
     validate_arguments "$@"
     classify_pairs "$@"
-    confirm_different_targets
+    if [[ ${DOTFILES_LINKS_CONFIRMED:-} != 1 ]]; then
+        confirm_different_targets
+    fi
     apply_changes
 }
 
@@ -154,6 +165,7 @@ backup_target() {
 
 create_link() {
     local source=$1 target=$2
+    mkdir -p -- "$(dirname -- "$target")"
     ln -s -- "$source" "$target"
     if [[ ! -L $target ]]; then
         echo "failed to create $target" >&2

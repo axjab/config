@@ -22,6 +22,7 @@ func TestParseReportLine(t *testing.T) {
 		{"skip: /home/tester/a is not a link to /home/tester/b", lineSkip, "~/a ↛ ~/b", true},
 		{"changed: /home/tester/a already links to /home/tester/b", lineChanged, "~/a → ~/b", true},
 		{"changed: /home/tester/a -> /home/tester/b", lineChanged, "~/a → ~/b", true},
+		{"relinked: /home/tester/a -> /home/tester/b", lineChanged, "~/a → ~/b", true},
 		{"changed: removed /home/tester/a", lineChanged, "− ~/a", true},
 		{"note: plain detail /home/tester/x", lineNote, "plain detail ~/x", true},
 		{"  \x1b[32mok:\x1b[0m colored\r", lineOK, "colored", true},

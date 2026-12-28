@@ -209,6 +209,19 @@ check 'yazi uninstall: leaves foreign file alone' '[[ $code -eq 0 && $(cat "$hom
 fresh arch
 rj yazi DOTFILES_YES=1 -- install
 check 'yazi arch install: pacman --noconfirm' '[[ $code -eq 0 && -x $home/bin/yazi ]] && logged "sudo pacman -S --needed --noconfirm yazi"'
+fresh debian
+mkdir -p "$home/.config/yazi"
+for f in keymap.toml theme.toml vfs.toml yazi.toml; do cp "$REPO/yazi/$f" "$home/.config/yazi/$f"; done
+rj yazi -- install
+check 'yazi install: relinks identical copied config files without confirmation' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/yazi/keymap.toml") == "$REPO/yazi/keymap.toml" && $(readlink "$home/.config/yazi/theme.toml") == "$REPO/yazi/theme.toml" && $(readlink "$home/.config/yazi/vfs.toml") == "$REPO/yazi/vfs.toml" && $(readlink "$home/.config/yazi/yazi.toml") == "$REPO/yazi/yazi.toml" ]] && has "relinked: $home/.config/yazi/keymap.toml -> $REPO/yazi/keymap.toml" && ! has "refusing"'
+rj yazi -- health
+check 'yazi health after relinking identical copies: no problems' '[[ $code -eq 0 ]] && has "no problems found"'
+fresh debian
+mkdir -p "$home/.config/yazi" && echo mine >"$home/.config/yazi/theme.toml"
+rj_path "$REPO/yazi/justfile" DOTFILES_YES=1 -- install
+check 'yazi install: backs up differing file and links all targets' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/yazi/theme.toml") == "$REPO/yazi/theme.toml" && $(cat "$(ls "$home"/.config/yazi/theme.toml.*.bak | head -n1)") == mine && -L $home/.config/yazi/keymap.toml ]] && has "changed: backup $home/.config/yazi/theme.toml."'
 
 # --- starship ----------------------------------------------------------------
 fresh debian

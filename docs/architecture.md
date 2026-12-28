@@ -178,7 +178,7 @@ When there is no terminal to ask on, an aggregate `install` refuses unless `DOTF
 | `fail:` | red | failed; the operation did not complete |
 | `skip:` | gray | left alone or not applicable |
 | `note:` | gray | informational detail or advice |
-| `changed:` | pink | created, updated, removed or published something |
+| `changed:` | pink | created, updated, removed, published or relinked something |
 
 The single-component report and aggregate status view use `✓` (mint), `!` (amber), `✗` (red), `–` (gray, skipped), `·` (gray, note/raw) and `◆` (pink, changed). Result text is shortened consistently: `$HOME` becomes `~`, `X links to Y` and `X already links to Y` become `X → Y`, `X is not a link to Y` becomes `X ↛ Y`, `X at /path` becomes `X @ /path`, and `removed X` becomes `− X`. The report also drops just's own `error: recipe … failed` banner and component `no problems found` / `N problem(s) found` summaries. Its single-line result condenses passing checks (tools, links, present files, permissions and syntax) into a short reason, such as `✓ shell · .bash.d/.profile/.bashrc linked · .aliases/.env present · syntax ok`; failures keep only counts and rows. Install and uninstall report `installed`/`removed` names, or `already up to date` / `nothing to remove`. The aggregate status view keeps its rounded closing summary. `tools/run/styles.go` defines the Charm truecolor palette; `tools/palette.sh` mirrors it in ANSI-256 for root scripts and the no-Go fallback and honors `NO_COLOR`, `CLICOLOR=0` and pipes. Component justfiles keep emitting the prefix vocabulary and never source the root palette helper; the report layer supplies the symbols, colour, tilde paths and per-directory status framing. The status view recognizes a `warn:` line in a log for its warning status.
 
@@ -210,7 +210,7 @@ From the root, `pull` first updates this repository's checkout and then pulls th
 
 Apply a component to the current user's environment. It should not imply installing the repository as a system package or provisioning the entire machine.
 
-Link-based configuration installs must accept an existing target whose content is already identical to the source without failing or prompting. When the content differs, ask before replacing it (or honor `DOTFILES_YES=1` when already confirmed) and move the old target to a timestamped `.bak` file before creating the link. `tools/install-links.sh` implements this policy for the `shell` and `aliases` components.
+Link-based configuration installs must accept an existing target whose content is already identical to the source without failing or prompting. When the content differs, ask before replacing it (or honor `DOTFILES_YES=1` when already confirmed) and move the old target to a timestamped `.bak` file before creating the link. `tools/install-links.sh` implements this policy for every link-based component; its `--check` mode confirms conflicts before packages or builds run.
 
 Intended forms:
 

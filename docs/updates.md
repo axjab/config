@@ -3,6 +3,21 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — every link component relinks identical copies
+
+- Switched every link-based component's `install` from inlined refusal to
+  `tools/install-links.sh`, not only `shell` and `aliases`.
+- Existing targets with content identical to the repository (for example
+  copied `~/.config/yazi/*.toml` files) are relinked without prompting;
+  differing targets still need confirmation or `DOTFILES_YES=1` and are
+  backed up first.
+- `install-links.sh --check` runs the conflict check before package installs
+  or grammar builds; link application still happens last where a component
+  already waited for those steps, and missing parent directories are created.
+- The report view renders `relinked:` lines as changed.
+- Added yazi tests for identical copied config files, post-relink health,
+  and backup of a differing target.
+
 ## 2026-12-27 — exclude components on specific hosts
 
 - Added root `exclusions` and `tools/host-exclude.sh`.

@@ -64,6 +64,7 @@ var reportPrefixes = []prefixSpec{
 	{"skipped:", lineSkip},
 	{"note:", lineNote},
 	{"changed:", lineChanged},
+	{"relinked:", lineChanged},
 }
 
 // parseReportLine strips terminal noise and parses one output line. Summary
