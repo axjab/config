@@ -26,6 +26,16 @@ open questions. Newest first.
 - Added yazi tests for identical copied config files, post-relink health,
   and backup of a differing target.
 
+## 2026-12-27 — ssh install normalizes config permissions
+
+- `ssh install` now tightens the repository `ssh/config` to mode 600 when any
+  group/other bit is set (e.g. 664 → 600, 644 → 600), and `ssh health` fails
+  for any mode other than 600. Previously only group/other write bits were
+  checked, so a 644 checkout passed health even though strict SSH permissions
+  require 600.
+- Added tests covering failure at 664 and 644, the mode change on install, and
+  a clean health check afterward.
+
 ## 2026-12-27 — exclude components on specific hosts
 
 - Added root `exclusions` and `tools/host-exclude.sh`.

@@ -571,6 +571,25 @@ mkdir -p -m 700 "$home/.ssh" && echo mine >"$home/.ssh/config"
 rj ssh -- install
 check 'ssh install: refuses foreign ~/.ssh/config' \
     '[[ $code -ne 0 && $(cat "$home/.ssh/config") == mine ]]'
+rm -rf "$tmp/ssh-perm"
+mkdir -p "$tmp/ssh-perm/tools"
+cp -R "$REPO/ssh" "$tmp/ssh-perm/ssh"
+cp "$REPO/tools/install-links.sh" "$tmp/ssh-perm/tools/"
+fresh debian
+mkdir -p -m 700 "$home/.ssh"
+ln -s "$tmp/ssh-perm/ssh/config" "$home/.ssh/config"
+for mode in 664 644; do
+    chmod "$mode" "$tmp/ssh-perm/ssh/config"
+    rj_path "$tmp/ssh-perm/ssh/justfile" -- health
+    check "ssh doctor: fails when source config is $mode" \
+        "[[ $code -ne 0 ]] && has \"fail: $tmp/ssh-perm/ssh/config permissions are $mode\""
+    rj_path "$tmp/ssh-perm/ssh/justfile" -- install
+    check "ssh install: tightens source config $mode to 600" \
+        "[[ $code -eq 0 && \$(stat -c '%a' '$tmp/ssh-perm/ssh/config') == 600 && \$(readlink '$home/.ssh/config') == '$tmp/ssh-perm/ssh/config' ]] && has \"permissions $mode -> 600\""
+    rj_path "$tmp/ssh-perm/ssh/justfile" -- health
+    check "ssh doctor: passes after install from $mode" \
+        '[[ $code -eq 0 ]] && ! has "fail:"'
+done
 
 # --- niri (config-only) ------------------------------------------------------
 fresh debian
