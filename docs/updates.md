@@ -3,6 +3,11 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — claude status line uses the portable HUD renderer
+
+- Replaced `claude/statusline.sh` with the portable HUD renderer reading `hud-state` v1 or Claude Code status line JSON.
+- Kept the script self-contained with no `set -e`, configurable HUD options, and graceful per-segment failures.
+
 ## 2026-12-28 — glow config renamed to config.yml
 
 - Renamed `glow/.yml` to `glow/config.yml`, refreshed the glow options, and updated `glow/justfile` to link the new source path.
