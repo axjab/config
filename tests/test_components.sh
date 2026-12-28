@@ -632,8 +632,8 @@ cp -R "$REPO/shell/bash.d" "$tmp/old-bash.d"
 fresh debian
 ln -s "$tmp/old-bash.d" "$home/.bash.d"
 rj shell -- install
-check 'shell install: silently relinks identical ~/.bash.d' \
-    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" ]] && ! has "changed: $home/.bash.d"'
+check 'shell install: relinks identical ~/.bash.d' \
+    '[[ $code -eq 0 && $(readlink "$home/.bash.d") == "$REPO/shell/bash.d" ]] && has "relinked: $home/.bash.d -> $REPO/shell/bash.d"'
 fresh debian
 echo mine >"$home/.profile"
 rj_path "$REPO/shell/justfile" DOTFILES_YES=1 -- install
@@ -669,8 +669,8 @@ fresh debian
 rj shell -- install
 ln -s "$tmp/old-aliases" "$home/.aliases"
 rj aliases -- install
-check 'aliases install: silently relinks identical ~/.aliases' \
-    '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]]'
+check 'aliases install: relinks identical ~/.aliases' \
+    '[[ $code -eq 0 && $(readlink "$home/.aliases") == "$REPO/aliases/aliases.sh" ]] && has "relinked: $home/.aliases -> $REPO/aliases/aliases.sh"'
 fresh debian
 rj shell -- install
 echo mine >"$home/.aliases"

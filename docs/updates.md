@@ -8,7 +8,8 @@ open questions. Newest first.
 - Added `tools/install-links.sh` and switched `shell` and `aliases` install
   to it.
 - Existing links or files with content identical to the repository are
-  silently relinked; the install does not fail or prompt.
+  relinked and reported as `relinked: <target> -> <source>`; the install does
+  not fail or prompt.
 - Differing existing targets require confirmation on the terminal, or
   `DOTFILES_YES=1`; on approval the old target is moved to
   `<target>.<timestamp>.bak` before linking.

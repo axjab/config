@@ -117,6 +117,7 @@ apply_changes() {
             relink)
                 remove_path "$target"
                 create_link "$source" "$target"
+                echo "relinked: $target -> $source"
                 ;;
             replace)
                 backup_target "$target"
