@@ -3,6 +3,12 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — root cleanup and Hostfile notes applied
+
+- Moved the repository map from root `CONTEXT.md` to [repository.md](repository.md); updated AGENTS, the docs catalog, and the links checker.
+- Moved `install.sh` to `tools/install.sh` (README install URL updated) and archived the earlier `kindle.sh` draft at [kindle.sh](kindle.sh).
+- Applied the Hostfile notes: recorded CLI details in [planned.md](planned.md), template rendering and automatic sync commits as open decisions, and archived the legacy Hostfile at [`.old/Hostfile`](.old/Hostfile).
+
 ## 2026-12-28 — just upgrade implements OS package upgrades
 
 - `just upgrade` now runs `tools/upgrade.sh`: it asks before changing packages, refreshes sudo, and holds the shared package lock while running `apt-get update` + `apt-get upgrade` on Debian or `pacman -Syu` on Arch. `DOTFILES_YES=1` enables `-y`/`--noconfirm` for non-interactive runs.
@@ -354,7 +360,7 @@ open questions. Newest first.
 
 ## 2026-12-22 — repository install script
 
-- Added [../install.sh](../install.sh): clones `https://github.com/axjab/config.git`
+- Added [../tools/install.sh](../tools/install.sh): clones `https://github.com/axjab/config.git`
   into the current directory (override with `TARGET_DIR`), then installs the
   official native `just` 1.60.0 binary into `~/.local/bin` (override with
   `JUST_BIN_DIR`), verifying the release SHA-256. It asks for confirmation
@@ -437,7 +443,7 @@ open questions. Newest first.
 
 - Removed the unused `charm`, `prompt` and `scripts` directories. `timewarrior`
   was already gone; its Hostfile link is now removed too.
-- Moved `scripts/kindle.sh` to [../kindle.sh](../kindle.sh), unchanged;
+- Moved `scripts/kindle.sh` to [kindle.sh](kindle.sh), unchanged;
   `scripts/update-submodules` is dropped.
 - `server` stays as it is until we discuss its design.
 - `apt`, `bootstrap`, `hostdr`, `hosts` and `u2f_mappings` stay as
@@ -461,7 +467,7 @@ open questions. Newest first.
 
 - Added [CONTEXT.md](CONTEXT.md) as the internal router for the docs factory,
   listing each reference, contract, plan, and archive.
-- Linked the catalog from root [../CONTEXT.md](../CONTEXT.md) and included it
+- Linked the catalog from root [repository.md](repository.md) and included it
   in `_tools/links.py`.
 
 ## 2026-12-22 — edit recipes for every component
@@ -481,7 +487,7 @@ open questions. Newest first.
 
 ## 2026-12-22 — directory classes
 
-- Added explicit directory classes in [../CONTEXT.md](../CONTEXT.md):
+- Added explicit directory classes in [repository.md](repository.md):
   components are immediate child directories with a `justfile`; workspace
   support is `_templates/`, `_tools/`, `docs/`, `tests/`, `tools/`, `zzz/`;
   the rest are legacy/unconverted shelves.
@@ -494,7 +500,7 @@ open questions. Newest first.
 
 - Rewrote [../AGENTS.md](../AGENTS.md) as a small routing entry file with a
   request-to-destination table and no payload.
-- Added [../CONTEXT.md](../CONTEXT.md) for the component shelf and deliberate
+- Added [repository.md](repository.md) for the component shelf and deliberate
   ICM deviations, plus [workflow.md](workflow.md),
   [component-requests.md](component-requests.md), the
   [config-component template](../_templates/config-component/justfile), and

@@ -14,7 +14,7 @@ When one is built, replace its recipe, remove its section here and its line in
 Enroll and bootstrap a host: identity, Tailscale, SSH and HTTPS access.
 
 - Known: it is meant to be served from `https://hosts.alj.cx/kindle.sh` and run
-  after `install`. An earlier draft is [../kindle.sh](../kindle.sh), which has
+  after `install`. An earlier draft is [kindle.sh](kindle.sh), which has
   known issues listed at its top. The placeholder does not run it.
 - Waiting for: the server.
 - Open: what the enrollment contract with Hosts of Embers is; what must work
@@ -45,6 +45,9 @@ A standalone command, to be discussed. The owner's direction (2026-12-22):
 
 - It is not only a shortcut but an extension. A shell alias is not enough,
   because other users and non-interactive scripts could not use it.
+- `<cli> edit env` should be equivalent to `cd ~/etc && just edit env`. The CLI
+  is built into this directory to avoid having to `cd`, and prompts the user to
+  install it on `PATH`.
 - Everything is bundled, so it is portable and does not depend on an existing
   configuration directory. It could create its own.
 - Open: its name; its language and how it is distributed (the `apt.alj.cx`

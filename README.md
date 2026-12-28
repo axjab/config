@@ -17,7 +17,7 @@ into `~/.local/bin`:
 
 ```sh
 curl -fsSL \
-  https://raw.githubusercontent.com/axjab/config/master/install.sh | bash
+  https://raw.githubusercontent.com/axjab/config/master/tools/install.sh | bash
 ```
 
 The installer checks with you first when you are at a terminal. Set
@@ -44,6 +44,8 @@ just uninstall <component> # reverse an install
 just edit <component>      # edit a component's config, then offer to commit it
 just edit helix lang.toml  # name the file when a component has several
 just daemon                # hourly background sync: status, start or stop (draft)
+just connect               # read-only internet and host reachability check
+just upgrade               # explicit OS package upgrade (asks first)
 ```
 
 A bare `just install` or `just pull` opens the directory picker. `install .`
@@ -73,6 +75,8 @@ otherwise it prints just's own listing.
 - `docs/`: [architecture](docs/architecture.md),
   [roadmap](docs/roadmap.md), [updates](docs/updates.md), and working rules.
 - `tests/`: offline tests; `tools/`: optional status view and container.
-- Legacy `Hostfile` and `.dsl/` remain for unconverted shelves.
+- Legacy `.dsl/` remains for unconverted shelves; the old `Hostfile` is archived
+  in `docs/.old/Hostfile`, and the earlier `kindle.sh` draft lives in
+  `docs/kindle.sh`.
 
 Agent routing and repository rules live in [AGENTS.md](AGENTS.md).

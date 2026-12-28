@@ -4,7 +4,7 @@
 
 This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall`, `doctor` and `edit` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
 
-The repository still contains legacy Hostfile and `.dsl/` machinery for the directories not yet converted. Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL. Do not delete or migrate legacy material as a side effect of unrelated work; make migration explicit and incremental.
+The repository still contains legacy `.dsl/` machinery for the directories not yet converted; the old `Hostfile` is archived in [`.old/Hostfile`](.old/Hostfile). Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL. Do not delete or migrate legacy material as a side effect of unrelated work; make migration explicit and incremental.
 
 The repository's purpose is to deploy personal configuration into the current user's environment. It is not primarily a software package installer and should not be confused with provisioning an entire machine.
 
@@ -400,8 +400,8 @@ These were raised but not finalized:
 3. Settled: terminal `doctor` and `uninstall` with `.` use the Bubble Tea status view and logs; non-terminal runs still stream and may interleave. (Concurrency is settled: a bash loop, `JOBS`, default 5.)
 4. How to handle a component whose recipe requires arguments during aggregate execution.
 5. Settled: `sync` covers component data as defined by each component's `sync` recipe.
-6. Settled for `edit`: ask, then commit only that component. Whether other operations should commit is open.
-7. Daemon behavior beyond the draft timer: how failures are announced, and whether it should run without a login session.
+6. Settled for `edit`: ask, then commit only that component. Whether other operations (such as `sync`) should commit local or untracked changes automatically is open.
+7. Daemon versus cronjob and behavior beyond the draft timer: how failures are announced, and whether it should run without a login session.
 8. Exact host enrollment contract with Hosts of Embers.
 
 Do not treat open decisions as settled implementation requirements.

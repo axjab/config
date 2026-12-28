@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Clone this repository and install the native just binary.
 #
-# Usage: ./install.sh
+# Usage: ./tools/install.sh
 # Overrides: REPO_URL, TARGET_DIR, JUST_BIN_DIR
 set -euo pipefail
 

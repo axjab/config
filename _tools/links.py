@@ -16,7 +16,7 @@ CODE_PATH = re.compile(r"`([^`\n]+)`")
 # Files that are routing contracts whose backticked paths should resolve.
 ROUTING_FILES = [
     REPO / "AGENTS.md",
-    REPO / "CONTEXT.md",
+    REPO / "docs" / "repository.md",
     REPO / "docs" / "CONTEXT.md",
     REPO / "docs" / "workflow.md",
     REPO / "docs" / "component-requests.md",

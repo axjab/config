@@ -1,12 +1,12 @@
 # config
 
-Personal configuration and host-environment tooling: independently operable component directories, each with its own Justfile. The root Justfile only coordinates. Start with [CONTEXT.md](CONTEXT.md).
+Personal configuration and host-environment tooling: independently operable component directories, each with its own Justfile. The root Justfile only coordinates. Start with [docs/repository.md](docs/repository.md).
 
 ## Where things live
 
 | Path | Role |
 |---|---|
-| [CONTEXT.md](CONTEXT.md) | repository map and deliberate ICM deviations |
+| [docs/repository.md](docs/repository.md) | repository map and deliberate ICM deviations |
 | `<component>/justfile` | component behavior and local contract; read its header first |
 | [docs/architecture.md](docs/architecture.md) | architecture, command semantics, safety constraints, decisions |
 | [docs/roadmap.md](docs/roadmap.md) | done, next, planned, and decisions needed, in order |
@@ -16,7 +16,7 @@ Personal configuration and host-environment tooling: independently operable comp
 | [`_templates/config-component/`](_templates/config-component/) | starter copied for a new config-only component |
 | [docs/manual-testing.md](docs/manual-testing.md) | copy-paste manual checks and observable expectations |
 | [tests/](tests/) | offline tests for the root and components |
-| [tools/](tools/) | optional status UI and container tooling |
+| [tools/](tools/) | optional status UI, root tool scripts and container tooling |
 | [`_tools/`](_tools/) | routing check scripts such as `links.py` |
 
 ## Route by request
@@ -37,5 +37,5 @@ Personal configuration and host-environment tooling: independently operable comp
 ## Rules
 
 - Keep this file a router: put payload in its destination and link to it.
-- Read [README.md](README.md) and [docs/architecture.md](docs/architecture.md) before architectural changes.
+- Read [README.md](README.md), [docs/repository.md](docs/repository.md), and [docs/architecture.md](docs/architecture.md) before architectural changes.
 - Update [docs/updates.md](docs/updates.md) whenever a milestone lands or the user asks to be kept up to date.

@@ -37,6 +37,7 @@ Nothing is ready to start: every remaining item below needs a decision first.
 - `needs decision` Host-specific component targeting: the current `exclusions` denylist should evolve into host tags, conditions, or a combination; see [proposals/host-targeting.md](proposals/host-targeting.md).
 - `needs decision` `kindle`: placeholder exists; waiting for the server.
 - `needs decision` `cli`: placeholder exists; a portable extension rather than a shortcut, to be discussed.
+- `needs decision` Template-rendered component files: only `env` renders `env.tmpl` through `gopass process`; whether a special filename suffix should trigger generic rendering (and how `sync` handles decrypted untracked changes) is undecided.
 - `needs decision` `server`: placeholder exists; needs a serious design discussion with the owner. Leave [../server/](../server/) unchanged until then; `recipe.dsl` is a draft mixing shell commands, pseudo-directives and open questions, not a runnable script.
 
 ## Loose ends
