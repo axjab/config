@@ -20,21 +20,20 @@ help:
 install:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install; fi
     config={{ quote(config) }} src={{ quote(src) }}
+    installer={{ quote(justfile_directory() / ".." / "tools" / "install-links.sh") }}
+    if [[ -z ${DOTFILES_UI_WRAPPED:-} && -t 1 && -f {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} ]]; then
+        if ! bash "$installer" --needs-confirmation "$src:$config"; then
+            export DOTFILES_UI_PLAIN=1
+        fi
+        exec bash {{ quote(justfile_directory() / ".." / "tools" / "ui.sh") }} install {{ quote(justfile_directory()) }} -- just --justfile {{ quote(justfile()) }} install
+    fi
     loader=$HOME/.bash.d/20-aliases.sh
     if [[ ! -r $HOME/.bashrc || ! -r $loader ]]; then
         echo "refusing to install aliases: loaders ~/.bashrc and $loader are required; run 'just install shell' first" >&2
         exit 1
     fi
-    if [[ (-e $config || -L $config) && ! ( -L $config && $(readlink -- "$config") == "$src" ) ]]; then
-        echo "refusing to replace existing $config (move it aside first)" >&2
-        exit 1
-    fi
-    if [[ ! -L $config ]]; then
-        ln -s -- "$src" "$config"
-        echo "changed: $config -> $src"
-    fi
+    bash "$installer" "$src:$config"
 
 # Remove the ~/.aliases link
 uninstall:

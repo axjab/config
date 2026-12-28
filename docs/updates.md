@@ -3,6 +3,18 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — replace identical links and confirm differing targets
+
+- Added `tools/install-links.sh` and switched `shell` and `aliases` install
+  to it.
+- Existing links or files with content identical to the repository are
+  silently relinked; the install does not fail or prompt.
+- Differing existing targets require confirmation on the terminal, or
+  `DOTFILES_YES=1`; on approval the old target is moved to
+  `<target>.<timestamp>.bak` before linking.
+- Conflict confirmation runs outside the report UI so the prompt can read
+  from the terminal.
+
 ## 2026-12-27 — shell: startup time on every interactive start
 
 - `~/.bashrc` now prints `shell startup: N ms  total` to stderr at the end of

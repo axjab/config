@@ -208,6 +208,8 @@ From the root, `pull` first updates this repository's checkout and then pulls th
 
 Apply a component to the current user's environment. It should not imply installing the repository as a system package or provisioning the entire machine.
 
+Link-based configuration installs must accept an existing target whose content is already identical to the source without failing or prompting. When the content differs, ask before replacing it (or honor `DOTFILES_YES=1` when already confirmed) and move the old target to a timestamped `.bak` file before creating the link. `tools/install-links.sh` implements this policy for the `shell` and `aliases` components.
+
 Intended forms:
 
 - `just install` inside a component: operate on that component.
