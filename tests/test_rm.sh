@@ -32,6 +32,7 @@ mkdir -p "$repo/tools" "$repo/docs" "$repo/zzz" "$tmp/home"
 cp "$REPO/justfile" "$repo/"
 cp "$REPO/tools/rm.sh" "$repo/tools/"
 cp "$REPO/tools/palette.sh" "$repo/tools/"
+cp "$REPO/tools/host-exclude.sh" "$repo/tools/"
 echo '*.secret' >"$repo/.gitignore"
 echo doc >"$repo/docs/a.md"
 for d in good bad taken plain; do

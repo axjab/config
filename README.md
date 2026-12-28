@@ -67,6 +67,8 @@ otherwise it prints just's own listing.
   component by having a `justfile`.
 - `justfile`: points `just` at one component, or discovers the components that
   implement an operation.
+- `exclusions`: host-specific component exclusions, one host per line:
+  `host component [component...]`; aggregate operations skip them on that host.
 - `docs/`: [architecture](docs/architecture.md),
   [roadmap](docs/roadmap.md), [updates](docs/updates.md), and working rules.
 - `tests/`: offline tests; `tools/`: optional status view and container.

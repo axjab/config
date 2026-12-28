@@ -3,6 +3,18 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — exclude components on specific hosts
+
+- Added root `exclusions` and `tools/host-exclude.sh`.
+- Format is `<host> <component> [component...]`, using `hostname -s`
+  (override with `DOTFILES_HOST`).
+- Aggregate `pull`, `install`, `uninstall`, `doctor` and `sync` skip excluded
+  components for the current host; the picker and directory lists omit them too.
+- Naming an excluded component explicitly is refused with a clear message;
+  `DOTFILES_INCLUDE_EXCLUDED=1` overrides.
+- Added `forge omp` as the initial host-specific exclusion and tests in
+  `tests/test_root.sh`.
+
 ## 2026-12-27 — replace identical links and confirm differing targets
 
 - Added `tools/install-links.sh` and switched `shell` and `aliases` install

@@ -33,6 +33,7 @@ mkdir -p "$repo/tools" "$repo/a" "$repo/b"
 cp "$REPO/justfile" "$repo/"
 cp "$REPO/tools/edit.sh" "$repo/tools/"
 cp "$REPO/tools/palette.sh" "$repo/tools/"
+cp "$REPO/tools/host-exclude.sh" "$repo/tools/"
 # EDIT is what the fake editor does.
 printf 'edit:\n    @eval "$EDIT"\n' | tee "$repo/a/justfile" >"$repo/b/justfile"
 echo one >"$repo/a/config"

@@ -48,6 +48,7 @@ sync dir="":
     set -euo pipefail
     source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     self={{ quote(justfile()) }} dir={{ quote(dir) }}
+    excluder={{ quote(justfile_directory() / "tools" / "host-exclude.sh") }}
     if [[ -n $dir && $dir != . ]]; then
         exec just --justfile "$self" _forward sync "$dir"
     fi
@@ -56,6 +57,7 @@ sync dir="":
     # One at a time: a component may ask for a passphrase.
     for f in */justfile; do
         d=${f%/justfile}
+        if bash "$excluder" check "$d"; then continue; fi
         if [[ " $(just --justfile "$f" --summary) " != *' sync '* ]]; then continue; fi
         status note "$d: sync"
         if ! just --justfile "$self" _job sync "$d"; then
@@ -208,6 +210,19 @@ _forward op dir arg="":
     source {{ quote(justfile_directory() / "tools" / "palette.sh") }}
     op={{ quote(op) }} name={{ quote(dir) }} jobs={{ quote(jobs) }}
     self={{ quote(justfile()) }}
+    excluder={{ quote(justfile_directory() / "tools" / "host-exclude.sh") }}
+    host=$(bash "$excluder" host)
+    excluded=()
+    mapfile -t excluded < <(bash "$excluder" list)
+    is_excluded() {
+        local component=$1 item
+        for item in "${excluded[@]}"; do
+            if [[ $item == "$component" ]]; then
+                return 0
+            fi
+        done
+        return 1
+    }
     display=$op
     if [[ $op == health ]]; then
         display=doctor
@@ -216,8 +231,15 @@ _forward op dir arg="":
     logs=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/logs
     # Candidates are the immediate child directories that have a justfile.
     dirs() {
-        local f out=
-        for f in */justfile; do [[ -f $f ]] && out+=" ${f%/justfile}"; done
+        local f out= d
+        for f in */justfile; do
+            if [[ -f $f ]]; then
+                d=${f%/justfile}
+                if ! is_excluded "$d"; then
+                    out+=" $d"
+                fi
+            fi
+        done
         echo "${out# }"
     }
     has() { [[ " $(just --justfile "$1/justfile" --summary) " == *" $2 "* ]]; }
@@ -260,6 +282,10 @@ _forward op dir arg="":
         fi
         if [[ ! -f $name/justfile ]]; then
             echo "'$name' has no justfile yet. Directories with a justfile: $(dirs)" >&2
+            exit 1
+        fi
+        if is_excluded "$name"; then
+            echo "$name is excluded on host $host (see exclusions); set DOTFILES_INCLUDE_EXCLUDED=1 to override" >&2
             exit 1
         fi
         if ! has "$name" "$op"; then

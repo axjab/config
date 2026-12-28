@@ -35,6 +35,7 @@ count() { grep -cx -- "$1" "$log"; }
 cp "$REPO/justfile" "$tmp/"
 mkdir -p "$tmp/tools"
 cp "$REPO/tools/palette.sh" "$tmp/tools/"
+cp "$REPO/tools/host-exclude.sh" "$tmp/tools/"
 # a: every op passes. b: every op fails. d: every op passes.
 # c: only install. p: pull fails, install would pass.
 # plain has no justfile; a/nested is a grandchild that must be ignored.
@@ -159,6 +160,7 @@ done
 cp "$REPO/justfile" "$par/"
 mkdir -p "$par/tools"
 cp "$REPO/tools/palette.sh" "$par/tools/"
+cp "$REPO/tools/host-exclude.sh" "$par/tools/"
 for d in s1 s2 s3; do
     mkdir "$par/$d"
     printf 'install:\n    @sleep 3; echo %s slept\n' "$d" >"$par/$d/justfile"
@@ -197,12 +199,14 @@ pk=$(mktemp -d) || exit 1
 cp "$REPO/justfile" "$pk/"
 mkdir -p "$pk/tools"
 cp "$REPO/tools/palette.sh" "$pk/tools/"
+cp "$REPO/tools/host-exclude.sh" "$pk/tools/"
 more=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp" "$par" "$pk" "$more"' EXIT
 mkdir -p "$pk/x" "$pk/y" "$pk/z" "$pk/bin" "$more/w" "$more/f"
 cp "$REPO/justfile" "$more/"
 mkdir -p "$more/tools"
 cp "$REPO/tools/palette.sh" "$more/tools/"
+cp "$REPO/tools/host-exclude.sh" "$more/tools/"
 plog=$pk/calls.log
 for d in x y; do
     if [[ $d == x ]]; then pkgs="px1 px2"; else pkgs=py; fi
@@ -359,6 +363,7 @@ mkdir -p "$ord/a" "$ord/z"
 cp "$REPO/justfile" "$ord/"
 mkdir -p "$ord/tools"
 cp "$REPO/tools/palette.sh" "$ord/tools/"
+cp "$REPO/tools/host-exclude.sh" "$ord/tools/"
 printf 'install:\n    @echo a >>%q\n' "$ord/log" >"$ord/a/justfile"
 printf 'first:\n    @echo marker >>%q\n\ninstall:\n    @sleep 1; echo z >>%q; exit ${ZFAIL:-0}\n' \
     "$ord/log" "$ord/log" >"$ord/z/justfile"
@@ -396,6 +401,29 @@ check 'bare edit prints only the one-line usage' \
 run edit c
 check 'dir without edit recipe: one-line error' \
     '[[ $code -eq 1 && $out == "c has no '"'"'edit'"'"' recipe. It has: install" ]]'
+
+# --- host exclusions -------------------------------------------------------
+printf 'testhost b\n' >"$tmp/exclusions"
+: >"$log"; rm -rf "$state"
+runv DOTFILES_HOST=testhost -- doctor .
+check 'exclusions: aggregate skips excluded directory' \
+    '[[ $code -eq 0 ]] && ! logged "b health" && logged "a health" && logged "d health"'
+: >"$log"; rm -rf "$state"
+runv DOTFILES_HOST=testhost -- install .
+check 'exclusions: install aggregate skips excluded directory' \
+    '[[ $code -eq 1 ]] && ! logged "b install" && logged "a install" && logged "c install" && logged "d install"'
+runv DOTFILES_HOST=testhost -- doctor b
+check 'exclusions: named excluded component refused' \
+    '[[ $code -eq 1 ]] && ! logged "b health" && has "b is excluded on host testhost"'
+runv DOTFILES_HOST=otherhost -- doctor b
+check 'exclusions: other host still includes component' \
+    '[[ $code -ne 0 ]] && logged "b health"'
+runv DOTFILES_HOST=testhost DOTFILES_INCLUDE_EXCLUDED=1 -- doctor b
+check 'exclusions: override includes excluded component' \
+    '[[ $code -ne 0 ]] && logged "b health"'
+runv DOTFILES_HOST=testhost -- doctor
+check 'exclusions: usage omits excluded component' \
+    '[[ $code -eq 1 && $out == "usage: just doctor <dir|.>  (dirs: a c d p)" ]]'
 
 # --- errors and help ---------------------------------------------------------
 mkdir -p "$tmp/.off"

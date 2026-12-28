@@ -40,6 +40,7 @@ mkdir -p "$tmp/one/tools" "$tmp/one/a"
 cp "$REPO/justfile" "$tmp/one/"
 cp "$REPO/tools/repo.sh" "$tmp/one/tools/"
 cp "$REPO/tools/palette.sh" "$tmp/one/tools/"
+cp "$REPO/tools/host-exclude.sh" "$tmp/one/tools/"
 printf 'pull:\n    @echo "a pull" >>"$CALLS"\n' >"$tmp/one/a/justfile"
 commit one a/config 1
 git -C "$tmp/one" push -q origin master

@@ -23,6 +23,7 @@ cp "$REPO/justfile" "$repo/"
 cp -R "$REPO/daemon" "$repo/"
 cp "$REPO/tools/planned.sh" "$repo/tools/"
 cp "$REPO/tools/palette.sh" "$repo/tools/"
+cp "$REPO/tools/host-exclude.sh" "$repo/tools/"
 cat >"$tmp/bin/systemctl" <<'EOS'
 #!/bin/sh
 echo "$*" >>"$CALLS"
