@@ -38,7 +38,8 @@ just install .             # every component that implements install
 just pull .                # update this repository, then fetch prerequisites
 just push                  # publish this repository's commits
 just sync                  # pull ., component syncs such as gopass, then push
-just doctor <component>    # read-only checks
+just doctor                # read-only checks for every component (alias: health)
+just doctor <component>    # read-only checks for one component
 just uninstall <component> # reverse an install
 just edit <component>      # edit a component's config, then offer to commit it
 just edit helix lang.toml  # name the file when a component has several

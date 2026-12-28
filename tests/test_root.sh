@@ -78,24 +78,24 @@ done
 for op in uninstall health; do
     : >"$log"; rm -rf "$state"
     if [[ $op == health ]]; then
-        run doctor .
+        run doctor
     else
         run "$op" .
     fi
-    check "$op .: runs every directory that has it" 'logged "a $op" && logged "b $op" && logged "d $op"'
-    check "$op .: output reaches the terminal" 'has "a $op" && has "d $op"'
+    check "$op: runs every directory that has it" 'logged "a $op" && logged "b $op" && logged "d $op"'
+    check "$op: output reaches the terminal" 'has "a $op" && has "d $op"'
     if [[ $op == health ]]; then
-        check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just doctor . failed in: b"'
+        check "$op: names the failure" '[[ $code -eq 1 ]] && has "just doctor failed in: b"'
     else
         check "$op .: names the failure" '[[ $code -eq 1 ]] && has "just $op . failed in: b"'
     fi
-    check "$op .: no log files" '[[ ! -e $logs/$op-a.log ]]'
-    check "$op .: ignores nested justfiles" '! has NESTED'
-    check "$op .: no _forward failure line" '! has "_forward"'
+    check "$op: no log files" '[[ ! -e $logs/$op-a.log ]]'
+    check "$op: ignores nested justfiles" '! has NESTED'
+    check "$op: no _forward failure line" '! has "_forward"'
 done
 : >"$log"; rm -rf "$state"
-run doctor .
-check 'doctor .: skips a directory without the recipe' '! logged "c health" && ! has "p pull"'
+run doctor
+check 'doctor: skips a directory without the recipe' '! logged "c health" && ! has "p pull"'
 
 # --- pull: stamps, re-runs ------------------------------------------------
 : >"$log"; rm -rf "$state"
@@ -143,11 +143,16 @@ check 'bare pull without a terminal runs every directory' 'logged "a pull" && lo
 : >"$log"; rm -rf "$state"
 out=$(cd "$tmp" && env XDG_STATE_HOME="$state" setsid -w "$JUST" install 2>&1 </dev/null); code=$?
 check 'bare install without a terminal runs every directory' 'logged "a install" && logged "c install" && has "failed: b p"'
-for op in uninstall doctor; do
-    run "$op"
-    check "bare $op prints only the one-line usage" \
-        '[[ $code -eq 1 && $out == "usage: just $op <dir|.>  (dirs: a b c d p)" ]]'
-done
+run uninstall
+check 'bare uninstall prints only the one-line usage' \
+    '[[ $code -eq 1 && $out == "usage: just uninstall <dir|.>  (dirs: a b c d p)" ]]'
+run doctor .
+check 'doctor .: refused; bare doctor already checks all' \
+    '[[ $code -eq 1 ]] && has "doctor takes one directory or no argument"'
+: >"$log"; rm -rf "$state"
+run health
+check 'bare health alias runs doctor on every directory' \
+    'logged "a health" && logged "b health" && logged "d health" && has "just doctor failed in: b"'
 
 # --- JOBS ------------------------------------------------------------------
 for bad in 0 -1 x 1.5 ""; do
@@ -187,8 +192,8 @@ for d in s1 s2 s3; do mv "$par/$d" "$par/.$d"; done
 out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" install . 2>&1); code=$?
 check 'install .: jobs do not read the caller stdin (questions come first)' \
     '[[ $code -eq 0 ]] && grep -qx "no stdin" "$logs/install-in.log"'
-out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" doctor . 2>&1); code=$?
-check 'doctor .: a job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
+out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" doctor 2>&1); code=$?
+check 'doctor: a job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
 out=$(cd "$par" && echo typed | env XDG_STATE_HOME="$state" "$JUST" doctor in 2>&1); code=$?
 check 'named doctor: the job gets the caller stdin' '[[ $code -eq 0 ]] && has "got stdin: typed"'
 
@@ -405,7 +410,7 @@ check 'dir without edit recipe: one-line error' \
 # --- host exclusions -------------------------------------------------------
 printf 'testhost b\n' >"$tmp/exclusions"
 : >"$log"; rm -rf "$state"
-runv DOTFILES_HOST=testhost -- doctor .
+runv DOTFILES_HOST=testhost -- doctor
 check 'exclusions: aggregate skips excluded directory' \
     '[[ $code -eq 0 ]] && ! logged "b health" && logged "a health" && logged "d health"'
 : >"$log"; rm -rf "$state"
@@ -421,15 +426,15 @@ check 'exclusions: other host still includes component' \
 runv DOTFILES_HOST=testhost DOTFILES_INCLUDE_EXCLUDED=1 -- doctor b
 check 'exclusions: override includes excluded component' \
     '[[ $code -ne 0 ]] && logged "b health"'
-runv DOTFILES_HOST=testhost -- doctor
-check 'exclusions: usage omits excluded component' \
-    '[[ $code -eq 1 && $out == "usage: just doctor <dir|.>  (dirs: a c d p)" ]]'
+runv DOTFILES_HOST=testhost -- doctor .
+check 'doctor .: refused even when exclusions exist' \
+    '[[ $code -eq 1 ]] && has "doctor takes one directory or no argument"'
 
 # --- errors and help ---------------------------------------------------------
 mkdir -p "$tmp/.off"
 for d in a b c d p; do mv "$tmp/$d" "$tmp/.off/$d"; done
 mkdir "$tmp/only"; printf 'install:\n    @true\n' >"$tmp/only/justfile"
-run doctor .
+run doctor
 check 'no recipe anywhere: says so and exits 1' \
     '[[ $code -eq 1 ]] && has "no directory has a '"'"'health'"'"' recipe" && ! has "_forward"'
 rm -rf "$tmp/only"

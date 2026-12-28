@@ -85,7 +85,7 @@ The root should support aggregate operations such as:
 - `just pull .` — update this repository, then pull dependencies for all eligible components.
 - `just push` — publish this repository's commits.
 - `just sync` — `pull .`, every component's own `sync`, then `push`.
-- `just doctor` — run diagnostics for components that define `health`; the root only exposes `doctor`, and each component exposes `health`.
+- `just doctor` (alias `just health`) — run diagnostics for components that define `health`; the root only exposes `doctor`, and each component exposes `health`.
 
 The key requirement is **discovery, not a maintained list**. A root operation should inspect immediate child directories for `justfile` files, ask each Justfile which public recipes it provides (for example, using `just --summary`), and run only those that implement the requested operation.
 
@@ -135,7 +135,7 @@ Only parallelize independent work. Serialize operations that mutate shared resou
 
 This records the implemented behavior of the root `justfile` (tested by `tests/test_root.sh`, against Just 1.60). Read the recipe comments for the details.
 
-**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Root ops: `pull`, `install`, `uninstall`, `doctor`, `edit`. Root `doctor` forwards to each component's `health` recipe; components do not define `doctor`. Root `install` runs the component's `install`, then invokes its `health` and fails the directory if that check fails; `install` itself only applies changes and prints only changes it made. `edit` only takes one named directory: there is no `.` aggregate because editor sessions are interactive. A bare `just doctor`, `just uninstall` or `just edit` prints a one-line usage.
+**Forwarding and discovery.** `just <op> <dir>` runs `<op>` in `<dir>/justfile` and fails with a list of candidates if the directory, its justfile or the recipe is missing. `just <op> .` finds immediate child directories with a `justfile`, keeps those whose `just --summary` lists `<op>`, and runs them. Root ops: `pull`, `install`, `uninstall`, `doctor` (alias `health`), `edit`. Root `doctor` forwards to each component's `health` recipe; components do not define `doctor`. Bare `just doctor` checks every directory that has `health`; naming one directory checks only it, and `doctor .` is refused. Root `install` runs the component's `install`, then invokes its `health` and fails the directory if that check fails; `install` itself only applies changes and prints only changes it made. `edit` only takes one named directory: there is no `.` aggregate because editor sessions are interactive. A bare `just uninstall` or `just edit` prints a one-line usage.
 
 **Concurrency.** Directories run in parallel in a plain bash loop that starts one job per directory, up to `JOBS` at a time (default 5) with `wait -n`. Each failing directory is recorded, and the aggregate fails naming them. No GNU Parallel or `xargs` is needed.
 

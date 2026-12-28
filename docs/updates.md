@@ -11,6 +11,14 @@ open questions. Newest first.
 - Added the proposal as a `needs decision` item in [roadmap.md](roadmap.md);
   no behavior changed.
 
+## 2026-12-27 — bare `just doctor` checks everything
+
+- `just doctor` now checks every component with a `health` recipe; `just doctor <component>` still checks one component.
+- `just doctor .` is refused with a one-line error instead of being accepted.
+- Added `just health` as an alias for `just doctor`.
+- Aggregate failure output names `just doctor failed in:` without the removed dot.
+- Updated root and helix tests, architecture, README and manual checks.
+
 ## 2026-12-27 — every link component relinks identical copies
 
 - Switched every link-based component's `install` from inlined refusal to

@@ -438,12 +438,12 @@ check 'root: install helix shows one line, output in the log' \
     'has "✓ helix " && ! has "changed:" && grep -q "changed: $cfg/config.toml" "$home/.local/state/dotfiles/logs/install-helix.log"'
 check 'root: nothing to install means no question and no sudo' '! has "needs:" && ! logged "sudo -v"'
 
-run -- --justfile "$REPO/justfile" doctor .
-check 'root: doctor . runs helix doctor' 'has "ok:   helix" && ! has "not implemented"'
+run -- --justfile "$REPO/justfile" doctor
+check 'root: doctor runs helix doctor' 'has "ok:   helix" && ! has "not implemented"'
 run -- --justfile "$REPO/justfile" doctor nope
 check 'root: doctor nope is refused' '[[ $code -ne 0 ]] && has "no directory '"'"'nope'"'"'. Directories with a justfile: " && has " helix " && ! has "_forward"'
-run -- --justfile "$REPO/justfile" doctor
-check 'root: bare doctor prints only a usage line' '[[ $code -ne 0 && $out == "usage: just doctor <dir|.>  (dirs: "*helix*")" && $out != *$'"'"'\n'"'"'* ]]'
+run -- --justfile "$REPO/justfile" doctor .
+check 'root: doctor . is refused' '[[ $code -ne 0 ]] && has "doctor takes one directory or no argument"'
 run -- --justfile "$REPO/justfile" doctor docs
 check 'root: a directory without justfile is refused' '[[ $code -ne 0 ]] && has "'"'"'docs'"'"' has no justfile yet"'
 

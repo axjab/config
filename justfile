@@ -5,7 +5,7 @@
 help:
     #!/usr/bin/env bash
     set -euo pipefail
-    usage='Usage: just <recipe> [dir|.]  (edit: one dir; bare pull/install: choose)'
+    usage='Usage: just <recipe> [dir|.]  (edit: one dir; bare doctor: all; bare pull/install: choose)'
     runner={{ quote(justfile_directory() / ".cache" / "bin" / "run") }}
     # The built runner formats the list to the terminal width. Skip it when
     # its sources changed since it was built: an older build has no `help`.
@@ -76,9 +76,11 @@ install dir="": (_forward "install" dir)
 [group('components')]
 uninstall dir="": (_forward "uninstall" dir)
 
-# Diagnose (read-only); components expose this as `health`
+# Diagnose (read-only): all components, or one; components expose this as `health`
 [group('components')]
 doctor dir="": (_forward "health" dir)
+# Alias for `doctor`
+alias health := doctor
 
 # Edit one component's config (some have several files), then offer to commit
 [group('components')]
@@ -244,23 +246,33 @@ _forward op dir arg="":
     }
     has() { [[ " $(just --justfile "$1/justfile" --summary) " == *" $2 "* ]]; }
 
-    # The argument is optional only so that a bare `just doctor` gets this
-    # one-line usage instead of just's arity error plus its own usage block.
+    # Bare doctor checks every directory; bare pull/install choose on a
+    # terminal; other ops without a directory print one-line usage instead of
+    # just's arity error plus its own usage block.
+    explicit=$name
     pick=
     if [[ -z $name ]]; then
-        if [[ $op != pull && $op != install ]]; then
+        if [[ $op == health ]]; then
+            name=.
+        elif [[ $op != pull && $op != install ]]; then
             scope='<dir|.>'
             [[ $op == edit ]] && scope='<dir>'
             echo "usage: just $display $scope  (dirs: $(dirs))" >&2
             exit 1
+        else
+            # No directory: choose from all of them (below), when there is a
+            # terminal to ask on; otherwise the same as `.`.
+            pick=1 name=.
         fi
-        # No directory: choose from all of them (below), when there is a
-        # terminal to ask on; otherwise the same as `.`.
-        pick=1 name=.
     fi
     # Editing is interactive; only forward to one named component.
     if [[ $op == edit && $name == . ]]; then
         echo "edit takes one directory, not '.'" >&2
+        exit 1
+    fi
+    # `doctor` already checks every directory without a dot.
+    if [[ $op == health && $explicit == . ]]; then
+        echo "doctor takes one directory or no argument, not '.'" >&2
         exit 1
     fi
     if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
@@ -326,7 +338,12 @@ _forward op dir arg="":
         done
         wait
         failed=$(cd "$fails" && ls)
-        [[ -z $failed ]] || { echo "just $display . failed in:" $failed >&2; exit 1; }
+        if [[ -n $failed ]]; then
+            target=$display
+            [[ $op == health ]] || target="$display ."
+            echo "just $target failed in:" $failed >&2
+            exit 1
+        fi
         exit 0
     fi
 
