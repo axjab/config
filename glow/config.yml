@@ -6,3 +6,9 @@ mouse: true
 pager: true
 # word-wrap at width
 width: 100
+# show all files, including hidden and ignored.
+all: true
+# load images over the network, i.e. from http(s) URLs. Disabled by default,
+# as fetching them shares your IP address with the image's host. While
+# disabled, remote images render as their URL with a note.
+loadRemoteImages: true

@@ -36,7 +36,7 @@ just --justfile glow/justfile health
 just --justfile glow/justfile uninstall
 ```
 
-Observe: the symlink points to `glow/.yml`; `health` reports `no problems found`
+Observe: the symlink points to `glow/config.yml`; `health` reports `no problems found`
 (warning if `glow` is not on PATH); uninstall removes it.
 
 ## jrnl

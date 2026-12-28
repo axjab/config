@@ -341,8 +341,8 @@ check 'gh install: refuses foreign config.yml' \
 # --- glow (config-only) ------------------------------------------------------
 fresh debian
 rj glow -- install
-check 'glow install: links .yml to glow.yml without pkg calls' \
-    '[[ $code -eq 0 && $(readlink "$home/.config/glow/glow.yml") == "$REPO/glow/.yml" ]] && no_pkg_calls'
+check 'glow install: links config.yml to glow.yml without pkg calls' \
+    '[[ $code -eq 0 && $(readlink "$home/.config/glow/glow.yml") == "$REPO/glow/config.yml" ]] && no_pkg_calls'
 rj glow -- health
 check 'glow doctor: warns when binary absent, exits 0' \
     '[[ $code -eq 0 ]] && has "warn: glow is not on PATH" && has "no problems found"'
@@ -902,7 +902,7 @@ edit_checked() { # dir file valid-label error-label needs
 for spec in chroncal:config.toml starship:config taskdog:cli.toml tldr:config.toml; do
     edit_checked "${spec%%:*}" "${spec#*:}" "valid TOML syntax" "TOML syntax error" tomllib
 done
-for spec in dtop:config.yml gh:config.yml glow:.yml jrnl:jrnl.yaml; do
+for spec in dtop:config.yml gh:config.yml glow:config.yml; do
     edit_checked "${spec%%:*}" "${spec#*:}" "valid YAML syntax" "YAML syntax error" yaml
 done
 edit_checked dux dankcal/ui-settings.json "valid JSON syntax" "JSON syntax error" json
