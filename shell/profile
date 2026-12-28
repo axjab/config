@@ -2,6 +2,11 @@
 # Login-shell configuration (~/.profile).
 # POSIX sh: environment only. Interactive settings live in ~/.bashrc.
 
+# Let ~/.bashrc include the login-shell work in its startup report.
+if [ -n "${BASH_VERSION:-}" ] && [ -n "${EPOCHREALTIME:-}" ] && [ -z "${__shell_start:-}" ]; then
+    __shell_start=$EPOCHREALTIME
+fi
+
 if [ -r "$HOME/.bash.d/00-env.sh" ]; then
     . "$HOME/.bash.d/00-env.sh"
 fi

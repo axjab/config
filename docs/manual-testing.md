@@ -96,8 +96,11 @@ Check each item:
 - [ ] Login profile loads the environment without interactive output:
   `env -i HOME="$HOME" PATH="$PATH" bash --noprofile --norc -c '. "$HOME/.profile"; printf "%s|%s\n" "$QA_ENV" "$DOTFILES_ENV_LOADED"'`
   prints `loaded|1`.
-- [ ] Timing works:
-  `just --justfile shell/justfile time` lists each `bash.d` file in order
+- [ ] Startup timing prints on interactive start:
+  `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"' 2>&1`
+  includes one `shell startup: N ms  total` line; adding `BASH_STARTUP_TIMING=0`
+  suppresses it, and `BASH_STARTUP_TIMING=1` adds a line per `bash.d` fragment.
+- [ ] `just --justfile shell/justfile time` lists each `bash.d` file in order
   with milliseconds and a `total` line.
 - [ ] Editing aliases is easy:
   `VISUAL=true just edit aliases` runs the aliases editor check and reports

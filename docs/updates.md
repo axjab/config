@@ -3,6 +3,17 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-27 — shell: startup time on every interactive start
+
+- `~/.bashrc` now prints `shell startup: N ms  total` to stderr at the end of
+  every interactive shell start. `~/.profile` records the login-shell start so
+  the report includes the profile's environment work too.
+- `BASH_STARTUP_TIMING=0` disables the report; `BASH_STARTUP_TIMING=1` (used by
+  `just --justfile shell/justfile time`) also lists each `~/.bash.d` fragment.
+  Slow-fragment and total budget warnings are unchanged.
+- Added tests for the default total-only report, the disable switch, and the
+  login profile path; updated the shell QA checklist.
+
 ## 2026-12-27 — install change-only output and health handoff
 
 - Root `install` now runs each component's `install`, then invokes its

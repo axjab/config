@@ -592,6 +592,18 @@ check 'shell doctor: warns when env is not installed' 'has ".env is missing"'
 rj shell -- time
 check 'shell time: lists bash.d startup timings' \
     '[[ $code -eq 0 ]] && has "shell startup:" && has "00-env.sh" && has "total"'
+out=$(env -i HOME="$home" PATH="$(path_for)" TERM=dumb \
+    bash --noprofile --norc -ic 'source "$HOME/.bashrc"' 2>&1)
+check 'shell startup: default interactive start reports total only' \
+    '[[ $(printf "%s\n" "$out" | grep -c "^shell startup:.*total$") -eq 1 ]] && ! printf "%s\n" "$out" | grep -q "00-env.sh"'
+out=$(env -i HOME="$home" PATH="$(path_for)" TERM=dumb BASH_STARTUP_TIMING=0 \
+    bash --noprofile --norc -ic 'source "$HOME/.bashrc"' 2>&1)
+check 'shell startup: BASH_STARTUP_TIMING=0 disables the report' \
+    '[[ $out != *"shell startup:"* ]]'
+out=$(env -i HOME="$home" PATH="$(path_for)" TERM=dumb \
+    bash --noprofile --norc -ic 'source "$HOME/.profile"' 2>&1)
+check 'shell startup: login profile path reports total once' \
+    '[[ $(printf "%s\n" "$out" | grep -c "^shell startup:.*total$") -eq 1 ]]'
 rj shell -- uninstall
 check 'shell uninstall: removes all links' \
     '[[ $code -eq 0 && ! -L $home/.bash.d && ! -L $home/.profile && ! -L $home/.bashrc ]]'

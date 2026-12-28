@@ -13,15 +13,24 @@ if [[ ! -d $bash_d ]]; then
     return 1
 fi
 
-timing=${BASH_STARTUP_TIMING:-}
+# Interactive shells report how long startup took. BASH_STARTUP_TIMING=0
+# disables the report; BASH_STARTUP_TIMING=1 also lists each fragment.
+timing=1
+verbose=
+case ${BASH_STARTUP_TIMING:-} in
+    0|off|no|false) timing= ;;
+    1|verbose) verbose=1 ;;
+esac
 file_budget=${SHELL_STARTUP_FILE_BUDGET_MS:-100}
 total_budget=${SHELL_STARTUP_TOTAL_BUDGET_MS:-300}
 case $file_budget in ''|*[!0-9]*) file_budget=100 ;; esac
 case $total_budget in ''|*[!0-9]*) total_budget=300 ;; esac
 start=
 if [[ -n $timing && -n ${EPOCHREALTIME:-} ]]; then
-    start=${EPOCHREALTIME/./}
+    start=${__shell_start:-$EPOCHREALTIME}
+    start=${start/./}
 fi
+__shell_start=
 
 for file in "$bash_d"/*.sh; do
     if [[ ! -r $file ]]; then
@@ -37,7 +46,9 @@ for file in "$bash_d"/*.sh; do
         if (( file_ms > file_budget )); then
             printf 'shell startup: slow %s: %d ms > %d ms budget\n' "${file##*/}" "$file_ms" "$file_budget" >&2
         fi
-        printf 'shell startup: %4d ms  %s\n' "$file_ms" "${file##*/}" >&2
+        if [[ -n $verbose ]]; then
+            printf 'shell startup: %4d ms  %s\n' "$file_ms" "${file##*/}" >&2
+        fi
     elif ! source "$file"; then
         printf 'shell startup: failed %s\n' "${file##*/}" >&2
     fi
@@ -52,4 +63,4 @@ if [[ -n $start ]]; then
     printf 'shell startup: %4d ms  total\n' "$total" >&2
 fi
 
-unset bash_d timing file_budget total_budget start file file_start file_end file_ms end total
+unset bash_d timing verbose file_budget total_budget start file file_start file_end file_ms end total __shell_start
