@@ -205,8 +205,10 @@ just connect; echo "exit=$?"
 
 Observe: one `ok:` or `fail:` line each for the internet, `alj.cx`, `firelink`
 and `majula`. With all four reachable it ends with `ok: everything is
-reachable` and `exit=0`. Disconnect Tailscale and run it again: the two hosts
-fail, it suggests `hostdr`, and exits 1.
+reachable` and `exit=0`. On a terminal the four checks run in parallel under a
+spinner showing `checking connectivity (n/4)`; `just connect | cat` prints the
+result lines without the spinner. Disconnect Tailscale and run it again: the
+two hosts fail, it suggests `hostdr`, and exits 1.
 
 ## add
 

@@ -194,7 +194,7 @@ Check Internet connectivity and reachability of the project's known hosts (for e
 
 A connectivity check should not make configuration changes.
 
-`just connect` runs `tools/connect.sh`. It checks HTTPS to `www.debian.org` and `alj.cx`, and that `firelink` and `majula` resolve and answer on SSH port 22. It exits 1 when any check fails and points to `hostdr`.
+`just connect` runs `tools/connect.sh`. It checks HTTPS to `www.debian.org` and `alj.cx`, and that `firelink` and `majula` resolve and answer on SSH port 22. The four checks run in parallel; on a terminal a spinner shows the completion count while they run, and piped or redirected output stays plain. It exits 1 when any check fails and points to `hostdr`.
 
 ### `pull`
 

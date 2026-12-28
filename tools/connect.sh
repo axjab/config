@@ -8,6 +8,9 @@ readonly -a SSH_HOSTS=(firelink majula)
 readonly TIMEOUT=5
 # The system resolver retries after 5s, so allow for one lost DNS packet.
 readonly DNS_TIMEOUT=12
+readonly SPINNER_LABEL='checking connectivity'
+readonly SPINNER_DELAY=0.08
+readonly -a SPINNER_FRAMES=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
 
 TOOLS=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly TOOLS
@@ -15,6 +18,7 @@ readonly TOOLS
 source "$TOOLS/palette.sh"
 
 results=
+spinner_active=
 
 main() {
     prepare_results_directory
@@ -29,20 +33,92 @@ main() {
 
 prepare_results_directory() {
     results=$(mktemp -d)
-    trap 'rm -rf -- "$results"' EXIT
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+}
+
+cleanup() {
+    if [[ -n $spinner_active ]]; then
+        stop_spinner
+    fi
+    rm -rf -- "$results"
 }
 
 # Each check waits on the network, so they run together. The numbers keep the
 # report in a fixed order.
 run_checks() {
     local host number=3
-    check_url internet "$INTERNET_URL" >"$results/1" &
-    check_url alj.cx "$PROJECT_URL" >"$results/2" &
+    local -a pids=()
+    run_check 1 check_url internet "$INTERNET_URL" >"$results/1" &
+    pids+=("$!")
+    run_check 2 check_url alj.cx "$PROJECT_URL" >"$results/2" &
+    pids+=("$!")
     for host in "${SSH_HOSTS[@]}"; do
-        check_ssh_host "$host" >"$results/$number" &
+        run_check "$number" check_ssh_host "$host" >"$results/$number" &
+        pids+=("$!")
         number=$((number + 1))
     done
-    wait
+    if spinner_enabled; then
+        wait_with_spinner "${pids[@]}"
+    else
+        wait "${pids[@]}"
+    fi
+}
+
+wait_with_spinner() {
+    local -a pids=("$@")
+    local frame=0 count total=${#pids[@]}
+    start_spinner
+    while :; do
+        count=$(count_done)
+        draw_spinner "${SPINNER_FRAMES[frame]}" "$count" "$total"
+        if (( count == total )); then
+            break
+        fi
+        sleep "$SPINNER_DELAY"
+        frame=$(( (frame + 1) % ${#SPINNER_FRAMES[@]} ))
+    done
+    wait "${pids[@]}"
+    stop_spinner
+}
+
+spinner_enabled() {
+    [[ -t 1 && ${TERM:-} != dumb ]]
+}
+
+start_spinner() {
+    spinner_active=1
+    printf '\033[?25l'
+}
+
+draw_spinner() {
+    local frame=$1 done=$2 total=$3
+    printf '\r\033[K%s %s (%s/%s)' "$(paint purple "$frame")" "$SPINNER_LABEL" "$done" "$total"
+}
+
+count_done() {
+    local path count=0
+    local -a markers=("$results"/.done.*)
+    for path in "${markers[@]}"; do
+        if [[ -e $path ]]; then
+            count=$((count + 1))
+        fi
+    done
+    printf '%s' "$count"
+}
+
+stop_spinner() {
+    printf '\r\033[K\033[?25h'
+    spinner_active=
+}
+
+run_check() {
+    local number=$1 status=0
+    shift
+    "$@" || status=$?
+    : >"$results/.done.$number"
+    return "$status"
 }
 
 # Any HTTP answer proves the server is reachable, whatever its status code.

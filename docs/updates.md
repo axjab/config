@@ -3,6 +3,11 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-28 — connect shows a spinner while checks run in parallel
+
+- `just connect` keeps its four checks running in parallel and now shows a terminal spinner with a completion count while they run. Piped or redirected output stays plain and the result lines and order are unchanged.
+- Added offline tests asserting the checks start concurrently and the PTY view shows the spinner.
+
 ## 2026-12-28 — forge host exclusions added
 
 - Added the `forge` exclusion list for components not used on that host.

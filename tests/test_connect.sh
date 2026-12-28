@@ -18,6 +18,15 @@ mkdir "$tmp/bin"
 cat >"$tmp/bin/getent" <<'EOS'
 #!/bin/sh
 case " ${NO_DNS:-} " in *" $2 "*) exit 2 ;; esac
+if [ -n "${BARRIER:-}" ]; then
+    : >"$BARRIER/$2"
+    n=0
+    while [ "$(ls -1 "$BARRIER" | wc -l)" -lt 4 ]; do
+        n=$((n + 1))
+        [ "$n" -gt 200 ] && exit 2
+        sleep 0.01
+    done
+fi
 echo "192.0.2.1 STREAM $2"
 EOS
 cat >"$tmp/bin/curl" <<'EOS'
@@ -41,6 +50,10 @@ check 'all reachable: exits 0, any HTTP status counts' \
     '[[ $code -eq 0 && $(grep -c "^ok:" <<<"$out") -eq 5 ]] && has "everything is reachable"'
 check 'results keep a fixed order' \
     '[[ $(sed -n "s/^ok: \([^:]*\):.*/\1/p" <<<"$out" | xargs) == "internet alj.cx firelink majula" ]]'
+check 'non-terminal output has no spinner' '[[ $code -eq 0 ]] && ! has "checking connectivity"'
+mkdir -p "$tmp/barrier"
+run BARRIER="$tmp/barrier"
+check 'checks start together in parallel' '[[ $code -eq 0 ]] && has "everything is reachable"'
 run NO_DNS=www.debian.org
 check 'internet: a DNS failure is named' '[[ $code -eq 1 ]] && has "fail: internet: cannot resolve www.debian.org (DNS)"'
 run NO_HTTP=alj.cx
@@ -54,5 +67,25 @@ printf '#!/bin/sh\n' >"$tmp/bin/hostdr"
 chmod +x "$tmp/bin/hostdr"
 run NO_SSH=1
 check 'failure with hostdr says to run it' 'has "Run '"'"'hostdr'"'"'"'
+
+mkdir -p "$tmp/barrier_tty"
+cat >"$tmp/runner_tty" <<'EOS'
+#!/usr/bin/env bash
+source "$1/tools/connect.sh"
+can_open_port() { sleep 0.2; return 0; }
+main
+EOS
+chmod +x "$tmp/runner_tty"
+run_tty() {
+    local cmd
+    cmd=$(printf '%q ' "$tmp/runner_tty" "$REPO")
+    out=$(env PATH="$tmp/bin:/usr/bin:/bin" BARRIER="$tmp/barrier_tty" TERM=xterm \
+        timeout 10 script -qec "$cmd" /dev/null 2>&1)
+    code=$?
+    out=${out//$'\r'/}
+}
+run_tty
+check 'terminal: spinner shows while checks run in parallel' \
+    '[[ $code -eq 0 ]] && has "checking connectivity" && has "⠋" && has "everything is reachable"'
 
 exit $status
