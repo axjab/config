@@ -5,7 +5,7 @@ mouse: true
 # use pager to display markdown
 pager: true
 # word-wrap at width
-width: 100
+# width: 80
 # show all files, including hidden and ignored.
 all: true
 # load images over the network, i.e. from http(s) URLs. Disabled by default,
