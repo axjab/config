@@ -655,6 +655,11 @@ out=$(env -i HOME="$home" PATH="$(path_for)" TERM=dumb \
     bash --noprofile --norc -ic 'source "$HOME/.profile"' 2>&1)
 check 'shell startup: login profile path reports total once' \
     '[[ $(printf "%s\n" "$out" | grep -c "^shell startup:.*total$") -eq 1 ]]'
+mkdir -p "$home/.local/bin"
+out=$(env -i HOME="$home" PATH="$(path_for)" TERM=dumb DOTFILES_ENV_LOADED=1 \
+    bash --noprofile --norc -ic 'source "$HOME/.bashrc" >/dev/null; printf "%s" "$PATH"' 2>/dev/null)
+check 'shell env: inherited DOTFILES_ENV_LOADED still restores ~/.local/bin' \
+    '[[ ":$out:" == *":$home/.local/bin:"* ]]'
 rj shell -- uninstall
 check 'shell uninstall: removes all links' \
     '[[ $code -eq 0 && ! -L $home/.bash.d && ! -L $home/.profile && ! -L $home/.bashrc ]]'

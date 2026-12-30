@@ -3,6 +3,16 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-29 — shell env repairs inherited stale PATH
+
+- `~/.bash.d/00-env.sh` now ensures `~/bin` and `~/.local/bin` are on `PATH`
+  on every source, including when `DOTFILES_ENV_LOADED=1` is inherited. The
+  guard still prevents re-sourcing `~/.env`, `~/.cargo/env` and
+  `~/.local/bin/env` in nested shells.
+- Fixes nested shells and tmux panes inheriting a stale PATH from a session
+  started before the directories or `~/.env` existed.
+- Added a shell component test and manual check.
+
 ## 2026-12-28 — root cleanup and Hostfile notes applied
 
 - Moved the repository map from root `CONTEXT.md` to [repository.md](repository.md); updated AGENTS, the docs catalog, and the links checker.

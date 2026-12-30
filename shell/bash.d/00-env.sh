@@ -2,25 +2,27 @@
 # Shared environment setup, sourced by ~/.profile and ~/.bashrc.
 # POSIX sh. Environment and PATH belong here; interactive settings live in rc.
 
-if [ -n "${DOTFILES_ENV_LOADED:-}" ]; then
-    return 0
+if [ -z "${DOTFILES_ENV_LOADED:-}" ]; then
+    if [ -r "$HOME/.env" ]; then
+        set -a
+        . "$HOME/.env"
+        set +a
+    fi
+
+    if [ -r "$HOME/.cargo/env" ]; then
+        . "$HOME/.cargo/env"
+    fi
+
+    if [ -r "$HOME/.local/bin/env" ]; then
+        . "$HOME/.local/bin/env"
+    fi
+
+    DOTFILES_ENV_LOADED=1
 fi
 
-if [ -r "$HOME/.env" ]; then
-    set -a
-    . "$HOME/.env"
-    set +a
-fi
-
-if [ -r "$HOME/.cargo/env" ]; then
-    . "$HOME/.cargo/env"
-fi
-
-if [ -r "$HOME/.local/bin/env" ]; then
-    . "$HOME/.local/bin/env"
-fi
-
-# A fresh host needs these before ~/.env exists.
+# Always repair PATH: nested shells and tmux panes can inherit
+# DOTFILES_ENV_LOADED from a session whose PATH predates these directories or
+# ~/.env, and a fresh host needs them before ~/.env exists.
 if [ -d "$HOME/bin" ]; then
     case ":${PATH:-}:" in
         *":$HOME/bin:"*) ;;
@@ -36,5 +38,4 @@ if [ -d "$HOME/.local/bin" ]; then
 fi
 
 export PATH
-DOTFILES_ENV_LOADED=1
 export DOTFILES_ENV_LOADED

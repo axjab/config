@@ -84,6 +84,9 @@ Check each item:
 - [ ] Login profile loads the environment without interactive output:
   `env -i HOME="$HOME" PATH="$PATH" bash --noprofile --norc -c '. "$HOME/.profile"; printf "%s|%s\n" "$QA_ENV" "$DOTFILES_ENV_LOADED"'`
   prints `loaded|1`.
+- [ ] A shell inheriting `DOTFILES_ENV_LOADED=1` still repairs PATH:
+  `env -i HOME="$HOME" PATH="/usr/bin:/bin" DOTFILES_ENV_LOADED=1 bash --noprofile --norc -c '. "$HOME/.bash.d/00-env.sh"; printf "%s\n" "$PATH"'`
+  includes `$HOME/.local/bin` and `$HOME/bin`.
 - [ ] Startup timing prints on interactive start:
   `env -i HOME="$HOME" PATH="$PATH" TERM=dumb bash --noprofile --norc -ic 'source "$HOME/.bashrc"' 2>&1`
   includes one `shell startup: N ms  total` line; adding `BASH_STARTUP_TIMING=0`
