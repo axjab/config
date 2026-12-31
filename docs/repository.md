@@ -14,7 +14,7 @@ One job: manage personal host configuration as independently operable component 
 | [tools/](../tools/) | optional Go status view, root scripts including bootstrap `install.sh`, and throwaway container; [saved ask forms](../tools/forms/README.md) |
 | [`_tools/`](../_tools/) | workspace scripts such as `links.py` |
 
-Legacy `.dsl/` and old shelves remain as reference; the old `Hostfile` is archived at [`.old/Hostfile`](.old/Hostfile). Do not delete or migrate legacy material as a side effect of unrelated work.
+Legacy material is archived under [`.old/`](.old/), including the old `Hostfile`; unconverted shelves such as `server/` remain for reference. Do not delete or migrate archived or unconverted material as a side effect of unrelated work.
 
 ## Directory classes
 

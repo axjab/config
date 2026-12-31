@@ -3,6 +3,16 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2026-12-31 — repository cleanup
+
+- Removed the unused legacy `.dsl/` machinery now that every active directory
+  has a `justfile`; updated README, architecture, and the repository map.
+- Removed stale backups and duplicates: `omp/bak-*`, `glow/old.yml`,
+  `shell/bak-*`, `niri/justfile.disabled`, `niri/default.zip`,
+  `starship/TODO.md`, and the old `.pkg` metapackage metadata.
+- Dropped the stale `jrnl` host exclusion and fixed the
+  `component-requests.md` neighbor example and an old updates link.
+
 ## 2026-12-29 — shell env repairs inherited stale PATH
 
 - `~/.bash.d/00-env.sh` now ensures `~/bin` and `~/.local/bin` are on `PATH`
@@ -307,8 +317,8 @@ open questions. Newest first.
 - Committed the changes left in the working tree since 2026-12-22: `rm` accepting
   uncommitted components, and the saved ask forms. Both have entries below.
 - Progress stays in this repository: [roadmap.md](roadmap.md) for item status,
-  this file for the log, and [../TODO.md](../TODO.md) for saved tasks and the open
-  steps of a running omp session (finished steps disappear from it).
+  this file for the log, and the repository-root `TODO.md` for saved tasks and
+  the open steps of a running omp session (finished steps disappear from it).
 - Nothing was pushed. Every item left on the roadmap still needs a decision.
 
 ## 2026-12-22 — file picker for edit

@@ -75,8 +75,8 @@ otherwise it prints just's own listing.
 - `docs/`: [architecture](docs/architecture.md),
   [roadmap](docs/roadmap.md), [updates](docs/updates.md), and working rules.
 - `tests/`: offline tests; `tools/`: optional status view and container.
-- Legacy `.dsl/` remains for unconverted shelves; the old `Hostfile` is archived
-  in `docs/.old/Hostfile`, and the earlier `kindle.sh` draft lives in
+- Legacy material is archived under `docs/.old/`, including the old `Hostfile`
+  and earlier prompt specifications; the earlier `kindle.sh` draft lives in
   `docs/kindle.sh`.
 
 Agent routing and repository rules live in [AGENTS.md](AGENTS.md).

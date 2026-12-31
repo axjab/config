@@ -4,7 +4,7 @@
 
 This document records the intended architecture and command model discussed for this repository. Most of it is still a design target. The root coordinator for `pull`, `install`, `uninstall`, `doctor` and `edit` is built and described in [What the root justfile does today](#what-the-root-justfile-does-today); [roadmap.md](roadmap.md) tracks which directories use it.
 
-The repository still contains legacy `.dsl/` machinery for the directories not yet converted; the old `Hostfile` is archived in [`.old/Hostfile`](.old/Hostfile). Those files document the current tree; they are not architectural constraints. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL. Do not delete or migrate legacy material as a side effect of unrelated work; make migration explicit and incremental.
+The legacy `.dsl/` machinery has been removed; all active directories use Justfiles. Archived material, including the old `Hostfile` in [`.old/Hostfile`](.old/Hostfile), documents the history and is not an architectural constraint. The goal is to reconsider the system around Justfiles and independently operable directories, not to preserve or wrap the old DSL. Do not delete or migrate archived or unconverted material as a side effect of unrelated work; make migration explicit and incremental.
 
 The repository's purpose is to deploy personal configuration into the current user's environment. It is not primarily a software package installer and should not be confused with provisioning an entire machine.
 

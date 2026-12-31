@@ -6,7 +6,7 @@ Contract for requests such as "populate `<name>` with my host's configuration" o
 
 - Working (this request): user-provided host configuration for `<component>`
 - Reference (every run): [architecture.md](architecture.md), [workflow.md](workflow.md), [config-component template](../_templates/config-component/justfile)
-- Reference (every run): neighboring component justfiles such as `herdr/justfile`, `gh/justfile`, `ble/justfile`
+- Reference (every run): neighboring component justfiles such as `herdr/justfile`, `gh/justfile`, `glow/justfile`
 
 ## Process
 
