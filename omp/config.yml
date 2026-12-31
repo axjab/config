@@ -49,20 +49,39 @@ retry:
          - vaaya/vaaya/free
 symbolPreset: nerd
 composer:
-  shape: box
-  tokenRate: true
-  providerIcon: true
+   shape: rule
+   tokenRate: true
+   providerIcon: true
 theme:
-  dark: titanium
+   dark: titanium
 update:
-  auto: true
+   auto: true
 setupVersion: 3
 hideThinkingBlock: true
 defaultThinkingLevel: auto
 memory:
-  backend: local
+   backend: local
 autolearn:
-  enabled: true
+   enabled: true
 todo:
-  backend: omp-todo
-  eager: preferred
+   backend: omp-todo
+   eager: preferred
+dev:
+   autoqaConsent: granted
+title:
+   refreshAfterPrompts: 10
+statusLine:
+   preset: custom
+   leftSegments:
+      - model
+      - mode
+      - path
+      - git
+      - pr
+      - context_pct
+      - cost
+   rightSegments:
+      - session_name
+   segmentOptions:
+      path:
+         maxLength: 24
