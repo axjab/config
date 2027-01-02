@@ -1,5 +1,5 @@
 modelRoles:
-   default: anthropic/claude-opus-5-6
+   default: anthropic/claude-sonnet-5-6
    plan: anthropic/claude-opus-5-6:high
    task: deepseek/deepseek-flash:high
    vision: deepseek/deepseek-flash

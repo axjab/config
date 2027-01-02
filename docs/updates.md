@@ -3,6 +3,15 @@
 Running communication log: current work, completed commits, next steps, and
 open questions. Newest first.
 
+## 2027-01-02 — omp roles balanced across Claude, DeepSeek and Vercel
+
+- `6b41caa` moved omp from Vercel-only roles to three providers: Claude for
+  engineering, direct DeepSeek for subagents and images, Vercel for small fast
+  calls and review. omp now switches to a fallback model when a Claude limit
+  has 10% left.
+- The default model is now Claude Sonnet 5.6, with Opus 5.6 for plan mode only,
+  so the Claude Pro allowance lasts longer.
+
 ## 2026-12-31 — repository cleanup
 
 - Removed the unused legacy `.dsl/` machinery now that every active directory
