@@ -1,51 +1,61 @@
 modelRoles:
-   default: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214
-   smol: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:low
-   task: "@smol"
-   commit: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:low
-   tiny: groq/openai/gpt-oss-120b:low
-   memory: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:minimal
-   widget: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:minimal
-   judge: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:low
-   vision: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214
+   default: anthropic/claude-opus-5-6
+   plan: anthropic/claude-opus-5-6:high
+   task: deepseek/deepseek-flash:high
+   vision: deepseek/deepseek-flash
+   smol: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:low
+   commit: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:low
+   memory: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:minimal
+   widget: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:minimal
+   judge: vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:low
    slow: vercel-ai-gateway/zai/glm-5.4:high
    advisor: vercel-ai-gateway/zai/glm-5.4:high
-   plan: vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high
+   tiny: groq/openai/gpt-oss-120b:low
 disabledProviders:
    - local
 retry:
+   usageAwareFallback: true
+   usageReservePct: 10
+   usageReservePolicy: auto
    fallbackChains:
       default:
-         - vercel-ai-gateway/zai/glm-5.4
-         - vercel-ai-gateway/moonshotai/kimi-k3.1-pro
+         - deepseek/deepseek-flash:high
+         - vercel-ai-gateway/zai/glm-5.4:high
+         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:high
          - vaaya/vaaya/free
       plan:
-         - vercel-ai-gateway/zai/glm-5.4
-         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214
+         - vercel-ai-gateway/moonshotai/kimi-k3.1-pro:high
+         - deepseek/deepseek-flash:high
          - vaaya/vaaya/free
       slow:
-         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214
-         - vercel-ai-gateway/moonshotai/kimi-k3.1-pro
+         - anthropic/claude-sonnet-5-6:high
+         - deepseek/deepseek-flash:high
          - vaaya/vaaya/free
       vision:
-         - vercel-ai-gateway/zai/glm-5.4
-         - vercel-ai-gateway/moonshotai/kimi-k3.1-pro
+         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017
+         - anthropic/claude-sonnet-5-6:low
       tiny:
-         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1214:minimal
+         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:minimal
          - vaaya/vaaya/free
       smol:
+         - deepseek/deepseek-flash:low
          - vaaya/vaaya/free
          - groq/openai/gpt-oss-120b
       task:
+         - vercel-ai-gateway/deepseek/deepseek-v4.1-flash-1017:high
+         - anthropic/claude-sonnet-5-6:low
          - vaaya/vaaya/free
-         - groq/openai/gpt-oss-120b
       commit:
+         - deepseek/deepseek-flash:low
          - vaaya/vaaya/free
       memory:
+         - deepseek/deepseek-flash:low
          - vaaya/vaaya/free
       widget:
+         - deepseek/deepseek-flash:low
          - vaaya/vaaya/free
       judge:
+         - deepseek/deepseek-flash:low
          - vaaya/vaaya/free
 symbolPreset: nerd
 composer:
